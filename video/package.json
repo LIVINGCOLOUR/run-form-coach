@@ -7,7 +7,8 @@
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts Promo out/run-form-coach-promo.mp4",
     "narration:modes": "node scripts/gen-narration-modes.mjs",
-    "render:modes": "remotion render src/index.ts Modes out/run-form-coach-modes.mp4"
+    "render:modes": "remotion render src/index.ts Modes out/run-form-coach-modes.mp4",
+    "render:short": "remotion render src/index.ts ShortHunch out/run-form-coach-short-hunch.mp4"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.533",

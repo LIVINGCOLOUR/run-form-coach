@@ -35,10 +35,13 @@ npm test        # 計測・判定・声かけの流れのテスト
 Remotion と SVG で作る縦（1080×1920）の紹介動画。公開ページで流しているのは2本目（使い方は3つ、約110秒。`npm run render:modes`）で、1本目（トレッドミルだけ、約60秒）は元ファイルだけ残している。ナレーションは Vertex AI の Gemini TTS、音楽は Lyria 3 Pro（Vertex AI には Lyria 3.5 がないため）。
 骨格の絵は、アプリと同じ `src/modes/camera/ui/figure.ts` で描く。
 
+YouTube ショート用の短い1本（約21秒。`npm run render:short` → `out/run-form-coach-short-hunch.mp4`、`src/ShortHunch.tsx`）は、本人がトレッドミルで走る録画に骨格を重ねたもの。わざと猫背で走り、アプリの決まりどおりに声がかかって直るまでを、0秒から見せる（ナレーションはなく、字とアプリの声と音楽だけ）。材料の録画と骨格の点は本人だけのもので、`node scripts/ss-prep.mjs` で `video/public/private/` に作る（git に入れない）。ショートの説明欄とコメントの URL は押せないので、最後の誘導は「プロフィールのリンクから」にしている。
+
 ```sh
 cd video
 npm install
 npm run narration   # ナレーションを作り直す（gcloud でログインしておく）
 npm run studio      # プレビュー
 npm run render      # out/run-form-coach-promo.mp4 に書き出す
+npm run render:short  # ショート用（out/run-form-coach-short-hunch.mp4。材料は video/public/private/）
 ```
