@@ -16,7 +16,7 @@
 - **(B) カメラの形**は多い（App Store の検索で、走りのフォームを動画で見るアプリが30本以上）。ただし腰の沈み込みを名前で出すものはない。近いのは**膝の曲がり**で、Caden（「接地している間の膝の曲がり」）、小鹿跑跑（「膝のクッションの角度 15〜40°」）、StrideCheck・Form Atlas（着地のときの膝の角度）など。どれも撮ったあとの解析。
 - **走っている最中に声で言うカメラのアプリ**は2つ見つかった。**VelocityAI**（2026-06 公開、評価0件）は、スマホを立てて20秒走ると、走りながら声で直し方を言う。横からの項目に「膝の曲がり」「hip drive」があるが、腰の沈み込みはない。声の例は「腰の真下に着地」「小刻みに」。**RunForm AI - Running Coach**（`docs/competitors.md` で既出、評価0件のまま）は腰・膝の項目を書いていない。
 - **腰の沈み込みを名前で出しているのは、専用センサーの Runmetrix（カシオ・アシックス）だけ**だった。「接地後に膝が曲がって腰の位置が下がる動き」を身長に対する % で出す（目安 3.3〜3.5%）。腰のセンサー（14,080円）が要る。走っている最中の声（リアルタイムコーチング）もセンサーとイヤホンが要り、トレッドミルでは使えない。何を声で言うかは公式に書いていない。
-- **研究**：膝を深く曲げて走ると（Groucho running）、空中にいる時間がほぼなくなり、酸素の消費が最大で5割増える（McMahon 1987、要旨）。つまり接地の割合が増える。いま腰の iPhone で記録している「接地の割合が増えて、上下の加速度の山が下がる」という見方（`WAIST_SIT`）の向きと合う。腰の IMU 1個で骨盤の上下の動きを測る精度は高い（仙骨の IMU で、ずれ約 2mm。Asgari 2025、要旨）。ただし、**スマホをベルトに入れて走りで確かめた研究は見つからなかった**。
+- **研究**：膝を深く曲げて走ると（Groucho running）、空中にいる時間がほぼなくなり、酸素の消費が最大で5割増える（McMahon 1987、要旨）。つまり接地の割合が増える。いま腰の iPhone で記録している「接地の割合が増えて、上下の加速度の山が下がる」という見方（`WAIST_SIT`）の向きと合う。腰の IMU 1個で骨盤の上下の動きを測る精度は、しっかり固定したときは高い（仙骨にベルトと包帯で留めた IMU で、上下の変位のかたより −0.6mm、一致の幅 −6〜4mm。前後は −4.8mm、−22〜12mm と合いにくい。精度の検証は6人。Asgari 2025、本文）。ウエストに付けた市販品は、速いと外れる（RunScribe の仙骨の上下動が時速10km で ICC 0.81、時速15km で 0.37。Ruiz-Malagón 2023、本文）。ただし、**スマホをベルトに入れて走りで確かめた研究は見つからなかった**。
 - **特許**：「スマホの加速度で腰が落ちていると判定する」特許は見つからなかった。近いのは、カシオの「腰の専用機器で、上下の加速度を2回積分して高さの波を出し、接地中のいちばん低いところを最大の沈み込みとする」もの（JP6508174B2）。判定ではなく、時刻の目印に使っている。
 - **見立て**：(A) の形で腰の沈み込みを最中に言う席は、この範囲では空いている。ただし、空いているのは難しいからでもある（専用センサーの Lumo Run は販売終了、Runmetrix も専用センサー）。後から来そうなのは、カメラの VelocityAI（膝の曲がりをもう測っていて、声もある）と、腰のセンサーで沈み込みの計算をもう持っている Runmetrix。
 
@@ -83,7 +83,8 @@
 | 研究 | 中身 | 精度 | 読んだ範囲 |
 |---|---|---|---|
 | Patoz ほか 2022 | 仙骨の IMU 1個、100人、時速9〜13km | 接地時間の二乗平均誤差 20ms（8%）、滞空 20ms（18%） | 本文（`docs/research/phone-competitors.md` で確認済み）。**接地の割合そのものの精度は出していない**（接地時間 ÷ 1歩の時間なので、誤差は接地時間の誤差に近いと考えられるが、推測） |
-| Asgari & Heller 2025 | 仙骨の IMU、24人のランナー、モーションキャプチャと比べる | 骨盤の位置のずれ（Bland-Altman のかたより）約 2mm（カルマンフィルタ）、骨盤の角度のかたより約 0.3° | 要旨。[Sensors 25:315](https://pmc.ncbi.nlm.nih.gov/articles/PMC11768178/) |
+| Asgari & Heller 2025 | 仙骨の IMU（ベルトと伸縮包帯で留めた）。モーションキャプチャ（同じ場所に貼った印）と比べた精度の検証は**6人だけ**（トレッドミル、時速9〜18.4km）。走り方の解析は別の24人 | カルマンフィルタで、上下の変位のかたより −0.6mm（一致の幅 −6.0〜4.0mm）、**前後の変位 −4.8mm（−22.0〜12.0mm）**、前後の加速度 +1.94 m/s²（−1.72〜5.61）、骨盤の前後の傾き −0.10°（−0.89〜0.69）。**前後がいちばん合わない**。要旨の「約 2mm」は3方向のかたよりをならした値 | 本文。[Sensors 25:315](https://pmc.ncbi.nlm.nih.gov/articles/PMC11768178/) |
+| Ruiz-Malagón ほか 2023 | RunScribe Sacral Gait Lab を、メーカーの推奨どおりパンツのウエスト（仙骨の高さ）に付けた。16人、トレッドミル時速5・10・15km、光学式と比べる | 上下動：時速10km で かたより −0.4cm・ICC 0.81、**時速15km で −2.4cm・ICC 0.37**、時速5km は使えない。骨盤の傾き・回旋はどの速さでも基準を満たさなかった | 本文。[Sensors 23:2604](https://pmc.ncbi.nlm.nih.gov/articles/PMC10007442/) |
 | Lawson ほか 2024 | 背中の上の GPS 機器の加速度（1個）＋身長・脚の長さなどからニューラルネットで関節の角度を推定。13人、トレッドミル | 主な場面の関節・体節の角度の相対誤差 平均 13.0%。いちばん良いのは胸・骨盤・股関節の曲げ伸ばし（10% 未満）。**膝の数字は要旨にない** | 要旨。[Appl Sci 14:1730](https://doi.org/10.3390/app14051730) |
 | Miyazaki ほか 2025 | Runmetrix のセンサーで日本のマラソン 1,437人。後半の大きな失速を前半の値で予測 | 予測の正しさ 73.9%。効いたのは歩幅・接地時間・vertical stiffness。body drop（腰の沈み込み）は使える値の一覧にある | 本文。[Front Sports Act Living](https://pmc.ncbi.nlm.nih.gov/articles/PMC12575221/) |
 
@@ -92,9 +93,12 @@
 
 ### 5-3. カメラ（骨格の推定）で膝の曲がりを測る精度
 
-- **Gao ほか 2026**（メタ分析、要旨）：走りの横から見た下肢の角度を、マーカーなしの方法とマーカーありの方法で比べた8本。二乗平均誤差は**膝 4.30°**（95% 信頼区間 2.55〜6.05°）、股関節 3.84°、足首 3.93°。カメラの台数・コマ数を増やしても、どの関節でもよくなるとは言えなかった。8本のうちカメラ1台のものがいくつかは要旨に書いていない（未確認）。[Front Bioeng Biotechnol](https://doi.org/10.3389/fbioe.2026.1915559)
+- **Gao ほか 2026**（メタ分析、本文）：走りの横から見た下肢の角度を、マーカーなしの方法とマーカーありの方法で比べた8本。二乗平均誤差は**膝 4.30°**（95% 信頼区間 2.55〜6.05°）、股関節 3.84°、足首 3.93°（トレッドミルは膝 3.67°、地面の走りは膝 6.22°）。カメラの台数・コマ数を増やしても、どの関節でもよくなるとは言えなかった。**本文の組み入れ基準で「2次元のシステムは除く」と書いてあり、表1の8本はどれも複数カメラの3次元**なので、スマホ1台の値ではない（ただし表2にはスマホ1台の Lambricht 2025 が入っていて、本文の中で食い違う）。[Front Bioeng Biotechnol](https://doi.org/10.3389/fbioe.2026.1915559)
+- **スマホ1台の値**：
+  - **Young ほか 2023**（本文）：31人、トレッドミル時速8〜14km。iPhone 13 を左横に置き、BlazePose（MediaPipe）で推定、Vicon と比べた。膝の曲がりは ICC 0.961（手前の脚）・0.979（奥の脚）だが、着地・離地のまわりで差が開き、いちばん伸びたときの膝を大きめに出す。ピッチは ICC 0.981。体幹は測っていない。[Sensors 23:696](https://doi.org/10.3390/s23020696)
+  - **Lambricht ほか 2025**（本文）：30人、トレッドミル秒速2.5・3.6m。iPhone 12（60コマ）を真横 3m・高さ 1m に置き、OpenPifPaf で推定。基準は Vicon の印を2次元にしたもの。20周期の平均の波形の二乗平均誤差は膝 2.9°・股関節 5.5〜5.6°・足首 3.4〜3.6° だが、**着地の直前で膝の曲がりを約 8° 大きく**、離地のあたりで股関節の伸びを最大 9° 大きく出す。[Sensors 25:934](https://doi.org/10.3390/s25030934)
 - **Ota ほか 2021**（要旨）：OpenPose でトレッドミルの歩き・走り、24人、VICON と比べる。走りの**膝の曲がりの山**は一致がよい〜とてもよい（ICC）。骨盤・股関節の正面から見た角度は合わない。[Gait Posture](https://doi.org/10.1016/j.gaitpost.2021.02.006)
-- このアプリの記録：2026-11-09 のわざとの腰落ち2回を、カメラは2回とも見逃した（立脚中期の腰の高さで +1.3%・+0.3%。全部のコマの腰の高さでは約2.8%）。膝の角度の誤差（約4°）に比べて、腰を落とすときの膝の変わりがどれだけ大きいかは、まだ確かめていない。
+- このアプリの記録：2026-11-09 のわざとの腰落ち2回を、カメラは2回とも見逃した（立脚中期の腰の高さで +1.3%・+0.3%。全部のコマの腰の高さでは約2.8%）。膝の角度の誤差（スマホ1台で波形全体なら約3°、着地の直前のような場面では約8°）に比べて、腰を落とすときの膝の変わりがどれだけ大きいかは、まだ確かめていない。
 
 ## 6. 特許
 
@@ -158,11 +162,14 @@ Google Patents を検索エンジン経由で探した（J-PlatPat は直接は�
 研究
 - McMahon TA, Valiant G, Frederick EC. Groucho running. *J Appl Physiol* 1987;62:2326-2337. [doi:10.1152/jappl.1987.62.6.2326](https://doi.org/10.1152/jappl.1987.62.6.2326)（要旨）
 - Khassetarash A, Edwards WB. Groucho running reveals disparate results between ground reaction force and tibia-fibula bone strain in runners. bioRxiv 2026. [doi:10.64898/2026.08.14.744758](https://doi.org/10.64898/2026.08.14.744758)（要旨、査読前）
-- Asgari H, Heller B. Validation and Analysis of Recreational Runners' Kinematics Obtained from a Sacral IMU. *Sensors* 2025;25:315. [doi:10.3390/s25020315](https://doi.org/10.3390/s25020315)（要旨）
+- Asgari H, Heller B. Validation and Analysis of Recreational Runners' Kinematics Obtained from a Sacral IMU. *Sensors* 2025;25:315. [doi:10.3390/s25020315](https://doi.org/10.3390/s25020315)（本文）
+- Ruiz-Malagón EJ ほか. RunScribe Sacral Gait Lab™ Validation for Measuring Pelvic Kinematics during Human Locomotion at Different Speeds. *Sensors* 2023;23:2604. [doi:10.3390/s23052604](https://doi.org/10.3390/s23052604)（本文）
 - Lawson M ほか. Can Machine Learning Predict Running Kinematics Based on Upper Trunk GPS-Based IMU Acceleration? *Appl Sci* 2024;14:1730. [doi:10.3390/app14051730](https://doi.org/10.3390/app14051730)（要旨）
 - Miyazaki Y ほか. Early marathon running metrics from inertial measurement units predict significant pace reduction. *Front Sports Act Living* 2025. [doi:10.3389/fspor.2025.1681444](https://doi.org/10.3389/fspor.2025.1681444)（本文）
 - Toyoshima K ほか. Individual Variability in Deep Learning-Based Joint Angle Estimation from a Single IMU. *Sensors* 2025. [doi:10.3390/s26010178](https://doi.org/10.3390/s26010178)（要旨、歩き）
-- Gao M ほか. Accuracy of markerless motion capture in assessing sagittal-plane lower limb kinematics during running: a systematic review and meta-analysis. *Front Bioeng Biotechnol* 2026. [doi:10.3389/fbioe.2026.1915559](https://doi.org/10.3389/fbioe.2026.1915559)（要旨）
+- Gao M ほか. Accuracy of markerless motion capture in assessing sagittal-plane lower limb kinematics during running: a systematic review and meta-analysis. *Front Bioeng Biotechnol* 2026. [doi:10.3389/fbioe.2026.1915559](https://doi.org/10.3389/fbioe.2026.1915559)（本文。複数カメラの3次元）
+- Young F ほか. Internet-of-Things-Enabled Markerless Running Gait Assessment from a Single Smartphone Camera. *Sensors* 2023;23:696. [doi:10.3390/s23020696](https://doi.org/10.3390/s23020696)（本文）
+- Lambricht N ほか. Impact of Running Clothes on Accuracy of Smartphone-Based 2D Joint Kinematic Assessment During Treadmill Running Using OpenPifPaf. *Sensors* 2025;25:934. [doi:10.3390/s25030934](https://doi.org/10.3390/s25030934)（本文）
 - Ota M ほか. Verification of validity of gait analysis systems during treadmill walking and running using human pose tracking algorithm. *Gait Posture* 2021. [doi:10.1016/j.gaitpost.2021.02.006](https://doi.org/10.1016/j.gaitpost.2021.02.006)（要旨）
 - Patoz ほか 2022：`docs/research/phone-competitors.md` の出典
 

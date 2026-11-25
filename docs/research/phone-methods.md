@@ -6,8 +6,9 @@
 - DOI はすべて Crossref（`api.crossref.org/works`）で実在を確かめた。数字は PubMed の要旨から取り、2026-11-07 に主な論文を本文と照らし合わせて直した。
 - **本文で確かめた（2026-11-07）**：Heiderscheit 2011、Lussiana 2019、Patoz 2021、Patoz 2022（Sensors）、Adams 2016、van Oeveren 2019、Wang 2020、Baker 2025、Crowell 2011、Bowser 2018、Bramah 2019、Biernacki 2023、Aristizábal Pla 2021、Van Dyck 2015、Van den Berghe 2022（著者稿）、Van Hooren 2024（AJSM）、Folland 2017。
 - **本文を読めず、要旨だけ**：Clermont 2019、Willy 2016、Teng & Powers 2014・2015。ほかの論文（上に名前のないもの）も、要旨だけで確かめている。
+- **2026-11-20 に足した論文**（2026-11-20 の根拠論文の再調査から。DOI は Crossref で確かめた）：本文で確かめたのは Neugebauer 2014、Alcantara 2021（付け方）、Ruiz-Malagón 2023、González 2023、Carson 2024、Braun 2025。要旨だけ（Gouttebarge 2015 は付け方の行だけ本文）は Gurchiek 2017、Setuain 2018、Napier 2020、Gindre 2016、Gouttebarge 2015、Warrener 2021、Dos Santos 2019、Xia 2024、Braun 2026、Van den Berghe 2024。
 - 「本文で確かめていない」「見つからなかった」ものは、そう書いた（最後の節にまとめた）。
-- 調べた日：2026-10-12（本文との照らし合わせは 2026-11-07）
+- 調べた日：2026-10-12（本文との照らし合わせは 2026-11-07、ブレーキ・上体の前傾・付け方の見直しは 2026-11-20）
 
 ---
 
@@ -16,7 +17,7 @@
 **直すべき測り方（上から順に大事）**
 
 1. **速さで割り戻さずに比べている。** ピッチ・上下動・ブレーキは、どれも走る速さで変わる。いまは速さを見ずに走り始めの自分と比べているので、ペースを落とした・上り坂に入っただけで「崩れ」の声が出る。GPS の速さを使って「同じくらいの速さのときの自分」と比べるか、速さが基準から外れているときは判定を止める。
-2. **ブレーキの測り方は、研究で確かめられた方法ではない。** 腰の前後の加速度を積分する考え方は力学的には正しい（前後の速さの落ち込み＝体重あたりのブレーキの力積）。ただし、腰のセンサーだけでこれを測って力の板と比べた研究は見つからなかった。いちばん近い研究（Baker 2025）は、骨盤1個から機械学習で前後の力を出していて、誤差は体重の 6.4%（本人のデータで調整すると 3.0%）だった。加えて、1歩の中で骨盤が前後に傾くと、重力が前後の軸に漏れ込む。ジャイロ（Core Motion の姿勢）で1コマごとに向きを直すか、実機で確かめるまでは、ブレーキで単独の声をかけない。
+2. **ブレーキの測り方は、研究で確かめられた方法ではない。** 腰の前後の加速度を積分する考え方は力学的には正しい（前後の速さの落ち込み＝体重あたりのブレーキの力積）。ただし、一定の速さで走っているときに、腰の加速度を積分したブレーキを力の板と比べた研究は見つからなかった。腰の横にベルトで付けた加速度計の山から、回帰の式でブレーキの力の山を出した研究（Neugebauer 2014）はあるが、誤差は 17.8%・当てはまり r² 0.43 で、上下の力の山（8.3%・0.94）より明らかに悪かった。機械学習の研究（Baker 2025）は、骨盤1個から機械学習で前後の力を出していて、誤差は体重の 6.4%（本人のデータで調整すると 3.0%）だった。加えて、1歩の中で骨盤が前後に傾くと、重力が前後の軸に漏れ込む。ジャイロ（Core Motion の姿勢）で1コマごとに向きを直すか、実機で確かめるまでは、ブレーキで単独の声をかけない。
 3. **声かけの線（5% 下がったら）の根拠は、同じ速さのままその場でわざと変えた比べである。** Heiderscheit 2011（本文の表2）では、ピッチを **5% 下げただけでも膝の負担（吸収エネルギー）が約2割増え**、全部の関節で増えたのは 10% 下げたとき。5% 上げると膝の負担が約2割減った（股関節は 10% 上げたときだけ）。だから「同じ速さのまま 5% 下がると、膝の負担が増える向き」とは言える。ただし、トレッドミルでメトロノームに合わせて1条件15秒ほど走った短い比べで、疲れて自然に下がったときや、けがとの関係を確かめたものではない。線（5%）は測れる差（約 2.5 歩/分）よりは十分大きい。
 4. **走り始めの基準区間（30〜180秒）が早すぎるかもしれない。** 走り始めの数分はまだ体が温まらず走りが落ち着かない。マラソン中の変化をセンサーで見た Clermont 2019 は、4〜14km を「いつもの走り」としていた（要旨だけで確かめた。センサーを腰に付けたかは要旨に書いていない）。
 5. **新しく足せる項目は「接地時間（有効接地時間）」だけ。** 上下の加速度が重力（1g）を上回っている時間を数えるだけの方法で、誤差は 22ms 以下（Patoz 2021。仙骨にベルトでしっかり固定した IMU で、5Hz でならしてから線を引いたときの値。アプリの判定はならさない値で、ならした値は記録だけ。スマホは IMU ほどしっかり固定してもいないので、この精度はそのままは当てはまらない）。左右差・着地の衝撃（負荷率）・ランニングパワーは、腰のスマホで測れるという根拠がない（2章）。
@@ -141,7 +142,7 @@
 **おすすめ**：**腰のスマホでは負荷率を出さない。** 上下の力の山（体重の何倍か）なら、ある程度出せる。
 
 - 腰の上下の加速度×体重で出した力の山は、力の板との相関が r=0.638（10Hz のローパスのとき）。中くらいの一致にとどまる（Day 2021）。
-- 速さ・ピッチ・体重も入れた回帰にすると、力の山の誤差は約 4%（二乗平均誤差 0.139 体重倍）、接地時間は 3.5%（Alcantara 2021、仙骨、37人、トレッドミル、秒速 3.8〜5.4m）。
+- 速さ・ピッチ・体重も入れた回帰にすると、力の山の誤差は約 4%（二乗平均誤差 0.139 体重倍）、接地時間は 3.5%（Alcantara 2021、37人、トレッドミル、秒速 3.8〜5.4m）。加速度計は仙骨に貼ったのではなく、ランニングパンツのウエストの後ろ（仙骨の近く）にクリップで挟んだ（本文）。テープで留めた研究より、ベルトのスマホに近い付け方。
 - 負荷率（着地の直後の力の立ち上がりの速さ）を腰から出して確かめた研究は見つからなかった。走りの声かけの研究では、すねのセンサーで見るのはすねの衝撃（加速度の山）で、負荷率は力の板で測っている（Crowell 2011。Van den Berghe 2022 もすねの衝撃を見せた）。
 - そもそも、地面からの力の値は、すねの骨にかかる負担とあまり連動しない（多くの人で r<0.8、Matijevich 2019）。力の値を「骨の負担」として伝えるのは避ける。
 - 負荷率とけがの関係：前向きの研究で、けがをした女性ランナーは上下の衝撃の負荷率が高かった（Davis 2016）。けがの種類によって関係の強さが違う（Johnson 2020）。
@@ -159,7 +160,10 @@
 **研究から言えること**
 
 - ブレーキはけがと関係がある。女性の市民ランナー65人を15週追うと、地面からの力の項目の中で、けがを予測したのは**ブレーキの力の山だけ**だった。いちばん大きい3分の1（体重の 0.27 倍より大きい）の人は、真ん中の3分の1より 5.08 倍、いちばん小さい3分の1より 7.98 倍けがをしやすかった（Napier 2018）。
-- ただし、腰の加速度の積分でブレーキの力積を出して、力の板と比べた研究は**見つからなかった**。
+- ただし、**一定の速さで、腰の加速度の積分でブレーキの力積を出して、力の板と比べた研究は見つからなかった**。近いものは次のとおり。
+  - 腰のベルトの加速度から回帰でブレーキの力の山を出した研究が1本ある（Neugebauer 2014、本文）。39人、ActiGraph GT3X+ を**ナイロンのベルトで腰の右横**（腸骨稜の上）に付け、床の上を歩き・走り（秒速 2.20〜4.10m）。加速度計と力の板の時刻は合わせておらず、試技の中の加速度の山の平均と、力の板の山を回帰でつないだ。30人で式を作り9人で試すと、**ブレーキの力の山の平均の誤差 17.8%**（上下の力の山は 8.3%）、当てはまりは **r² 0.43**（上下は 0.94）。著者は、この付け方・この機種の式で、ほかの付け方には当てはまらないとしている。
+  - スプリントの出だし（加速しているとき）なら、仙骨・腰のセンサーで前後の力が合う（Gurchiek 2017：仙骨の IMU 1個、15人、1歩の平均の力で r 0.53〜0.95。Setuain 2018：腰椎のセンサー、20m スプリント、r 0.88。どちらも要旨）。ただし加速しているときは1歩の平均の前向きの力が大きく、一定の速さのブレーキとは条件が違う。
+  - 仙骨と重心の前後の動きの関係は、研究と仮想実験で食い違って見える。Napier 2020（女性の市民ランナー71人、トレッドミル、要旨だけ）は、仙骨の印1つの軌跡が全身の重心の軌跡と、上下 ICC 0.98・**前後 ICC 0.83** で合い、重心の代わりに使えるとした。一方、アプリの仮想実験（`sim/result-phone.md`、RBDS の28人）では、腰の点の前後の速さの振れ幅は、床反力から出したブレーキ（着地で落ちた速さ）の約3倍（+255〜284%）あり、人どうしの相関もほぼ 0（−0.10〜0.19）だった。比べているものが違う（Napier は軌跡の形の一致、仮想実験は振れ幅の大きさと人どうしの大小）。位置の形が似ていても、微分した速さの振れ幅は数倍違いうる（推測）。Napier 2020 の本文は読めておらず、前後の振れ幅を比べたかは確かめていない。
 - いちばん近い研究（Baker 2025）：骨盤・太もも・すね・足の慣性センサーから、機械学習で前後の力の波形を出した。**骨盤だけ**だと、トレッドミルで学ばせた共通のモデルで二乗平均誤差 体重の 6.42±0.93%、本人の8歩き（同じ足で数えて8回、16歩）分のデータで調整すると 3.02±0.54%。4か所すべて使うと 4.40% → 2.41%（15人。評価は研究室の床の上の走り）。外を走ったとき（5人）も、調整したモデルのほうが、文献から期待される速さとの直線の関係に近づいた。ただし、速さで説明できる割合は小さかった（R² 0.01〜0.43）。
 - ブレーキは速さで変わると考えられている（Baker 2025 は文献からの期待として当てはめた。元の文献は確かめていない）。下り坂でも大きくなるはず（研究で数字は確かめていない）。
 - ピッチを上げると、ブレーキの力積は減る（Anderson 2022 のメタ分析：限られた根拠、効果量 0.64）。ブレーキを知らせて直してもらうと、ランナーは自分でピッチを 7% 上げ、歩幅を 6% 縮め、ブレーキの力の山が 15% 減った（Napier 2019）。
@@ -171,6 +175,10 @@
 
 出典
 - Napier C, MacLean CL, Maurer J, Taunton JE, Hunt MA. Kinetic risk factors of running-related injuries in female recreational runners. *Scand J Med Sci Sports* 2018;28:2164-2172. doi:10.1111/sms.13228
+- Neugebauer JM, Collins KH, Hawkins DA. Ground Reaction Force Estimates from ActiGraph GT3X+ Hip Accelerations. *PLoS One* 2014;9:e99023. doi:10.1371/journal.pone.0099023（本文）
+- Gurchiek RD, McGinnis RS, Needle AR, McBride JM, van Werkhoven H. The use of a single inertial sensor to estimate 3-dimensional ground reaction force during accelerative running tasks. *J Biomech* 2017;61:263-268. doi:10.1016/j.jbiomech.2017.07.035（要旨）
+- Setuain I, Lecumberri P, Ahtiainen JP, Mero AA, Häkkinen K, Izquierdo M. Sprint mechanics evaluation using inertial sensor-based technology: A laboratory validation study. *Scand J Med Sci Sports* 2018;28:463-472. doi:10.1111/sms.12946（要旨）
+- Napier C, Jiang X, MacLean CL, Menon C, Hunt MA. The use of a single sacral marker method to approximate the centre of mass trajectory during treadmill running. *J Biomech* 2020;108:109886. doi:10.1016/j.jbiomech.2020.109886（要旨だけ。本文は購読が要り読めなかった）
 - Baker LM, Weigend FC, Swaminathan K, Kim D, Chin A, Lieberman DE, Walsh CJ. Estimating braking and propulsion forces during overground running in and out of the lab. *PLoS One* 2025;20:e0330042. doi:10.1371/journal.pone.0330042
 - Baker LM, Yawar A, Lieberman DE, Walsh CJ. Predicting overstriding with wearable IMUs during treadmill and overground running. *Sci Rep* 2024;14:6347. doi:10.1038/s41598-024-56888-4（脚の角度から足の着き過ぎを出し、ブレーキの力の山のばらつきの 80〜88% を説明。脚のセンサーが要る）
 - Anderson LM, Martin JF, Barton CJ, Bonanno DR. What is the Effect of Changing Running Step Rate on Injury, Performance and Biomechanics? A Systematic Review and Meta-analysis. *Sports Med Open* 2022;8:112. doi:10.1186/s40798-022-00504-0
@@ -181,8 +189,17 @@
 **今のやり方**：立って止まったときの重力の向きと、走っているときの数歩の平均の重力の向きの差。考え方は研究のふつうのやり方（加速度を重力の向きにそろえる：Moe-Nilssen 1998）と同じ。
 
 - 疲れると体幹は前に曲がる傾向（Apte 2021 のまとめ）。**疲れのサインとしては使える。**
-- ただし、前傾が増えること自体は悪いとは限らない。体幹を前に傾けて走ると、膝のお皿の関節の負担はむしろ**下がった**（24人、地面で秒速3.4m、指示して変えた3条件。自然な前傾 7.3°、前傾 14.1°、起こした 4.0°。前傾で負担が減り、起こすと増えた：Teng & Powers 2014。本文を読めず、要旨だけ）。
-- もともとの前傾が大きい組（10.8°）と小さい組（3.6°）を比べると、大きい組は股関節を伸ばす側のエネルギーが多く、膝が少なかった。足首は差がなかった（Teng & Powers 2015、40人。指示して変えたのではなく、もともとの前傾で分けた比べ。本文を読めず、要旨だけ）。
+- **研究のまとまった姿は「ふだんの角度から大きく離れると、どちら向きでも損」。** 倒れすぎにも起きすぎにも、声をかける理由はある。
+- 倒れすぎ：
+  - エネルギーの消費が増える。16人（5km 22分以内）、トレッドミル秒速3.58m、各5分。胴の前傾を「なるべくまっすぐ」の 4.9° から 12〜16°（中くらい）にすると約 +2%、17〜22°（最大）で合わせて約 +8%。足首から倒しても腰から倒しても差はなかった。起きる側（後ろに反る）は試していない（Carson 2024、本文）。
+  - 股関節の負担が、倒した量に比例して増える。30人、力の板つきトレッドミル秒速2.5m、前傾を −2〜28° の5段。前傾 1° ごとに、1000m あたりの股関節の伸ばす側の負担が +3.26 Nm·s/kg 増え、膝の伸ばす側は −1.08 Nm·s/kg 減った。著者は、経済性とのかね合いは調べておらず、股関節の筋肉の負担も考えるように書いている（Braun 2025、本文）。
+  - ふだん → いちばん前傾で、負荷率が +29%、股関節を伸ばすモーメントが +70% 増えた（Warrener 2021、23人、要旨）。
+  - 人が自分で選ぶ前傾は、エネルギーの消費の U 字の底に近かった（Braun 2026、実験と筋骨格のシミュレーション、要旨。角度の数字は要旨にない）。
+- 起きすぎ：
+  - 体幹を前に傾けて走ると、膝のお皿の関節の負担が下がり、起こすと増えた（24人、地面で秒速3.4m、指示して変えた3条件。自然な前傾 7.3°、前傾 14.1°、起こした 4.0°：Teng & Powers 2014。本文を読めず、要旨だけ）。前傾を減らすほど膝の負担が増える向きは Braun 2025 も同じ。
+  - もともとの前傾が大きい組（10.8°）と小さい組（3.6°）を比べると、大きい組は股関節を伸ばす側のエネルギーが多く、膝が少なかった。足首は差がなかった（Teng & Powers 2015、40人。指示して変えたのではなく、もともとの前傾で分けた比べ。本文を読めず、要旨だけ）。
+  - 食い違う結果もある。前傾を増やした走りで、膝のお皿の関節の負担は有意に減らなかった（Dos Santos 2019、19人、要旨）。前傾は衝撃の値（負荷率・衝撃の山・すねの加速度）を減らさなかった（Xia 2024、16人、要旨）。
+- 研究が動かした幅は大きい（Carson は胴で +7〜17°、Braun 2025 は1段 約8°）。アプリの線（数°）の変化で同じ損が出るかは確かめられていない（推測）。また、「体を起こして」「胸を開いて」の声で走りを直し、負担・効率・痛みを見た研究は見つからなかった（声で動かした研究は、どれも「前に倒す」向き）。
 - 胸のスマホの前傾と、カメラで見る体幹の角度を比べた研究は見つからなかった。
 - 一定の速さで走っていれば、数歩の平均の加速度は重力だけになる。速さが変わっている間（加速・減速）は、その分だけ傾きが混ざる（0.1 m/s² の加速で約 0.6°。力学からの計算）。
 
@@ -191,6 +208,12 @@
 - Apte S, Prigent G, Stöggl T, et al. Biomechanical Response of the Lower Extremity to Running-Induced Acute Fatigue: A Systematic Review. *Front Physiol* 2021;12:646042. doi:10.3389/fphys.2021.646042
 - Teng HL, Powers CM. Sagittal Plane Trunk Posture Influences Patellofemoral Joint Stress During Running. *J Orthop Sports Phys Ther* 2014;44:785-792. doi:10.2519/jospt.2014.5249（要旨だけ。本文は読めなかった）
 - Teng HL, Powers CM. Influence of Trunk Posture on Lower Extremity Energetics during Running. *Med Sci Sports Exerc* 2015;47:625-630. doi:10.1249/MSS.0000000000000436（要旨だけ。本文は読めなかった）
+- Carson NM, Aslan DH, Ortega JD. The effect of forward postural lean on running economy, kinematics, and muscle activation. *PLoS One* 2024;19:e0302249. doi:10.1371/journal.pone.0302249（本文）
+- Braun L, Mai P, Hipper M, et al. Managing lower extremity loading in distance running by altering sagittal plane trunk leaning. *J Sport Health Sci* 2025;14:100985. doi:10.1016/j.jshs.2024.100985（本文）
+- Braun L, Umberger BR, Joshi V, Denis Y, Anedda B, Willwacher S. Humans choose trunk lean angles consistent with minimal metabolic costs—an integrative experimental and musculoskeletal simulation approach. *Proc Biol Sci* 2026;293:20252717. doi:10.1098/rspb.2025.2717（要旨）
+- Warrener A, Tamai R, Lieberman DE. The effect of trunk flexion angle on lower limb mechanics during running. *Hum Mov Sci* 2021;78:102817. doi:10.1016/j.humov.2021.102817（要旨）
+- dos Santos AF, Nakagawa TH, Serrão FV, Ferber R. Patellofemoral joint stress measured across three different running techniques. *Gait Posture* 2019;68:37-43. doi:10.1016/j.gaitpost.2018.11.002（要旨）
+- Xia H, Huang Y, Chen G, Cheng S, Cheung RTH, Shull PB. Self-selected running gait modifications reduce acute impact loading, awkwardness, and effort. *Sports Biomech* 2024;23:1043-1056. doi:10.1080/14763141.2021.1916576（要旨）
 
 ### 1-9. 疲れによる変化の見分け
 
@@ -224,6 +247,10 @@
 ### 1-11. スマホならではの問題
 
 - **スマホそのものでの研究がほとんどない。** 走りを腰・ベルトのスマホで測って基準の機械と比べた研究は、見つけられなかった。スマホでの研究はほとんどが歩き。研究は専用のセンサー（仙骨にテープで留める）で行われていて、ベルトの中で揺れるスマホより条件が良い。研究の精度は「上限」として読む。
+- **ウエストに付けただけの機器は、しっかり留めたセンサーより合わない例が多い。**「上限」の意味は次のとおり。
+  - ウエストのベルトに付ける Myotest は、接地時間を 34% 短く、滞空時間を 64% 長く出し、合ったのはピッチだけだった（Gindre 2016、20人、要旨）。面ファスナーのウエストバンドで付けた別の研究でも、ピッチは使えるが接地時間は使えないという結論（Gouttebarge 2015、14人、要旨）。
+  - パンツのウエストに付けた RunScribe の仙骨は、上下動が時速10km で ICC 0.81（かたより −0.4cm）だったが、**時速15km で ICC 0.37**（−2.4cm）。骨盤の傾き・回旋はどの速さでも基準を満たさなかった。著者は、タイツでなくウエストに付けたことが信号を乱した見込みを挙げている（Ruiz-Malagón 2023、16人、トレッドミル、本文）。
+  - スマホのアームバンドの位置（上腕）に弾性バンドで留めたセンサーは、接地時間の誤差が平均 0.05 秒で、背中の上（0.008 秒）の約5倍だった（González 2023、6人、時速13〜20km、本文）。
 - **研究の多くは室内のトレッドミル。** 231本のうち 72% が室内で、67% は1歩〜200m 未満しか見ていない（Benson 2022）。131本のまとめでも、多くが室内・トレッドミル（Mason 2023）。
 - **取れる回数**：着地・離地の見分けは 50・100・200Hz でほとんど差がなかった（Benson 2019）。今の 50Hz に並べ直すやり方で足りる。力の山を見るなら、ローパスは 10Hz、接地時間なら 5Hz が合った（Day 2021）。
 - **向き**：研究では、平均の重力の向きに合わせて上下・前後・左右に回す（Moe-Nilssen 1998、Benson 2019）。今のコードも同じ考え方。前後と左右は、1歩ごとの揺れの強さで分けている（これを確かめた研究はない）。前後の向き（前か後ろか）を決める今の仮定は、実機で確かめていない。
@@ -233,6 +260,10 @@
 出典
 - Benson LC, Räisänen AM, Clermont CA, Ferber R. Is This the Real Life, or Is This Just Laboratory? A Scoping Review of IMU-Based Running Gait Analysis. *Sensors* 2022;22:1722. doi:10.3390/s22051722
 - Mason R, Pearson LT, Barry G, et al. Wearables for Running Gait Analysis: A Systematic Review. *Sports Med* 2023;53:241-268. doi:10.1007/s40279-022-01760-6
+- Gindre C, Lussiana T, Hebert-Losier K, Morin JB. Reliability and validity of the Myotest® for measuring running stride kinematics. *J Sports Sci* 2016;34:664-670. doi:10.1080/02640414.2015.1068436（要旨）
+- Gouttebarge V, Wolfard R, Griek N, de Ruiter CJ, Boschman JS, van Dieën JH. Reproducibility and Validity of the Myotest for Measuring Step Frequency and Ground Contact Time in Recreational Runners. *J Hum Kinet* 2015;45:19-26. doi:10.1515/hukin-2015-0003（要旨と、本文の付け方の行）
+- Ruiz-Malagón EJ, García-Pinillos F, Molina-Molina A, Soto-Hermoso VM, Ruiz-Alias SA. RunScribe Sacral Gait Lab™ Validation for Measuring Pelvic Kinematics during Human Locomotion at Different Speeds. *Sensors* 2023;23:2604. doi:10.3390/s23052604（本文）
+- González L, López AM, Álvarez D, Álvarez JC. Estimation of Ground Contact Time with Inertial Sensors from the Upper Arm and the Upper Back. *Sensors* 2023;23:2523. doi:10.3390/s23052523（本文）
 
 ---
 
@@ -241,12 +272,12 @@
 | # | 場所 | 今 | 直すこと | 根拠 |
 |---|---|---|---|---|
 | 1 | `analyzer.ts` の比べ方 | 速さを見ずに、走り始めの自分と比べる | GPS の速さ（低い周波数だけ通したもの）を取り、基準の速さから ±x% を外れた秒は判定しない。または速さごとの基準を持つ。x は実機で決める | ピッチ・上下動・ブレーキは速さで変わる（ピッチは van Oeveren 2019、上下動は Lussiana 2019、ブレーキは Baker 2025 が文献から期待として当てはめた関係） |
-| 2 | `signal.ts` 4（ブレーキ） | ジャイロがあれば1コマごとに向きを直してから積分（`levelled`）。ない端末は数歩の平均の向きで固定 | (a) 済。トレッドミルでカメラ版と比べて確かめる。(b) 確かめるまでは、ブレーキ単独で声をかけず、ピッチの声とまとめる（ピッチを上げるとブレーキは減る）。(c) 下り坂では止める（気圧計の高さの変化で見分ける案。研究の根拠はない） | 腰だけで確かめた研究がない。骨盤だけの機械学習でも誤差 体重の 6.4%（Baker 2025） |
+| 2 | `signal.ts` 4（ブレーキ） | ジャイロがあれば1コマごとに向きを直してから積分（`levelled`）。ない端末は数歩の平均の向きで固定 | (a) 済。トレッドミルでカメラ版と比べて確かめる。(b) 確かめるまでは、ブレーキ単独で声をかけず、ピッチの声とまとめる（ピッチを上げるとブレーキは減る）。(c) 下り坂では止める（気圧計の高さの変化で見分ける案。研究の根拠はない） | 一定の速さで腰だけで確かめた研究がない。ベルトの腰の加速度から回帰で出すと誤差 17.8%（Neugebauer 2014）、骨盤だけの機械学習でも誤差 体重の 6.4%（Baker 2025） |
 | 3 | `params.ts` の `PHONE_LIMITS.cadence` の説明 | 済：「同じ速さのまま 5% 下げると膝の負担が約2割増えた（全部の関節は 10%）」 | その場でわざと変えた短い比べで、けがの線ではないことも書いておく | Heiderscheit 2011（本文） |
 | 4 | `HIP_REF = 30〜180秒` | 走り始め 2.5 分の平均を基準 | 基準をもっと後ろに（例：走り始め 5〜15 分）。または最初は仮の基準で、あとから置き換える。短いランで基準ができない問題と天秤にかける | Clermont 2019 は 4〜14km を基準 |
 | 5 | 新しい項目 | 済（`contactMs`。記録と疲れの見分け） | 有効接地時間（上下の加速度＞1g の時間）と接地の割合を、記録と疲れの見分けに使う。声かけの項目にはしない。研究は 5Hz でならしてから線を引く。アプリの判定はならさない値で、ならした値は記録の `contactMs5` に残す（2026-11-07。ならすと模擬データで変化が見えなくなったため） | Patoz 2021、Lussiana 2019 |
 | 6 | 新しい項目 | 済（`apRegularity`・`ratioV/AP/ML`、`fatigue.ts`） | 前後の自己相関と、3方向の揺れの割合も出して、疲れの「いつもと違う度合い」に使う | Schütte 2015、Clermont 2019、Aristizábal Pla 2021 |
-| 7 | 上体の前傾の声 | 前傾が増えたら「崩れ」 | 「疲れのサイン」として扱う。前傾そのものは膝の負担をむしろ減らすので、「体を起こして」という声の根拠は弱い | Teng & Powers 2014、Apte 2021 |
+| 7 | 上体の前傾の声 | 前傾が増えたら「崩れ」 | 「疲れのサイン」として扱う。声をかけるなら、倒れすぎも起きすぎも、本人のふだん（基準）から大きく離れたときだけにする。倒れすぎは効率が落ちて股関節の負担が増え、起きすぎは膝の負担が増える。ただし数°の変化で同じ損が出るかと、「体を起こして」の声が効くかは確かめられていない（1-8） | Carson 2024、Braun 2025・2026、Teng & Powers 2014、Apte 2021 |
 | 8 | 上下動の線 | +2cm（根拠なし） | 研究の線はない。速さで割る（上下動比）と速さの影響を減らせるが、上下動比にも根拠のある線はない。測れる最小の変化（0.45cm、胸のストラップ）よりは大きいので、測り方としては使える | Adams 2016、Lussiana 2019 |
 | 9 | ピッチ | 自己相関 + 1歩ずつの切れ目 | このままでよい。置き場所で1歩の山が弱くなる場合の確かめを足す | Moe-Nilssen 2004、van Oeveren 2018 |
 | 10 | 上下動 | 1歩ずつ2回積分 | このままでよい（研究どおり）。値は重心の上下動より大きめに出るので、自分の基準との差だけを使う今の方針を続ける | Gullstrand 2009、Watari 2016 |
@@ -301,7 +332,7 @@
 | Crowell 2011（10人。すねの加速度が 8g を越える、かかと着地の人） | トレッドミルで、すねの衝撃を画面に見せる。8回、1〜4回目はずっと、5〜8回目で少しずつ外し、8回目は30分のうち3分（始め・中・終わりに1分ずつ） | すねの衝撃 約 −50%、負荷率 約 −30%、力の山 約 −20%（負荷率と力の山は力の板で測った） | 1か月後も保てた |
 | Bowser 2018（19人） | すねの衝撃を見せる。8回（3週間のうちに）、減らし方は Crowell 2011 と同じ | すねの衝撃 −32%、負荷率 −25〜27%、力の山 −21% | **1年後も**保てた（1・6・12か月で 16〜29% 下がったまま） |
 | Chan 2018（320人、ランダム化） | 2週間、着地の衝撃を見せる | 1年間のけがが 16% 対 38%（けがの危険 62% 減） | 1年 |
-| Van den Berghe 2022（20人、10＋10、約 2.9 m/s） | 音楽を流し、すねの衝撃が基準の 70%（目標 −30%）以上の間はずっと、衝撃の大きさに合わせた大きさの雑音をかぶせる。後半4回で減らす。屋内の陸上の施設のトラックで | すねの衝撃 −25.5%、ピッチは変わらず | ― |
+| Van den Berghe 2022（20人、10＋10、約 2.9 m/s） | 音楽を流し、すねの衝撃が基準の 70%（目標 −30%）以上の間はずっと、衝撃の大きさに合わせた大きさの雑音をかぶせる。後半4回で減らす。屋内の陸上の施設のトラックで | すねの衝撃 −25.5%、ピッチは変わらず | 6か月後（Van den Berghe 2024、同じ20人、要旨）：そのままでは保てていなかったが、「練習の終わりのように走って」と一言いうだけで、すねの衝撃 −32%・負荷率 −34% が戻った |
 | Tate & Milner 2017（14人） | 足音の大きさを見せて「静かに」 | 着地の力の山 1.56→1.13 体重倍、負荷率 −34〜36% | ― |
 | Phan 2017（男性26人） | 「静かに走って」と言うだけ | 力の山・負荷率が下がった。かかとから着く人が 85%→23% に減った | ― |
 | Van Hooren 2024（220人、ランダム化） | インソールで測った値を走りながら知らせる | 決めた通りの分け方（ITT）では差がなかった（1.11 倍）。実際に知らせを受けた人どうし（as-treated）で比べると、けがの危険 0.53 倍（P = .03。調整後の95%信頼区間 0.26〜1.05 で1をまたぐ）。解析した160人のうち53人（33%）が、設定のせいで割り当てと違う組になった | ― |
@@ -330,6 +361,7 @@
 - Bowser BJ, Fellin R, Milner CE, Pohl MB, Davis IS. Reducing Impact Loading in Runners: A One-Year Follow-up. *Med Sci Sports Exerc* 2018;50:2500-2506. doi:10.1249/MSS.0000000000001710
 - Chan ZYS, Zhang JH, Au IPH, et al. Gait Retraining for the Reduction of Injury Occurrence in Novice Distance Runners: 1-Year Follow-up of a Randomized Controlled Trial. *Am J Sports Med* 2018;46:388-395. doi:10.1177/0363546517736277
 - Van den Berghe P, Derie R, Bauwens P, et al. Reducing the peak tibial acceleration of running by music-based biofeedback: A quasi-randomized controlled trial. *Scand J Med Sci Sports* 2022;32:698-709. doi:10.1111/sms.14123
+- Van den Berghe P, Derie R, Gerlo J, et al. Learning effects in over-ground running gait retraining: A six-month follow-up of a quasi-randomized controlled trial. *J Sports Sci* 2024;42:475-482. doi:10.1080/02640414.2024.2323849（要旨）
 - Tate JJ, Milner CE. Sound-Intensity Feedback During Running Reduces Loading Rates and Impact Peak. *J Orthop Sports Phys Ther* 2017;47:565-569. doi:10.2519/jospt.2017.7275
 - Phan X, Grisbrook TL, Wernli K, Stearne SM, Davey P, Ng L. Running quietly reduces ground reaction force and vertical loading rate and alters foot strike technique. *J Sports Sci* 2017;35:1636-1642. doi:10.1080/02640414.2016.1227466
 - Van Hooren B, Plasqui G, Meijer K. The Effect of Wearable-Based Real-Time Feedback on Running Injuries and Running Performance: A Randomized Controlled Trial. *Am J Sports Med* 2024;52:750-765. doi:10.1177/03635465231222464
@@ -350,8 +382,9 @@
 
 推測で埋めず、ここに残す。
 
-- **腰・ベルトのスマホで走りを測り、基準の機械と比べた研究**：見つからなかった。スマホの研究は歩きばかり。研究の精度は、テープで留めた専用センサーでの値。
-- **腰の前後の加速度の積分で出すブレーキ（今の `brakingMs`）を、力の板と比べた研究**：見つからなかった。骨盤だけの機械学習（Baker 2025）がいちばん近い。
+- **腰・ベルトのスマホで走りを測り、基準の機械と比べた研究**：見つからなかった。スマホの研究は歩きばかり。研究の精度は、テープで留めた専用センサーでの値。いちばん近いのは、スマホの置き場所をまねた専用センサー（González 2023）と、ウエストに付けた市販品（Myotest、RunScribe の仙骨）で、どちらも合わない例が多い（1-11）。ポーチ・ベルトの中でスマホが揺れる影響を測った研究も見つからなかった。
+- **一定の速さで、腰の前後の加速度の積分で出すブレーキ（今の `brakingMs`）を、力の板と比べた研究**：見つからなかった。近いのは、ベルトの腰の加速度から回帰で出した Neugebauer 2014（誤差 17.8%、r² 0.43）と、骨盤だけの機械学習（Baker 2025）。スプリントの加速（Gurchiek 2017、Setuain 2018）は条件が違う。
+- **Napier 2020 の本文**：購読が要り、読めなかった。仙骨の印の前後の動きの振れ幅を重心と比べたか（仮想実験との食い違いの理由）は確かめていない。
 - **骨盤の前後の傾きが1歩の中でどれくらい振れ、前後の加速度にどれくらい漏れ込むか**：力学の式（重力 × sinθ）までで、走っているときの傾きの幅の数字は確かめていない。
 - **Core Motion の重力の向きが、走っている間どれくらい正しいか**：研究は見つからなかった。
 - **iPhone の Core Motion で安定して取れる最大の回数**：Apple の文書で上限を確かめていない。実機で測る。
@@ -364,5 +397,4 @@
 - **Teng & Powers 2014・2015 の本文**：読めなかった。数字は要旨から。
 - **走っているうちに自然にピッチが 5% 下がったときに負担が増えるか**：Heiderscheit 2011 はその場でわざと変えた比べだけ。
 - **Crowell 2011・Bowser 2018 の 5〜7回目に見せた分数**：本文では図にだけあり、図は見ていない。
-- **声かけで直した走りが、何も知らせない普段のランでどれだけ続くか（スマホ・音だけで）**：音だけで直した研究（Willy 2016 はワイヤレスの加速度計〔腕時計かは未確認〕、Bramah 2019 はメトロノーム＋時計）は1か月〜3か月まで。音声の言葉だけで直した長い研究は見つからなかった。
-- **Van den Berghe らの6か月後の追跡**：Crossref では査読前の原稿（SportRxiv, doi:10.51224/srxiv.314）しか確かめられなかったので、上には入れていない。
+- **声かけで直した走りが、何も知らせない普段のランでどれだけ続くか（スマホ・音だけで）**：音だけで直した研究（Willy 2016 はワイヤレスの加速度計〔腕時計かは未確認〕、Bramah 2019 はメトロノーム＋時計）は1か月〜3か月まで。音楽の知らせ（Van den Berghe 2024）は、6か月後にそのままでは保てず、一言の思い出しで戻った。音声の言葉だけで直した長い研究は見つからなかった。
