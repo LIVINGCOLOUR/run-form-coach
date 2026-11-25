@@ -33,6 +33,10 @@ export interface RunSpec {
   impact?: number // 着地の衝撃の山の高さ（m/s²）。幅 10ms ほどの鋭い山と、すぐあとの揺り戻し（面積0。重心の高さはほとんど変えない）
   orientation?: Vec3 // スマホの付け方（体に対する x・y・z 回りの回転、度）
   asym?: number // 左右の歩の強さの差（割合）。右と左で上下の力が 1±asym 倍になる。2歩で1回の揺れが上下にも乗る
+  // 左右の時間の差（side.ts を確かめるため）。i が奇数の歩（右とみなす：骨盤のねじれの角速度が、その歩の間ずっと上から見て左回り）は 1 + 値 ÷ 2 倍、
+  // 偶数の歩（左）は 1 − 値 ÷ 2 倍。stepAsym：1歩の時間、contactAsym：接地の長さ（1歩の時間に対する割合）。yawDeg が正のときの向き
+  stepAsym?: number
+  contactAsym?: number
   mount?: MountSim // 腰以外・ゆるい・途中でずれた付け方。なければ腰にしっかり付けている
   seed?: number
   t0?: number
@@ -187,7 +191,9 @@ export function simulateRunWithSteps(s: RunSpec): { ms: PhoneMeasure[]; steps: n
 
   // 1歩ごとの始まりの時刻
   const starts: number[] = [0]
-  while (starts[starts.length - 1] < s.seconds + 1) starts.push(starts[starts.length - 1] + T0 * (1 + jitter * gauss()))
+  const stepAsym = s.stepAsym ?? 0
+  const contactAsym = s.contactAsym ?? 0
+  while (starts[starts.length - 1] < s.seconds + 1) starts.push(starts[starts.length - 1] + T0 * (1 + jitter * gauss()) * (1 + ((starts.length - 1) % 2 ? stepAsym : -stepAsym) / 2))
   // 1歩ごとの力の強さ（別の乱数にして、vary がないときの模擬データを変えない）
   const g3 = rng((s.seed ?? 1) + 104729)
   const power = starts.map(() => 1 + vary * g3())
@@ -205,7 +211,7 @@ export function simulateRunWithSteps(s: RunSpec): { ms: PhoneMeasure[]; steps: n
     while (starts[i + 1] <= t) i++
     const T = starts[i + 1] - starts[i]
     const tau = Math.max(0, t - starts[i])
-    const tc = ratio * T
+    const tc = ratio * T * (1 + (i % 2 ? contactAsym : -contactAsym) / 2)
     const A = (Math.PI * G * T) / (2 * tc)
     const B = (s.brakingMs * Math.PI) / tc
     // 重力を含む上下の加速度（センサーが感じる値）
