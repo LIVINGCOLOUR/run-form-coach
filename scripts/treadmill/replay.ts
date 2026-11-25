@@ -158,7 +158,8 @@ export interface ReplayOut {
   // あわせて、着地の今日の基準と、速さが変わって作り直した回数
   // hipAbs：腰の決まった線の値（記録だけ。params.ts の HIP_ABS）。hipMid：その秒の立脚中期の腰の高さ。paused：姿勢を基準と比べなかった秒
   // stand：立った姿勢 a を基準にした値と、猫背の決まった線の候補（記録だけ。params.ts の STAND_REF）
-  secs?: { T: number; yaw?: number; land?: NonNullable<Session['samples'][number]['land']>; hipAbs?: HipAbs; hipMid?: number; paused?: boolean; stand?: StandRel }[]
+  // pace：ピッチ・上下動の、今日の基準からの変化（Sample.pace。camera/gaitDrift.ts）
+  secs?: { T: number; yaw?: number; land?: NonNullable<Session['samples'][number]['land']>; hipAbs?: HipAbs; hipMid?: number; paused?: boolean; stand?: StandRel; pace?: Session['samples'][number]['pace'] }[]
   // 立った姿勢 a（記録のイベント pose:a。無ければ null）。hipFrom：腰の高さを、イベントから取ったか（event）、a を測った3秒の記録の行から出したか（rows。腰を記録する前の記録）
   standA?: (StandA & { hipFrom?: 'event' | 'rows' }) | null
   // 落ち着いてからの基準（params.ts の BASE_SETTLE）を作った時刻（ふつうの時刻）。作らずにあきらめたら -1、走りが短くて作らなかったら null
@@ -235,7 +236,7 @@ export function replayCamera(file: unknown, opts: { items?: 'all' | 'logged'; fr
       const x = coach.samples[seen]
       const ha = (x as typeof x & { hipAbs?: HipAbs }).hipAbs
       const st = (x as typeof x & { stand?: StandRel }).stand
-      secs.push({ T: toT(t), yaw: x.yaw, ...(x.land ? { land: x.land } : {}), ...(ha ? { hipAbs: ha } : {}), ...(x.hipMid ? { hipMid: x.hipMid.hip } : {}), ...(x.paused ? { paused: true } : {}), ...(st ? { stand: st } : {}) })
+      secs.push({ T: toT(t), yaw: x.yaw, ...(x.land ? { land: x.land } : {}), ...(ha ? { hipAbs: ha } : {}), ...(x.hipMid ? { hipMid: x.hipMid.hip } : {}), ...(x.paused ? { paused: true } : {}), ...(st ? { stand: st } : {}), ...(x.pace ? { pace: x.pace } : {}) })
     }
     const n = coach.refSeconds
     if (n < refCount || n === 0) refFrom = null
@@ -250,6 +251,8 @@ export function replayCamera(file: unknown, opts: { items?: 'all' | 'logged'; fr
         const lead = c && c.text === e.text ? (ci++, c.lead) : undefined
         events.push({ T: toT(t), text: e.text, ...(lead ? { lead } : {}) })
       }
+      // 音の知らせ（ピッチのメトロノーム）。classify が tone として読む
+      if (e.type === 'tone' && e.on) events.push({ T: toT(t), text: `tone:on:${e.item}` })
       if (e.type === 'state' && e.state === 'running' && runStartT === null) runStartT = toT(t)
       if (e.type === 'state' && e.state === 'ended') ended = true
     }

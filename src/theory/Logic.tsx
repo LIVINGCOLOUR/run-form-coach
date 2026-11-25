@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { LEVEL_LABEL, STEPS } from '../core/level'
-import { ABSENCE, BREAKDOWN, CUE, HIP_REF, LEVEL, POWER, PRAISE, QUIET, RUNNING, SCORE } from '../core/params'
-import { BASE_SETTLE, BASELINE, CAM_YAW, CORRECT, FORM, FORM_SPEED, GAIT, GOOD, GOOD_SPEED, goodAt, HEAD_OPEN, HIP_ABS, HIP_MID, HUNCH, LANDING, LIMITS, REL_LIMITS, SETUP, STRICT, STRIDE } from '../modes/camera/params'
+import { ABSENCE, BREAKDOWN, CUE, HIP_REF, LEVEL, POWER, PRAISE, QUIET, RUNNING, SCORE, TONE } from '../core/params'
+import { BASE_SETTLE, BASELINE, CAM_YAW, CORRECT, FORM, FORM_SPEED, GAIT, GAIT_DRIFT, GOOD, GOOD_SPEED, goodAt, HEAD_OPEN, HIP_ABS, HIP_MID, HUNCH, LANDING, LIMITS, REL_LIMITS, SETUP, STRICT, STRIDE } from '../modes/camera/params'
 import { CHEST_EXPECT, SPEED_FIT } from '../modes/sensor/params'
 import { expectedChest } from '../modes/sensor/expect'
 import { ITEM_KEYS } from '../core/types'
@@ -41,7 +41,7 @@ const d1 = (x: number) => `${Math.round(x * 10) / 10}`
 const p0 = (x: number) => `${Math.round(x * 100)}%`
 const sp0 = (x: number) => (x < 0 ? `−${p0(-x)}` : `+${p0(x)}`)
 
-const ITEM_NAME = { hunch: '背中の丸まり（猫背）', head: '頭の位置', trunk: '上体の傾き', trunkBack: '上体の起きすぎ', body: '体全体の傾き', bodyBack: '体全体の起きすぎ', hip: '腰の高さ', landing: '着地の位置' } as const
+const ITEM_NAME = { hunch: '背中の丸まり（猫背）', head: '頭の位置', trunk: '上体の傾き', trunkBack: '上体の起きすぎ', body: '体全体の傾き', bodyBack: '体全体の起きすぎ', hip: '腰の高さ', landing: '着地の位置', pitch: 'ピッチ', bounce: '上下動' } as const
 const GROUP_NAME = { body: '体全体', landing: '着地', trunk: '上体', head: '頭' } as const
 const GROUP_WHAT = {
   body: '足首の中心→肩の中心の線の前傾',
@@ -284,7 +284,7 @@ export function Logic() {
         <Row>
           途切れの吸収：前かがみのまま走っていても、上体の角度は1歩ごとに前後に揺れ、骨格の推定もぶれるので、1秒ごとに見ると「線を越えた・戻った」が途切れ途切れになる。そこで、(1) 1秒の中の十数コマ（約3歩）を平均して1歩の中の揺れをならし、(2) 「{CUE.window}秒ずっと越えている」ではなく「{CUE.window}秒の平均が越えている」で決め（途中で1〜2秒戻っても、平均は数え直さない。そのうえで、声をかける秒の直前{CUE.sustain}秒は1秒ごとにも線の外にいること）、(3) 骨格が取れなかった秒があっても、{pct(CUE.coverage)}以上の秒に記録があれば判断する。
         </Row>
-        <Row>優先順は、{ITEM_KEYS.map((k) => ITEM_NAME[k]).join(' → ')}。一度に言うのは1つだけ（正しいフォームの線の声と合わせて）。</Row>
+        <Row>優先順は、{ITEM_KEYS.filter((k) => k !== 'bounce' || GAIT_DRIFT.say.bounce).map((k) => ITEM_NAME[k]).join(' → ')}（ピッチは 14）。一度に言うのは1つだけ（正しいフォームの線の声と合わせて）。</Row>
         <Row>
           言葉は、体の部位ではなく「たとえ」で言う。走りながら自分の脚の動きや呼吸に意識を向けると走りの効率が落ち（Schücker ら 2009）、たとえで覚えた動きは疲れても崩れにくいため。
           前かがみには、背中が丸まり肩が前に落ちる形（猫背）、股関節から折れる形、足首から体ごと倒れる形がある。上体には「胸のライトで前を照らす」（胸が前を向き、「胸を張る」と違って腰を反らせにくい）、体全体と腰には「上から吊られるように」を使う。
@@ -363,7 +363,7 @@ export function Logic() {
         </Row>
         <Row>良い・ふつう・悪いの割合：1秒ごとの記録を、次の記録までの時間で重みを付けて数える。</Row>
         <Row>
-          走りの数字：ピッチ・上下動・腰の高さ・腕振り（測り方は 14）。声はかけず、値を出すだけ。上下動と腰の高さは研究データのふつうの走り（よい例ではない）の範囲と並べ、ピッチと腕振りは値だけ（比べる範囲を確かめていない）。接地時間は、カメラでは測れないので出さない。
+          走りの数字：ピッチ・上下動・腰の高さ・腕振り（測り方は 14）。走り全体の値を出す（ピッチの、今日の基準からの下がりの声は 14）。上下動と腰の高さは研究データのふつうの走り（よい例ではない）の範囲と並べ、ピッチと腕振りは値だけ（比べる範囲を確かめていない）。接地時間は、カメラでは測れないので出さない。
         </Row>
         <Row>
           よい例との差：項目ごとに、走っていた秒の平均と、よい例の範囲と、その差を並べる（例：体全体の前傾「よい例より 0.8° 起きています」あなた {d1(GOOD.body.min - 0.8)}°／よい例 {d1(GOOD.body.min)}〜{d1(GOOD.body.max)}°）。差は範囲の外にいた量で、内側なら「よい例の範囲です」。その下に、声をかける線（4 の正しいフォームの線）の内側だったか、整える間に直ったかを小さく添える。
@@ -521,10 +521,16 @@ export function Logic() {
           1歩は、着地の測り方（13）で取った、前にあるほうの足首が一番前に出た山から次の山まで（{GAIT.stepMin}〜{GAIT.stepMax}秒）。歩数で走っていた秒の山だけを使い、骨格を取らなかった間（間引き）やコマの間が{GAIT.maxGap}秒より空いた歩は測らない。走り全体で{GAIT.minSteps}歩以上測れた項目だけ、1歩ずつの値の真ん中（中央値）を出す。脚の長さは、1コマずつだとぶれる（自分の記録で±7%）ので、直近のコマの中央値で割る。
         </Row>
         <Row>
-          ピッチ：1歩の長さの真ん中から、1分あたりの歩数。研究データ（73人・169本）を実機のコマの間隔で仮想のスマホに映した実験で、本当の値と相関0.99（差は±2歩／分ほど）。トレッドミルの記録（2026-11-02）でも、足首のセンサーのピッチと8秒ごとに相関0.95。声はかけない：ピッチはベルトの速さで変わる。カメラの速さの目安は同じ人の速さの変化を追う（13）が、{LANDING.window}秒の窓でも±10%ほど揺れるので、同じ速さでピッチが落ちた（1割下げて−5%ほど）とは言い切れない。足が前に着く形は、着地の声（13）で見ている。
+          ピッチ：1歩の長さの真ん中から、1分あたりの歩数。研究データ（73人・169本）を実機のコマの間隔で仮想のスマホに映した実験で、本当の値と相関0.99（差は±2歩／分ほど）。トレッドミルの記録（2026-11-02）でも、足首のセンサーのピッチと8秒ごとに相関0.95。ピッチそのもの（決まった線）では声をかけない：ベルトの速さと人で変わる。
         </Row>
         <Row>
-          上下動：1歩の間の、腰（左右の股関節の真ん中）の一番高い位置と低い位置の差 ÷ 脚の長さ。本当の値と相関0.95。毎秒12〜13コマでは山と谷のコマを取り逃がすので、本当の値より脚の長さの3.7%ほど小さく出る。比べる範囲（研究データのふつうの走り、時速{GAIT.typical.kmh.min}〜{GAIT.typical.kmh.max}km の{GAIT.typical.runs}本の下から1割〜上から1割）も同じ測り方で出した：{pct1(GAIT.typical.vo.min)}〜{pct1(GAIT.typical.vo.max)}%（真ん中{pct1(GAIT.typical.vo.mid)}%）。同じ人が同じ速さでピッチを下げると18人全員で増えた。声はかけない（カメラで「弾みすぎ」を決める線を確かめていない）。
+          ピッチの声（今日の基準からの下がり）：直近{GAIT_DRIFT.window}秒に測れた歩（{GAIT_DRIFT.minSteps}歩以上）の1歩の長さの平均から出したピッチが、今日の基準（姿勢と同じ秒の歩の平均）から{LIMITS.pitch.cue}%以上下がり、{CUE.window}秒の平均と1秒ごとの値（{CUE.sustain}秒続く）が線を越えたら声をかける。線はスマホ版と同じ研究の線（同じ速さでピッチを5%下げると、膝の負担が約2割増えた。Heiderscheit 2011）。言葉は初めの{TONE.words}回だけで、あとはその日のテンポのメトロノーム（スマホ版と同じ。戻ったら止め、くり返すほど間をあける）。
+          1歩の長さは真ん中ではなく平均：となりの歩は山を分け合うので、続いた歩を足すと両端の山の時刻の差になり、毎秒12コマの山の時刻のぶれが打ち消し合う。中央値の{GAIT_DRIFT.stepLo}〜{GAIT_DRIFT.stepHi}倍の外の歩（山の取り逃がしで、2歩ぶんが1歩に数えられた歩）は除く（研究データのふつうの走りで、1秒の値の上から1%が 1.6%、いちばん大きくて 4.0%）。
+          比べない秒：歩数で走っていない秒、着地の速さの見張り（13）が外れた秒、同じ{GAIT_DRIFT.window}秒の窓の速さの目安が、基準を作った秒から±{p0(GAIT_DRIFT.speedTol)}を越えてずれた秒、基準がない・作り直している秒と、そのどれかのあと{GAIT_DRIFT.after}秒（窓が入れ替わるまで）。ピッチはベルトの速さで変わる（同じ人で時速+1.8kmで+2.8%）ので、着地の見張りだけでは、ベルトを1〜2割遅くしたときに見張りが外れないままピッチだけが下がり、仮想実験で外れた声が出た（10分あたり0.28回 → ±{p0(GAIT_DRIFT.speedTol)}を足して0.01回）。
+          <Mark>仮</Mark>仮想実験（研究データ710本、アプリと同じ間引き）で、ふつうの10分の走りの外れた声は0回、ベルトの速さを変えただけの走りで10分あたり0.01回、同じ速さでピッチを下げた人の61%に声が出た（中央38秒）。自分の記録202分では1回（本当に下がったかは確かめられない）。比べられた秒は自分の記録で走りの0〜25%。走って確かめていない。
+        </Row>
+        <Row>
+          上下動：1歩の間の、腰（左右の股関節の真ん中）の一番高い位置と低い位置の差 ÷ 脚の長さ。本当の値と相関0.95。毎秒12〜13コマでは山と谷のコマを取り逃がすので、本当の値より脚の長さの3.7%ほど小さく出る。比べる範囲（研究データのふつうの走り、時速{GAIT.typical.kmh.min}〜{GAIT.typical.kmh.max}km の{GAIT.typical.runs}本の下から1割〜上から1割）も同じ測り方で出した：{pct1(GAIT.typical.vo.min)}〜{pct1(GAIT.typical.vo.max)}%（真ん中{pct1(GAIT.typical.vo.mid)}%）。同じ人が同じ速さでピッチを下げると18人全員で増えた。今日の基準からの増えも記録する（ピッチが{GAIT_DRIFT.bounceGate}%より下がっていない秒だけ。ピッチが落ちると上下動も増えるので、ピッチの声にまとめる）が、声はかけない（線 {LIMITS.bounce.cue}% に研究の根拠がなく、自分のふつうの走りでも+26%まで行き、わざと弾んだカメラの記録もない）。
         </Row>
         <Row>
           腰の高さ：1歩の間の、低いほう（接地している側）の足首から腰までの高さ ÷ 脚の長さ、の平均を、走る前に立って測った同じ値で割る（骨格の点の位置の人による違いを消すため）。研究データのふつうの走りは{pct1(GAIT.typical.hip.min)}〜{pct1(GAIT.typical.hip.max)}%（真ん中{pct1(GAIT.typical.hip.mid)}%。研究データの印では、立てば脚がまっすぐなので約100%）。同じ人が速さを上げたときの下がりは追える（時速9→12.6kmで20人中19人）が、人どうしの比べは相関0.63で、誤差（±2%ほど）がふつうの範囲の幅と同じくらいある。崩しの「腰を落とす」も、ふつうの区間と分けられなかった。そこで「腰が低い」とは声にしない（走っている間に腰が落ちたことは、今日の基準からの下がりで声をかけている：6）。

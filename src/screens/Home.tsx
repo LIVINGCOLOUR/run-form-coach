@@ -25,7 +25,7 @@ import { sensors } from '../modes/sensor/ble'
 import { SENSOR_RUN_NAME } from '../modes/sensor/name'
 import { requestWakeLock as keepScreenOn } from '../core/wake'
 
-const ITEM_LABEL: Record<ItemKey, string> = { hunch: '背中の丸まり', head: '頭の前への出', trunk: '体幹の前傾', trunkBack: '体幹の起きすぎ', body: '体全体の前傾', bodyBack: '体全体の起きすぎ', hip: '腰の下がり', landing: '着地の位置' }
+const ITEM_LABEL: Record<ItemKey, string> = { hunch: '背中の丸まり', head: '頭の前への出', trunk: '体幹の前傾', trunkBack: '体幹の起きすぎ', body: '体全体の前傾', bodyBack: '体全体の起きすぎ', hip: '腰の下がり', landing: '着地の位置', pitch: 'ピッチの落ち', bounce: '上下動の増え' }
 const unit = (item: ItemKey) => (item === 'hip' ? '%' : '°')
 // 小数1桁まで（よい例までの差は1°に満たないことがあり、整数に丸めると「7° → 7°」になるため）
 const fmt1 = (x: number) => String(Math.round(x * 10) / 10)

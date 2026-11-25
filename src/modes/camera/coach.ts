@@ -4,13 +4,14 @@ import { category } from '../../core/scoring'
 import { itemScore, LIMITS } from './scoring'
 import { CUE } from '../../core/phrases'
 import { HIP_REF } from '../../core/params'
-import { applySpeed, applyStrictness, BASE_SETTLE, CAM_YAW, FORM, HIP_ABS, HIP_COMB, HIP_MID, HUNCH, LANDING, REL_LIMITS, STAND_REF, STRIDE } from './params'
+import { applySpeed, applyStrictness, BASE_SETTLE, CAM_YAW, FORM, GAIT_DRIFT, HIP_ABS, HIP_COMB, HIP_MID, HUNCH, LANDING, REL_LIMITS, STAND_REF, STRIDE } from './params'
 import type { Level } from '../../core/level'
 import { CUE as CUE_P } from '../../core/params'
 import { RunningGate } from './motion'
 import { clampInside, formOver, formScale, FormStage, FORM_ORDER, voiced, type FormValues } from './form'
 import { LandingDrift, LandingWatch, median, refOf, SpeedGuard, type Peak } from './landing'
-import { GaitWatch } from './gait'
+import { GaitWatch, type GaitStep } from './gait'
+import { gaitDriftOf, gaitRefOf, gaitWindowOf, type GaitRef } from './gaitDrift'
 import { strideCycle } from './stride'
 import { CueEngine, type EngineInput, type ItemSpec, type ModeAnalyzer, type SecondContext, type SecondOut, type Values } from '../../core/engine'
 
@@ -41,8 +42,9 @@ interface GatedInput extends CoachInput {
 }
 
 // 測る項目。並び順が、今日の基準からの崩れで声をかける優先順（猫背 → 頭 → 上体 → 上体の起きすぎ → 体全体 → 体全体の起きすぎ → 腰 → 着地）。
-// 正しいフォームの線で知らせる順は form.ts の FORM_ORDER。猫背が上がってきている間は、頭の声を少し待たせて猫背の声に替える（CameraAnalyzer.defer、params.ts の HUNCH）
-export const CAMERA_ITEMS: ItemSpec<ItemKey>[] = ITEM_KEYS.map((key) => ({ key, limits: LIMITS[key], cue: CUE[key] }))
+// 正しいフォームの線で知らせる順は form.ts の FORM_ORDER。猫背が上がってきている間は、頭の声を少し待たせて猫背の声に替える（CameraAnalyzer.defer、params.ts の HUNCH）。
+// ピッチは、スマホ版と同じく、言葉は初めだけで、あとは今日の基準のテンポのメトロノーム（engine.ts の tone。Live.tsx が Coach.tempo で鳴らす）
+export const CAMERA_ITEMS: ItemSpec<ItemKey>[] = ITEM_KEYS.map((key) => ({ key, limits: LIMITS[key], cue: CUE[key], ...(key === 'pitch' ? { tone: true } : {}) }))
 
 type Ref = { neck: number; trunk: number; body: number; headLean: number; yaw: number; chin: number }
 const REF_KEYS = ['neck', 'trunk', 'body', 'headLean', 'yaw', 'chin'] as const
@@ -54,9 +56,10 @@ type Steps = { peaks: Peak[]; sv: number[]; secs: number }
 type Hip = { hip: number; knee: number }
 // 腰落ちの新しい候補（記録だけ。params.ts の HIP_COMB）：全部のコマの腰の高さ（low）と、片足のコマの膝の曲がり（kst、度）の1秒の平均
 type Comb = { low: number; kst?: number }
-type Pool = { in: Record<FormGroup, FormValues[]>; all: FormValues[]; hipIn: Hip[]; hipAll: Hip[]; combIn: Comb[]; combAll: Comb[]; yaw: number[]; chin: number[]; landIn: Steps; landAll: Steps }
+// gait：その秒までに測れた1歩（gait.ts）。ピッチ・上下動の今日の基準（gaitDrift.ts）にする
+type Pool = { in: Record<FormGroup, FormValues[]>; all: FormValues[]; hipIn: Hip[]; hipAll: Hip[]; combIn: Comb[]; combAll: Comb[]; yaw: number[]; chin: number[]; landIn: Steps; landAll: Steps; gait: GaitStep[] }
 const emptySteps = (): Steps => ({ peaks: [], sv: [], secs: 0 })
-const emptyPool = (): Pool => ({ in: { body: [], landing: [], trunk: [], head: [] }, all: [], hipIn: [], hipAll: [], combIn: [], combAll: [], yaw: [], chin: [], landIn: emptySteps(), landAll: emptySteps() })
+const emptyPool = (): Pool => ({ in: { body: [], landing: [], trunk: [], head: [] }, all: [], hipIn: [], hipAll: [], combIn: [], combAll: [], yaw: [], chin: [], landIn: emptySteps(), landAll: emptySteps(), gait: [] })
 const addSteps = (p: Steps, s: { peaks: Peak[]; sv: number[] }) => {
   p.peaks.push(...s.peaks)
   p.sv.push(...s.sv)
@@ -184,8 +187,9 @@ export class StandWatch {
 const meanOf = (xs: FormValues[]): FormValues => ({ trunk: mean(xs.map((x) => x.trunk)), body: mean(xs.map((x) => x.body)), neck: mean(xs.map((x) => x.neck)), headLean: mean(xs.map((x) => x.headLean)) })
 
 // 今日の基準にためる1秒（走り出しに作るときと、速さが変わって作り直すときに使う）
-function addSecond(p: Pool, form: FormStage, t: number, v: FormValues, hip: Hip | null, comb: Comb | null, yaw: number, chin: number, steps: { peaks: Peak[]; sv: number[] }) {
+function addSecond(p: Pool, form: FormStage, t: number, v: FormValues, hip: Hip | null, comb: Comb | null, yaw: number, chin: number, steps: { peaks: Peak[]; sv: number[] }, gait: GaitStep[]) {
   p.all.push(v)
+  p.gait.push(...gait)
   if (hip) p.hipAll.push(hip)
   if (comb) p.combAll.push(comb)
   p.yaw.push(yaw)
@@ -203,18 +207,25 @@ function addSecond(p: Pool, form: FormStage, t: number, v: FormValues, hip: Hip 
 // ためた秒から、姿勢の基準（首・頭の位置・上体・体全体）と腰の高さの基準を作る。
 // 項目ごとに、線の内側にいた秒の平均。足りなければ、走っていた秒の平均を線の内側に寄せた値（入らなかった項目は、線そのもの）。
 // 線と比べられなかった項目（頭が、ずっと斜めから撮っているように見えた）は、走っていた秒の平均（線の値は当てにならないため）。
-// 腰の高さは、腰の決まった線（HIP_ABS.line）より下にしない（もとから沈んだ形を基準にしない。clampHip）
+// 腰の高さは、腰の決まった線（HIP_ABS.line）より下にしない（もとから沈んだ形を基準にしない。clampHip）。
+// ピッチ・上下動の基準は、ためた秒の1歩の長さの平均と上下動の中央値、速さの目安の中央値（歩が足りなければ null。gaitDrift.ts）
 function postureRefOf(p: Pool, form: FormStage) {
   const typical = { ...meanOf(p.all), yaw: mean(p.yaw) }
   const at = (g: FormGroup) => (!form.judged(g) ? typical : p.in[g].length >= FORM.refMin ? meanOf(p.in[g]) : clampInside(g, typical))
   const head = at('head')
   return { lean: { neck: head.neck, headLean: head.headLean, trunk: at('trunk').trunk, body: at('body').body }, hip: clampHip(p.hipIn.length >= FORM.refMin ? meanHip(p.hipIn) : meanHip(p.hipAll)),
     comb: p.combIn.length >= FORM.refMin ? meanComb(p.combIn) : meanComb(p.combAll),
+    gait: gaitRefOf(p.gait, p.landAll.sv),
   }
 }
 
 class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
   items = CAMERA_ITEMS
+
+  // ピッチの今日の基準（歩／分）。メトロノームのテンポ。基準がなければ null
+  get tempo(): number | null {
+    return this.gaitRef ? 60 / this.gaitRef.sec : null
+  }
 
   // 腰の今日の基準（立脚中期の腰の高さと膝の曲がり）。立脚中期のコマで測れた秒がなければ null（腰は判定しない）
   private hipRef: Hip | null = null
@@ -231,8 +242,14 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
   // 着地の仮の基準（今日の基準ができるまで）：走り出して FORM.from 秒からの、速さの変わらない LANDING.earlyCollect 秒の山で作り、
   // 今日の基準ができるまで、それからの増えで声をかける（走り出しの数分に足が前に出ても、基準がないので気づけなかったため）
   early = earlyDrift()
-  // 走りの数字（gait.ts）：着地と同じ山で1歩ずつ区切って、ピッチ・上下動・腰の高さ・腕振りを測る。声はかけない
+  // 走りの数字（gait.ts）：着地と同じ山で1歩ずつ区切って、ピッチ・上下動・腰の高さ・腕振りを測る
   gait = new GaitWatch()
+  // ピッチ・上下動の今日の基準（gaitDrift.ts）。姿勢の基準と同じ秒で作り、速さが変わったら姿勢といっしょにため直す
+  private gaitRef: GaitRef | null = null
+  private gaitSeen = 0 // 基準にためた（ためるか決めた）1歩の数
+  private nowT = 0 // いちばん新しいコマの時刻（コマの時計。1歩の時刻と同じ）
+  // ピッチ・上下動を比べない秒が続いている間と、そのあと GAIT_DRIFT.after 秒（しくみの秒）まで比べない。why はそのわけ
+  private paceHold: { until: number; why: 'speed' | 'step' | 'ref' } = { until: -1e9, why: 'ref' }
   // 速さが変わったとみて（drift.guard）、姿勢の基準を新しい速さでためなおしている間のため場所（なければ null）
   private repool: Pool | null = null
   private seenChanges = 0
@@ -273,6 +290,7 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
 
   // 走っている間の1コマ：その秒に走っていたかを数え、着地の山を取り、走り姿のアニメーション用に骨格をためる
   input(inp: GatedInput) {
+    this.nowT = inp.t
     if (inp.steps === true) this.secOn++
     else if (inp.steps === false) this.secOff++
     if (inp.noRoll && inp.m) this.secNoRoll = true
@@ -320,6 +338,13 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
     const steps = this.land.second(stepping && b.length >= 3)
     this.gait.second(steps.peaks)
     if (b.length < 3) return null
+    // ピッチ・上下動：直近の窓の値と、今日の基準からの変化。この秒の新しい1歩は、ピッチが声をかける線より下がっていなければ基準にためる
+    // （phone の PHONE_REF と同じく、崩れた走りを基準にしないため）
+    const paceWin = gaitWindowOf(this.gait.steps, this.nowT)
+    const paceRel = paceWin && this.gaitRef ? gaitDriftOf(this.gaitRef, paceWin) : null
+    const newSteps = this.gait.steps.slice(this.gaitSeen)
+    this.gaitSeen = this.gait.steps.length
+    const gs = paceRel && paceRel.drop > LIMITS.pitch.cue ? [] : newSteps
     const now = Object.fromEntries(REF_KEYS.map((k) => [k, mean(b.map((m) => m[k]))])) as Ref
     const { neck, headLean, trunk, body, yaw } = now
     const v: FormValues = { trunk, body, neck, headLean, yaw }
@@ -366,7 +391,7 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
       } else if (c === 'same') {
         // 仮の基準から崩れている間（直近 CUE.window 秒の平均が線を越えた）は、ためない
         if (this.earlyRef) this.noteRecent(t, relValues(v, this.earlyRef, true))
-        if (!this.earlyRef || !this.recentOver(REL_KEYS)) addSecond(this.pool, this.form, t, v, hip, comb, yaw, now.chin, steps)
+        if (!this.earlyRef || !this.recentOver(REL_KEYS)) addSecond(this.pool, this.form, t, v, hip, comb, yaw, now.chin, steps, gs)
         if (!this.earlyRef && this.pool.all.length >= FORM.early) this.earlyRef = postureRefOf(this.pool, this.form).lean
       }
     }
@@ -384,6 +409,7 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
         this.leanRef = { ...r.lean, yaw: mean(p.yaw), chin: mean(p.chin) }
         this.hipRef = r.hip
         this.combRef = r.comb
+        this.gaitRef = r.gait
         // 着地の基準：着地の線の内側にいた秒の山。足りなければ、走っていた秒すべての山（線の内側に寄せない：着地の線は速さの当てはめが
         // 仮想のスマホのもので、まだ確かめていない。寄せると、線の外の人ほど基準からの増えの線が実際より近くなり、ふつうに走るだけで声が出る）。
         // 山が足りなければ（足が映りにくい）、このあと走りながらためて作る
@@ -392,12 +418,13 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
     }
     // 速さが変わったあとの姿勢の基準：新しい速さで、速さが外れていない、歩数で走っていた秒をためる（スマホの向きと顎の基準はそのまま）
     if (this.repool && stepping && !away) {
-      addSecond(this.repool, this.form, t, v, hip, comb, yaw, now.chin, steps)
+      addSecond(this.repool, this.form, t, v, hip, comb, yaw, now.chin, steps, gs)
       if (this.repool.all.length >= LANDING.rebuild) {
         const r = postureRefOf(this.repool, this.form)
         this.leanRef = { ...this.leanRef!, ...r.lean }
         this.hipRef = r.hip
         this.combRef = r.comb
+        this.gaitRef = r.gait
         this.repool = null
       }
     }
@@ -406,12 +433,13 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
     // 落ち着いてからの基準（BASE_SETTLE）：走り出して from 秒から、歩数で走っていた、姿勢を比べている秒をためる。
     // 直前までの秒で基準から崩れている間（直近 CUE.window 秒の平均が線を越えた。腰も）はためない
     if (hadRef && this.settledAt === null && rt !== null) {
-      if (rt >= BASE_SETTLE.from && stepping && !paused && !this.recentOver([...REL_KEYS, 'hip'])) addSecond(this.settlePool, this.form, t, v, hip, comb, yaw, now.chin, steps)
+      if (rt >= BASE_SETTLE.from && stepping && !paused && !this.recentOver([...REL_KEYS, 'hip'])) addSecond(this.settlePool, this.form, t, v, hip, comb, yaw, now.chin, steps, gs)
       if (rt >= BASE_SETTLE.to && this.settlePool.all.length >= BASE_SETTLE.min && !paused) {
         const r = postureRefOf(this.settlePool, this.form)
         this.leanRef = { ...this.leanRef!, ...r.lean }
         if (r.hip) this.hipRef = r.hip
         if (r.comb) this.combRef = r.comb
+        if (r.gait) this.gaitRef = r.gait
         this.settledAt = t
         this.settlePool = emptyPool()
       } else if (rt > BASE_SETTLE.until) {
@@ -463,6 +491,24 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
       delete values.head
     }
     if (landing !== undefined) values.landing = landing
+    // ピッチ・上下動（gaitDrift.ts、数字は params.ts の GAIT_DRIFT）。比べない秒：歩数で走っていない秒、速さの見張りが外れている秒、
+    // 基準がない・速さが変わって基準をため直している秒と、そのどれかのあと GAIT_DRIFT.after 秒（窓に、前の走り方の歩が残るため）
+    // 速さ：着地の速さの見張り（16秒の窓、±LANDING.speedGuard）のほかに、ピッチと同じ窓の速さの目安が、ピッチの基準を作った秒の速さの目安から
+    // GAIT_DRIFT.speedTol を越えてずれた秒も比べない（ベルトを2割ほど遅くしても、見張りが外れずにピッチだけ下がり、声が出たため）
+    const sw = this.gaitRef && Number.isFinite(this.gaitRef.speed) ? this.land.window(GAIT_DRIFT.window) : null
+    const svRatio = sw && this.gaitRef ? sw.speed / this.gaitRef.speed : NaN
+    const slowFast = this.gaitRef !== null && !(Math.abs(svRatio - 1) <= GAIT_DRIFT.speedTol)
+    const why = !stepping ? 'step' : !this.gaitRef || this.repool ? 'ref' : (hadRef && this.drift.guard.off > 0) || slowFast ? 'speed' : null
+    if (why) this.paceHold = { until: t + GAIT_DRIFT.after, why }
+    const paceHeld = why ?? (t < this.paceHold.until ? this.paceHold.why : null)
+    const pace: Sample['pace'] = paceWin ? { spm: rnd(paceWin.spm, 1), vo: rnd(paceWin.vo, 4), n: paceWin.n, ...(Number.isFinite(svRatio) ? { sv: rnd(svRatio, 3) } : {}) } : undefined
+    if (pace && paceRel && !paceHeld) {
+      pace.drop = rnd(paceRel.drop, 2)
+      pace.rise = rnd(paceRel.rise, 1)
+      if (GAIT_DRIFT.say.pitch) values.pitch = paceRel.drop
+      // 上下動は、ピッチが落ちていない秒だけ（同じ速さでピッチが落ちると上下動も増えるので、ピッチの声にまとめる）
+      if (GAIT_DRIFT.say.bounce && paceRel.drop <= GAIT_DRIFT.bounceGate) values.bounce = paceRel.rise
+    } else if (pace && paceHeld) pace.hold = paceHeld
     // 正しいフォームの線を外れた量（点数の目盛り）。歩数で走っていた秒だけ（速さが外れている秒は除く）。頭は斜めから撮っているように見える秒は比べない。
     // 着地は窓の値（FormStage の、いちばん新しい窓）で、声にする項目にしたときだけ点数に入れる（声にしない線で点数を下げると、
     // 声なしの見守りやほめる声が、理由を言われないまま来なくなるため）
@@ -495,6 +541,9 @@ class CameraAnalyzer implements ModeAnalyzer<Measure, Sample, ItemKey> {
     if (stand) (sample as Sample & { stand?: StandRel }).stand = stand
     if (paused) sample.paused = true
     if (noRoll) sample.noRoll = true
+    if (pace) sample.pace = pace
+    if (values.pitch !== undefined) sample.pitch = values.pitch
+    if (values.bounce !== undefined) sample.bounce = values.bounce
     if (shown) sample.land = { heel: shown.heel, speed: shown.speed, res: shown.res, n: shown.n, ...(landing !== undefined ? { drift: landing } : {}) }
     if (score !== null) this.maybeKeepStride(sample)
     const cue = this.heldCue(t, ctx, lead)
@@ -701,6 +750,11 @@ export class Coach extends CueEngine<Measure, Sample, ItemKey> {
     return !this.gate.running || this.leanRef === null || this.camera.holding || this.camera.form.busy(Math.floor(this.active)) || super.wantsDetail()
   }
 
+  // ピッチの今日の基準（歩／分）。ピッチの知らせのメトロノームのテンポ（なければ null）
+  tempo(): number | null {
+    return this.camera.tempo
+  }
+
   // 走り始めの基準にためた秒の数
   get refSeconds() {
     return this.camera.refSeconds
@@ -752,6 +806,7 @@ export function headForward(neckDelta: number, headLeanDelta: number): number {
 export function judged(s: Sample, k: ItemKey): number {
   const f = s.form?.[k] ?? -Infinity
   if (k === 'landing') return Math.max(f, s.land?.drift ?? -Infinity)
+  if (k === 'pitch' || k === 'bounce') return s[k] ?? -Infinity
   if (s.paused) return f
   if (k === 'hip') return s.hipMid ? s.hipDrop : -Infinity
   if (k === 'hunch') return s.hunch ?? -Infinity

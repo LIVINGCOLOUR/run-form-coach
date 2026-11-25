@@ -21,10 +21,12 @@ export const LEVEL_NOTE: Record<Level, string> = {
 // 頭より先にするのは、ふつうに走るだけで出る誤った声が頭（10分に約1.1回）より少なく（約0.1回、sim/result-landing.md）、
 // 足が前に着く形は膝の痛みやブレーキの形として、講師も何度も取り上げる（3R の動画）ため。体が後ろに残る・腰が落ちると着地も前に出るので、
 // それらを先に見る
+// ピッチ（今日の基準からの下がり。カメラ版）は着地と同じ段階：同じ速さでピッチが落ちると足が前に着くので、直す向き（小さな歩幅で刻む）が同じ。
+// この段階より前の人にも、大きく下がったとき（点数が SCORE.mid を切る 6.5% より下）は声をかける（注意していない項目のきまり）
 export const STEPS: { add: ItemKey[]; title: string; focus: string; up?: string }[] = [
   { add: ['trunk', 'body', 'hunch'], title: '胸のライトで前を照らす', focus: PHRASES.focusUpright },
   { add: ['hip', 'trunkBack', 'bodyBack'], title: '腰を高く保つ', focus: PHRASES.focusHip, up: PHRASES.stepHip },
-  { add: ['landing'], title: '体の真下に足を下ろす', focus: PHRASES.focusLanding, up: PHRASES.stepLanding },
+  { add: ['landing', 'pitch'], title: '体の真下に足を下ろす', focus: PHRASES.focusLanding, up: PHRASES.stepLanding },
   { add: ['head'], title: '耳を肩の真上に', focus: PHRASES.focusHead, up: PHRASES.stepHead },
 ]
 export const ALL = STEPS.length

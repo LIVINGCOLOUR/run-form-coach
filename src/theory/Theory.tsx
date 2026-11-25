@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Mannequin } from '../modes/camera/ui/Mannequin'
 import { demoStride, REFERENCE } from '../modes/camera/ui/figure'
-import { FORM, GAIT, HIP_ABS, LANDING, LIMITS, REL_LIMITS, STAND_REF } from '../modes/camera/params'
+import { FORM, GAIT, GAIT_DRIFT, HIP_ABS, LANDING, LIMITS, REL_LIMITS, STAND_REF } from '../modes/camera/params'
 import { PHRASES } from '../core/phrases'
 import { Logic } from './Logic'
 import { ContactLink } from '../ui/Contact'
@@ -231,8 +231,8 @@ const POINTS: Point[] = [
     title: 'ピッチ',
     base: `毎分${REFERENCE.cadence}歩（研究データのランナーが、キロ4分10秒前後で走ったときの平均）。日本の男子大学生では、ジョグ（時速約10km）で毎分171.7歩（大阪学院大学・龍谷大学）、トレッドミルの時速15kmで約181歩（筑波大学）。トレッドミルでは地面よりピッチが高めに出る（日本体育大学ほか）。`,
     off: 'いつものピッチを5〜10%上げると、膝が吸収するエネルギーが減り、着地のブレーキと上下動も小さくなった。歩幅が小さくピッチが高い人ほど、エネルギーの消費が少なかった。フルマラソンの前後に同じ速さのトレッドミルで測ると、レースのあともピッチは落ちず、むしろ増える傾向だった（青森県スポーツ科学センター・筑波大学、13人）。',
-    how: '足首が腰より一番前に出た瞬間を1歩として数え、1分あたりの歩数を出して、結果の画面に出す（研究データの仮想実験で本当の値との差は±2歩／分ほど）。ピッチはベルトの速さで変わり、カメラでは速さを確かに知れないので、ピッチそのものでは声をかけない（足が前に着く形は、着地の位置で見る）。',
-    status: 'record',
+    how: `足首が腰より一番前に出た瞬間を1歩として数え、1分あたりの歩数を出す（研究データの仮想実験で本当の値との差は±2歩／分ほど）。ピッチはベルトの速さと人で変わるので、ピッチそのものでは声をかけない。走り始めの自分（今日の基準）から、直近${GAIT_DRIFT.window}秒のピッチが${LIMITS.pitch.cue}%以上下がった状態が続いたら、「足の回転が落ちています」と1回だけ言い、あとはその日のテンポのメトロノームで知らせる（スマホ版と同じ）。ベルトの速さを変えた・変えたかもしれない秒（速さの目安が基準から±${Math.round(GAIT_DRIFT.speedTol * 100)}%を越えた）とそのあと${GAIT_DRIFT.after}秒は比べない。仮想実験で、ふつうの走りとベルトの速さを変えただけの走りの外れた声は10分あたり0.01回以下、同じ速さでピッチを下げた人の6割に声が出た。`,
+    status: 'coach',
     refs: ['yamauchi', 'tanji', 'kashiwagi', 'sanbongi', 'heiderscheit', 'folland', 'fukuchi'],
   },
   {
@@ -251,7 +251,7 @@ const POINTS: Point[] = [
     title: '上下動',
     base: '接地中の腰の上下動が小さい。弾みすぎず、沈みすぎない。',
     off: '接地中の骨盤の上下動は、走りの効率（エネルギーの消費）を一番よく説明した要素だった。ピッチを上げると上下動も小さくなる。日本でも、接地の前半の体の上下動が小さい人ほど力の使い方が良かった（筑波大学、5000mのレース32人、相関 r=−0.344）。',
-    how: `1歩ごとの腰の一番高い位置と低い位置の差を、脚の長さに対する割合で測り、結果の画面で研究データのふつうの走り（同じ測り方で${pct1(GAIT.typical.vo.min)}〜${pct1(GAIT.typical.vo.max)}%）と並べる。カメラのコマの間では本当の上下動より小さく出るが、同じ人がピッチを下げたときの増えは追えた。声はかけない（「弾みすぎ」を決める線を確かめていない）。`,
+    how: `1歩ごとの腰の一番高い位置と低い位置の差を、脚の長さに対する割合で測り、結果の画面で研究データのふつうの走り（同じ測り方で${pct1(GAIT.typical.vo.min)}〜${pct1(GAIT.typical.vo.max)}%）と並べる。カメラのコマの間では本当の上下動より小さく出るが、同じ人がピッチを下げたときの増えは追えた。走り始めの自分（今日の基準）からの増えも記録する（ピッチが落ちていない秒だけ。線 ${LIMITS.bounce.cue}%）が、声はかけない（「弾みすぎ」を決める線を確かめていない）。`,
     status: 'record',
     refs: ['enomoto1999', 'folland', 'heiderscheit'],
   },

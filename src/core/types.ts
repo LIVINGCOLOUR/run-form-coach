@@ -9,12 +9,14 @@ export interface Pt {
 export type Frame = Pt[]
 
 // 姿勢の項目。hunch は猫背（背中が丸まり、上体と首がいっしょに前へ）。trunkBack・bodyBack は、上体・体全体が起きすぎた（後ろに傾いた）側。
-// landing は着地の位置（足が体より前に着く）
-export type ItemKey = 'hunch' | 'head' | 'trunk' | 'trunkBack' | 'body' | 'bodyBack' | 'hip' | 'landing'
-// 並び順が、声をかける優先順（猫背 → 頭 → 上体 → 上体の起きすぎ → 体全体 → 体全体の起きすぎ → 腰 → 着地）。
+// landing は着地の位置（足が体より前に着く）。pitch・bounce は走りの数字（カメラ版：今日の基準からのピッチの下がりと上下動の増え。
+// camera/gaitDrift.ts。声にするかは camera/params.ts の GAIT_DRIFT.say）
+export type ItemKey = 'hunch' | 'head' | 'trunk' | 'trunkBack' | 'body' | 'bodyBack' | 'hip' | 'landing' | 'pitch' | 'bounce'
+// 並び順が、声をかける優先順（猫背 → 頭 → 上体 → 上体の起きすぎ → 体全体 → 体全体の起きすぎ → 腰 → 着地 → ピッチ → 上下動）。
 // 猫背は最初：背中が丸まると、頭も上体も前に出る。胸を開けば両方が戻るので、もとの崩れを先に言う。
-// 着地は最後：体が後ろに残る・腰が落ちると、着地も前に出る（人の動画）ので、もとの崩れを先に言う
-export const ITEM_KEYS: ItemKey[] = ['hunch', 'head', 'trunk', 'trunkBack', 'body', 'bodyBack', 'hip', 'landing']
+// 着地は姿勢の最後：体が後ろに残る・腰が落ちると、着地も前に出る（人の動画）ので、もとの崩れを先に言う。
+// ピッチ・上下動はそのあと：同じ速さでピッチが落ちると足が前に着き、上下動も増える（仮想実験 sim/result-gait.md）。上下動はピッチが落ちていない秒だけ見る
+export const ITEM_KEYS: ItemKey[] = ['hunch', 'head', 'trunk', 'trunkBack', 'body', 'bodyBack', 'hip', 'landing', 'pitch', 'bounce']
 
 // 初回だけ取る直立の基準
 export interface Baseline {
@@ -55,6 +57,14 @@ export interface Sample {
   // 姿勢を今日の基準と比べなかった秒（カメラ版：速さを変えている途中と、そのあと新しい速さで基準をためなおしている間）。
   // その秒の judge・back・head・hipDrop は前の基準との差で、判定にも点数にも使っていない
   paused?: boolean
+  // 走りの数字の、今日の基準からの変化（カメラ版、camera/gaitDrift.ts。数字は camera/params.ts の GAIT_DRIFT）。
+  // spm・vo：直近の窓のピッチ（歩／分）と上下動（脚の長さに対する割合）、n：窓の歩の数。drop：基準からのピッチの下がり（%、下がると正）、
+  // rise：上下動の増え（%）。どちらも基準があって比べた秒だけ。hold：比べなかったわけ（speed：速さの見張りが外れている・その直後、
+  // step：歩数で走っていない・その直後、ref：基準がない・ため直している）。sv：窓の速さの目安 ÷ 基準を作った秒の速さの目安。窓の歩が足りない秒は無い
+  pace?: { spm: number; vo: number; n: number; sv?: number; drop?: number; rise?: number; hold?: 'speed' | 'step' | 'ref' }
+  // 声をかける判定に入れた、ピッチの下がり・上下動の増え（GAIT_DRIFT.say の項目で、その秒に判定したものだけ）
+  pitch?: number
+  bounce?: number
 }
 
 // 正しいフォームとの比べ（カメラ版、src/modes/camera/form.ts）。結果の画面と次の一歩に使う。

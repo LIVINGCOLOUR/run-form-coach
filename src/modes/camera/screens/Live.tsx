@@ -19,6 +19,7 @@ import { activeItems, afterRun } from '../../../core/level'
 import { todayFocus } from '../nextStep'
 import { LogRecorder } from '../log'
 import { preloadVoice, speak, stopVoice, voicePending } from '../../../core/voice'
+import { metronome } from '../../../core/metronome'
 import { PHRASES, SAY } from '../../../core/phrases'
 import { capBaseline, median, standingIssue, type Standing, type StandingIssue } from '../standing'
 import { cameraLens, loadLandmarker, openCamera, runPose } from '../pose/detector'
@@ -58,7 +59,7 @@ interface Hud {
 const SPAN_MIN = SETUP.spanMin
 const bodySpan = (f: Frame, h: number) => (Math.max(f[L.leftAnkle].y, f[L.rightAnkle].y, f[L.leftHeel].y, f[L.rightHeel].y) - f[L.nose].y) / h
 
-const ITEM_TEXT: Record<ItemKey, string> = { hunch: '背中が丸まっています', head: '頭が前に出ています', trunk: '上体が倒れすぎています', trunkBack: '上体が起きています', body: '体が倒れすぎています', bodyBack: '体が後ろに残っています', hip: '腰が落ちています', landing: '足が体より前に着いています' }
+const ITEM_TEXT: Record<ItemKey, string> = { hunch: '背中が丸まっています', head: '頭が前に出ています', trunk: '上体が倒れすぎています', trunkBack: '上体が起きています', body: '体が倒れすぎています', bodyBack: '体が後ろに残っています', hip: '腰が落ちています', landing: '足が体より前に着いています', pitch: '足の回転が落ちています', bounce: '弾みすぎています' }
 
 // 置き方の案内（声の言葉）を、画面の1行に出す短い言葉にする。声はそのまま言い、くわしい文は「くわしく」に出す
 const SHORT: Record<string, string> = {
@@ -259,6 +260,7 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
     const finish = async () => {
       if (finished) return
       finished = true
+      metronome.stop()
       closeSensors()
       const coach = coachRef.current
       if (coach && coach.samples.length >= 30) {
@@ -465,6 +467,13 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
           continue
         }
         if (e.type === 'speak') say(e.text, t)
+        // ピッチの知らせ（声かけのしくみの tone）：今日の基準のテンポのメトロノームを鳴らす・止める（スマホ版と同じ core/metronome.ts。声の間は鳴らさない）
+        if (e.type === 'tone') {
+          const bpm = coachRef.current?.tempo()
+          if (e.on && bpm) metronome.start(bpm, e.bars)
+          else metronome.stop()
+          rec.event(t, e.on ? `tone:on:${e.item}:${Math.round(bpm ?? 0)}` : `tone:off:${e.item}`)
+        }
         if (e.type === 'state' && e.state === 'ended') finish()
       }
     }
@@ -809,6 +818,7 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
       wake?.release().catch(() => {})
       if (objectUrl) URL.revokeObjectURL(objectUrl)
       // 終わりの言葉（おつかれさまでした）は最後まで言わせる
+      metronome.stop()
       if (!finished) {
         stopVoice()
         closeSensors()

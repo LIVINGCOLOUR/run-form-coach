@@ -23,6 +23,9 @@ export const NEXT_TEXT: Record<ItemKey, { title: string; reason: string }> = {
   bodyBack: { title: '足首から、少しだけ前に体を預ける', reason: '声をかける線から一番外れていたのは、体全体の起きすぎです' },
   hip: { title: '上から吊られるように、腰を高く', reason: '腰の高さを保ちます' },
   landing: { title: '体の真下に足を下ろす', reason: '線から一番外れていたのは、着地の位置です（足が体より前に着いていました）' },
+  // ピッチ・上下動は、次の一歩には出ない（正しいフォームの線とよい例のない項目）。型をそろえるため
+  pitch: { title: '小さな歩幅で、軽く刻む', reason: '走り始めより、ピッチが落ちていました' },
+  bounce: { title: '低い天井の下を走るように', reason: '走り始めより、上下動が増えていました' },
 }
 
 // 項目の名前（結果の画面・次の一歩）
@@ -33,7 +36,7 @@ export const withRunLines = <T>(s: Pick<Session, 'focus' | 'speedKmh' | 'speedSo
   withStrictness(s.focus?.level, s.speedSource === 'belt' ? s.speedKmh : undefined, fn)
 
 // よい例より離れていた向きの言い方（前回の走りのことを言うときは、past で「〜いました」に）
-const GAP_WORD: Record<ItemKey, string> = { hunch: '丸まっています', head: '前に出ています', trunk: '前に傾いています', trunkBack: '起きています', body: '前に倒れています', bodyBack: '起きています', hip: '下がっています', landing: '前に着いています' }
+const GAP_WORD: Record<ItemKey, string> = { hunch: '丸まっています', head: '前に出ています', trunk: '前に傾いています', trunkBack: '起きています', body: '前に倒れています', bodyBack: '起きています', hip: '下がっています', landing: '前に着いています', pitch: '落ちています', bounce: '増えています' }
 const past = (w: string) => w.replace(/います$/, 'いました')
 
 // 着地の線：声にしない間（FORM.landing.say が false）は「試しの線」と呼ぶ（まだ声はかけない）

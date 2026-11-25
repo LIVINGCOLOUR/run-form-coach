@@ -31,9 +31,9 @@ export function calmRun(s: Pick<Session, 'share' | 'durationSec'>, cues: number)
 //   悪い秒（SCORE.mid 未満）ごとに、いちばん点数の低い項目を数える。点数の目盛りは、その走りのレベルの線（withRunLines）。
 //   上級の頭の線（首32°・頭の位置36°）はよい例の上の端より厳しいので、よい例と比べるとほぼ同じでも、悪い秒が多くなることがある。
 //   どのときに言うかは params.ts の BAD_CAUSE
-export type CauseGroup = 'head' | 'hunch' | 'trunk' | 'body' | 'hip' | 'landing'
-export const CAUSE_LABEL: Record<CauseGroup, string> = { head: '頭の位置', hunch: '背中の丸まり', trunk: '上体の前傾', body: '体全体の前傾', hip: '腰の高さ', landing: '着地の位置' }
-const GROUP_OF: Record<ItemKey, CauseGroup> = { head: 'head', hunch: 'hunch', trunk: 'trunk', trunkBack: 'trunk', body: 'body', bodyBack: 'body', hip: 'hip', landing: 'landing' }
+export type CauseGroup = 'head' | 'hunch' | 'trunk' | 'body' | 'hip' | 'landing' | 'pitch' | 'bounce'
+export const CAUSE_LABEL: Record<CauseGroup, string> = { head: '頭の位置', hunch: '背中の丸まり', trunk: '上体の前傾', body: '体全体の前傾', hip: '腰の高さ', landing: '着地の位置', pitch: 'ピッチの落ち', bounce: '上下動の増え' }
+const GROUP_OF: Record<ItemKey, CauseGroup> = { head: 'head', hunch: 'hunch', trunk: 'trunk', trunkBack: 'trunk', body: 'body', bodyBack: 'body', hip: 'hip', landing: 'landing', pitch: 'pitch', bounce: 'bounce' }
 
 // 1秒の、項目ごとの点数のもとの値（今日の基準からの崩れと、正しいフォームの線の外れの、悪いほう）
 function secondValues(x: Sample): Partial<Record<ItemKey, number>> {

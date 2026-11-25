@@ -10,7 +10,7 @@ import { ShareBar } from '../../../ui/ShareBar'
 
 const CAT_LABEL: Record<Category, string> = { good: '良い', mid: 'ふつう', bad: '悪い' }
 const CAT_COLOR: Record<Category, string> = { good: '#7C8A4A', mid: '#C98A5A', bad: '#FF8A3D' }
-const ITEM_LABEL: Record<ItemKey, string> = { hunch: '背中', head: '頭', trunk: '体幹', trunkBack: '体幹', body: '体全体', bodyBack: '体全体', hip: '腰', landing: '着地' }
+const ITEM_LABEL: Record<ItemKey, string> = { hunch: '背中', head: '頭', trunk: '体幹', trunkBack: '体幹', body: '体全体', bodyBack: '体全体', hip: '腰', landing: '着地', pitch: 'ピッチ', bounce: '上下動' }
 // 重ねるもの：正しいフォーム（その走りの速さのよい例の真ん中に、上体と頭を直した形）と、次の一歩（この走りの、次に意識する1つだけを直した形）。
 // どちらも、いま見ている1周から作るので、同じタイミングで重なる。過去でいちばん良い走りは重ねない（良い姿勢の割合は、その日の自分の基準との比べで、
 // 正しいフォームに近いとは限らないため。2026-11-07 本人の決め）

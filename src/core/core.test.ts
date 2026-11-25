@@ -62,7 +62,7 @@ describe('ランナーのレベル', () => {
   it('中級は腰から、上級は最初からすべて見る', () => {
     expect(activeItems(startProgress('intermediate').step)).toEqual(['trunk', 'body', 'hunch', 'hip', 'trunkBack', 'bodyBack'])
     const adv = startProgress('advanced')
-    expect(activeItems(adv.step)).toEqual(['trunk', 'body', 'hunch', 'hip', 'trunkBack', 'bodyBack', 'landing', 'head'])
+    expect(activeItems(adv.step)).toEqual(['trunk', 'body', 'hunch', 'hip', 'trunkBack', 'bodyBack', 'landing', 'pitch', 'head'])
     expect(startPhrase(adv)).toBe(PHRASES.focusAll)
     expect(afterRun(adv, run(900)).step).toBe(adv.step)
   })
@@ -72,15 +72,18 @@ describe('ランナーのレベル', () => {
     p = afterRun(p, run(900))
     p = afterRun(p, run(900))
     expect(p.step).toBe(2)
-    expect(activeItems(p.step)).toEqual(['trunk', 'body', 'hunch', 'hip', 'trunkBack', 'bodyBack', 'landing'])
+    expect(activeItems(p.step)).toEqual(['trunk', 'body', 'hunch', 'hip', 'trunkBack', 'bodyBack', 'landing', 'pitch'])
     expect(startPhrase(p)).toBe(PHRASES.stepLanding)
     p = afterRun(p, run(900, ['landing']))
     expect(p.clean).toBe(0)
+    // ピッチ（カメラ版の基準からの下がり）も同じ段階。ピッチの声がかかった走りも、数え直す
+    p = afterRun(afterRun(p, run(900)), run(900, ['pitch']))
+    expect(p).toMatchObject({ step: 2, clean: 0 })
     expect(startPhrase(p)).toBe(PHRASES.focusLanding)
     p = afterRun(afterRun(p, run(900, ['head'])), run(900))
     expect(p.step).toBe(3)
     expect(startPhrase(p)).toBe(PHRASES.stepHead)
-    expect(STEPS[2].add).toEqual(['landing'])
+    expect(STEPS[2].add).toEqual(['landing', 'pitch'])
   })
 
   it('段階の並びを変える前の記録（頭の段階・すべて・上級）は、いまの並びに直して読む', () => {

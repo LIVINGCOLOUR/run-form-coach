@@ -213,6 +213,9 @@ export const CUE: Record<ItemKey, string> = {
   bodyBack: PHRASES.cueBodyBack,
   hip: PHRASES.cueHip,
   landing: PHRASES.cueLanding,
+  // ピッチ・上下動（カメラ版の走りの数字）は、スマホ版と同じ言葉（音声も同じ）
+  pitch: PHRASES.phoneCadence,
+  bounce: PHRASES.phoneBounce,
 }
 
 // 今日意識すること（項目ごと）。ホームの「今日の意識」の見出し（camera/nextStep.ts の NEXT_TEXT）と同じことを言う
@@ -225,6 +228,9 @@ export const FOCUS: Record<ItemKey, string> = {
   bodyBack: PHRASES.focusBodyBack,
   hip: PHRASES.focusHip,
   landing: PHRASES.focusLanding,
+  // ピッチ・上下動は、次の一歩（正しいフォームの線とよい例から選ぶ）には出ない。型をそろえるため、近い意識（体の真下に足を下ろす）を入れておく
+  pitch: PHRASES.focusLanding,
+  bounce: PHRASES.focusLanding,
 }
 
 export const RECOVER = [PHRASES.recover1, PHRASES.recover2]
