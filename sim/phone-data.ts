@@ -144,9 +144,11 @@ export interface PelvisRun {
 const toWorld = (p: V3): V3 => [p[0] / 1000, -p[2] / 1000, p[1] / 1000]
 
 // src：印ごとの位置（RBDS の座標、mm。見えていないコマは NaN）
-export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number): PelvisRun {
-  const N = src[PELVIS[0]].length
-  const P = PELVIS.map((n) => src[n].map(toWorld)) // [印][コマ]
+// names：使う印（既定は6つ全部）。腸骨稜の印がないデータ（Van Hooren 2024 は ASIS・PSIS の4つだけ。sim/phone-change.sim.ts）では4つを渡す。
+//   pos・shape・missingBy には、渡した印だけが入る。欠けを埋めるのに、ほかの印が3つ要るのは同じ
+export function pelvisFromMarkers(src: Partial<Record<PelvisMarker, V3[]>>, fps: number, names: readonly PelvisMarker[] = PELVIS): PelvisRun {
+  const N = src[names[0]]!.length
+  const P = names.map((n) => src[n]!.map(toWorld)) // [印][コマ]
   const has = P.map((ps) => ps.map(okV))
 
   // 1. 重ね合わせの基準の形：印が全部そろったコマを、真ん中の1コマに重ねて平均する
@@ -155,7 +157,7 @@ export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number):
   if (complete.length < 10) throw new Error('骨盤の印がそろうコマが足りません')
   const ref0 = P.map((ps) => ps[complete[complete.length >> 1]])
   const every = Math.max(1, Math.floor(complete.length / 200))
-  let sum: V3[] = PELVIS.map(() => [0, 0, 0])
+  let sum: V3[] = names.map(() => [0, 0, 0])
   let cnt = 0
   for (let k = 0; k < complete.length; k += every) {
     const fr = P.map((ps) => ps[complete[k]])
@@ -170,8 +172,8 @@ export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number):
   let longest = 0
   let lineFilled = 0
   const missingBy = {} as PelvisRun['missingBy']
-  for (let m = 0; m < PELVIS.length; m++) {
-    missingBy[PELVIS[m]] = has[m].filter((h) => !h).length
+  for (let m = 0; m < names.length; m++) {
+    missingBy[names[m]] = has[m].filter((h) => !h).length
     let i = 0
     while (i < N) {
       if (has[m][i]) {
@@ -186,7 +188,7 @@ export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number):
       const hi = Math.min(N - 1, j)
       const L = i > 0 ? P[m][i - 1] : null
       const Rr = j < N ? P[m][j] : null
-      const others = PELVIS.map((_, k) => k).filter((k) => k !== m && has[k].slice(lo, hi + 1).every(Boolean))
+      const others = names.map((_, k) => k).filter((k) => k !== m && has[k].slice(lo, hi + 1).every(Boolean))
       const u = (f: number) => (f - (i - 1)) / (j - (i - 1))
       if (others.length >= 3) {
         const pred = carry(others.map((k) => ref[k]), ref[m], Array.from({ length: hi - lo + 1 }, (_, f) => others.map((k) => P[k][lo + f])))
@@ -194,7 +196,7 @@ export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number):
         const eR = Rr ? sub(Rr, pred[j - lo]) : null
         for (let f = i; f < j; f++) F[m][f] = add(pred[f - lo], eL && eR ? add(eL, scale(sub(eR, eL), u(f))) : (eL ?? eR ?? [0, 0, 0]))
       } else {
-        if (!L && !Rr) throw new Error(`${PELVIS[m]} がありません`)
+        if (!L && !Rr) throw new Error(`${names[m]} がありません`)
         lineFilled += j - i
         for (let f = i; f < j; f++) F[m][f] = L && Rr ? add(L, scale(sub(Rr, L), u(f))) : (L ?? Rr)!
       }
@@ -213,7 +215,7 @@ export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number):
   })
   let ss = 0
   for (let f = 0; f < N; f++)
-    for (let m = 0; m < PELVIS.length; m++) {
+    for (let m = 0; m < names.length; m++) {
       const d = sub(add(apply(Rraw[f], sub(ref[m], c)), p0[f]), F[m][f])
       ss += d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
     }
@@ -221,14 +223,14 @@ export function pelvisFromMarkers(src: Record<PelvisMarker, V3[]>, fps: number):
   const avg = [0, 1, 2].map((r) => [0, 1, 2].map((k) => Rraw.reduce((s, R) => s + R[r][k], 0) / N))
   const Rbar = nearestRotation(avg)
   const R = Rraw.map((x) => mul(x, tr(Rbar)))
-  const psis = scale(add(ref[PELVIS.indexOf('R.PSIS')], ref[PELVIS.indexOf('L.PSIS')]), 0.5)
+  const psis = scale(add(ref[names.indexOf('R.PSIS')], ref[names.indexOf('L.PSIS')]), 0.5)
   const pos = {} as PelvisRun['pos']
   const shape = {} as PelvisRun['shape']
-  PELVIS.forEach((n, m) => {
+  names.forEach((n, m) => {
     pos[n] = F[m]
     shape[n] = apply(Rbar, sub(ref[m], psis))
   })
-  return { fps, frames: N, pos, R, shape, missing, missingBy, longest, lineFilled, fitMm: Math.sqrt(ss / (N * PELVIS.length)) * 1000 }
+  return { fps, frames: N, pos, R, shape, missing, missingBy, longest, lineFilled, fitMm: Math.sqrt(ss / (N * names.length)) * 1000 }
 }
 
 // RBDS の1本（速さ：'25'・'35'・'45'）の骨盤の印を読む
@@ -252,7 +254,7 @@ export function smoothRun(run: PelvisRun, fc: number): SmoothRun {
   const { fps, frames: N } = run
   const lp = (get: (f: number) => number) => butter(Array.from({ length: N }, (_, f) => get(f)), fps, fc)
   const pos = {} as SmoothRun['pos']
-  for (const n of PELVIS) {
+  for (const n of Object.keys(run.pos) as PelvisMarker[]) {
     const c = [0, 1, 2].map((k) => lp((f) => run.pos[n][f][k]))
     pos[n] = Array.from({ length: N }, (_, f) => [c[0][f], c[1][f], c[2][f]] as V3)
   }
