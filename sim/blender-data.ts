@@ -16,6 +16,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { carry, marker, table, type V3 } from './rbds'
 import { PELVIS, apply, mul, nearestRotation, pelvisFromMarkers, rotZ, tr, type Mat, type PelvisMarker, type PelvisRun } from './phone-data'
@@ -57,7 +58,23 @@ export interface BodyJob {
   dropped: string[] // 印の集まりから除いた印
   gtrFromHjc: Record<Side, V3> // 大転子の印（直立）− 股関節の中心（立った形の座標、m）。股関節の式の確かめ用
   footRest: Record<Side, V3> // 直立の足首の中心 → つま先の付け根の下（立った形の座標、m）。足の骨の向きは、直立からの回り方で決める（body.py）
+  // 人ごとに体を合わせる目安（body.py が MakeHuman の形と股関節の場所を合わせる）。halfW：股関節の中心の幅の半分、thighLen・calfLen：股関節の中心〜膝〜足首の長さ
+  // （走りの全部のコマの平均、m）、skinGap：腰の後ろの皮膚が、PSIS の印の中心よりどれだけ前か（m。印の半径と台の厚みのぶん）
+  // ankleHeight：直立のときの、足首の中心（内外のくるぶしの印の真ん中）の床からの高さ（m、左右の平均。研究データの人は靴をはいている）
+  fit?: { halfW: number; thighLen: number; calfLen: number; skinGap: number; ankleHeight: number }
+  shoes?: string // はかせる靴（MakeHuman の素材の .mhclo の場所）
+  spine01?: 'pelvis' | 'trunk' | 'half' // 腰（spine_01）の骨の動かし方（body.py）
 }
+
+// 体の合わせ方の決まり（bodyJob の opts）。既定は、人ごとに合わせ、靴をはかせ、腰の骨は骨盤といっしょ
+export interface BodyOpts {
+  fit?: boolean
+  shoes?: string | null
+  spine01?: 'pelvis' | 'trunk' | 'half'
+  skinGap?: number
+}
+// 既定の靴：MakeHuman の素材（makehuman_system_assets_cc0.zip、全部 CC0）の shoes06（青い運動靴）。~/Developer/research-data/blender/assets に、靴だけ取り出して置く
+export const SHOES_DEFAULT = join(homedir(), 'Developer/research-data/blender/assets/clothes/shoes06/shoes06.mhclo')
 
 // 直立と走りで合わない印を除く：1つ抜いて残りから運び、走りの本物との差（真ん中）が 20mm を超える印を、いちばん大きいものから1つずつ除く（3つは残す）
 function goodCluster(s: (n: string) => V3, runM: (n: string) => V3[], names: string[], dropped: string[]): string[] {
@@ -142,7 +159,7 @@ export interface BodyData {
   psisRigid: V3[] // 腰の後ろ（直立の左右の PSIS の真ん中）を、骨盤の印の集まりで運んだ点（剛体。Blender の骨盤の骨につけた点と同じになるはず）
 }
 
-export function bodyJob(dir: string, id: string, speed: string): BodyData {
+export function bodyJob(dir: string, id: string, speed: string, opts: BodyOpts = {}): BodyData {
   const st = table(join(dir, `${id}static.txt`))
   const rt = table(join(dir, `${id}runT${speed}markers.txt`))
   const sMm = (n: string): V3 => {
@@ -196,7 +213,9 @@ export function bodyJob(dir: string, id: string, speed: string): BodyData {
     return pts.map((p) => fill(carry(names.map(sMm), p, frames)).map(toWorld))
   }
   const toMm = (p: V3): V3 => [p[0] * 1000, p[2] * 1000, -p[1] * 1000]
+  let ankleHeightS = 0
   for (const s of ['R', 'L'] as Side[]) {
+    ankleHeightS += (sW(`${s}.Ankle`)[2] + sW(`${s}.Ankle.Medial`)[2]) / 4 // 直立の床は RBDS の座標の高さ 0
     const kneeS = toMm(scale(add(sW(`${s}.Knee`), sW(`${s}.Knee.Medial`)), 0.5))
     const ankleS = toMm(scale(add(sW(`${s}.Ankle`), sW(`${s}.Ankle.Medial`)), 0.5))
     const hb = sMm(`${s}.Heel.Bottom`)
@@ -239,6 +258,19 @@ export function bodyJob(dir: string, id: string, speed: string): BodyData {
     gtrFromHjc: { R: gtr('R'), L: gtr('L') },
     footRest,
   }
+  if (opts.fit !== false) {
+    const meanLen = (a: V3[], b: V3[]) => a.reduce((acc, p, f) => acc + norm(sub(p, b[f])), 0) / a.length
+    job.fit = {
+      halfW: (job.hjcRest.L[1] - job.hjcRest.R[1]) / 2,
+      thighLen: (meanLen(joints.hipR, joints.kneeR) + meanLen(joints.hipL, joints.kneeL)) / 2,
+      calfLen: (meanLen(joints.kneeR, joints.ankleR) + meanLen(joints.kneeL, joints.ankleL)) / 2,
+      skinGap: opts.skinGap ?? 0.01,
+      ankleHeight: ankleHeightS,
+    }
+  }
+  const shoes = opts.shoes === undefined ? (existsSync(SHOES_DEFAULT) ? SHOES_DEFAULT : null) : opts.shoes
+  if (shoes) job.shoes = shoes
+  if (opts.spine01 && opts.spine01 !== 'pelvis') job.spine01 = opts.spine01
   return { job, run, psisRigid }
 }
 

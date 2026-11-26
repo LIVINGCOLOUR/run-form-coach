@@ -62,38 +62,232 @@ hjc_mid = A3("hjcMid")
 J = {k: np.array(v, dtype=float).reshape(N, 3) for k, v in job["joints"].items()}
 L = {k: np.array(v, dtype=float).reshape(N, 3) for k, v in job["left"].items()}
 
-# ---- 1. 体と骨 ----
-for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o)
-human = HumanService.create_human()
-HumanObjectProperties.set_value("gender", 1.0 if job["gender"] == "M" else 0.0, entity_reference=human)
-TargetService.reapply_macro_details(human)
-rig = HumanService.add_builtin_rig(human, "game_engine")
+# ---- 1. 体と骨（人ごとに合わせる） ----
+LocationService = imp("mpfb.services.locationservice", "LocationService")
+TARGETS = LocationService.get_mpfb_data("targets")
+FIT = job.get("fit")  # 人ごとに合わせる目安（sim/blender-data.ts の bodyJob）。なければ MakeHuman のふつうの体
+data_leg = float(np.mean([np.linalg.norm(J[f"knee{s}"] - J[f"hip{s}"], axis=1).mean() + np.linalg.norm(J[f"ankle{s}"] - J[f"knee{s}"], axis=1).mean() for s in "RL"]))
+psis_rest_d = np.array(job["psisRest"], dtype=float)
+# 合わせる3つの形（MakeHuman の形の変え方。重みは −1〜1。正は incr、負は decr）：
+#   腰の幅（hip-scale-horiz）・腰の前後の厚み（hip-scale-depth）・太ももとすねの長さの割合（upperlegs-height を +w、lowerlegs-height を −w）
+PAIRS = [
+    [("hip/hip-scale-horiz", 1)],
+    [("hip/hip-scale-depth", 1)],
+    [("legs/upperlegs-height", 1), ("legs/lowerlegs-height", -1)],
+]
+
+
+def make_body(w):
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    h = HumanService.create_human()
+    HumanObjectProperties.set_value("gender", 1.0 if job["gender"] == "M" else 0.0, entity_reference=h)
+    TargetService.reapply_macro_details(h)
+    for wi, pair in zip(w, PAIRS):
+        for name, sign in pair:
+            x = wi * sign
+            if abs(x) > 1e-6:
+                TargetService.load_target(h, os.path.join(TARGETS, f"{name}-{'incr' if x > 0 else 'decr'}.target.gz"), weight=abs(x))
+    r = HumanService.add_builtin_rig(h, "game_engine")
+    bpy.context.view_layer.update()
+    return h, r
+
+
+def eval_co(obj):
+    e = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = e.to_mesh()
+    a = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", a)
+    e.to_mesh_clear()
+    return a.reshape(-1, 3) @ np.array(obj.matrix_world)[:3, :3].T + np.array(obj.matrix_world)[:3, 3]
+
+
+LEG_NORM = [data_leg]  # 体の脚の長さ（太もも＋すね）にする長さ。足首の高さ合わせのぶん、すねを長くする（下の calf_extra）
+
+
+def measure_native(h, r):
+    # MakeHuman のもとの向き（−y が前、+y が後ろ）で測る。脚の長さ（太もも＋すね）で割った値
+    b = r.data.bones
+    hl, hr = np.array(b["thigh_l"].head_local), np.array(b["thigh_r"].head_local)
+    mid = (hl + hr) / 2
+    th = float(np.mean([np.linalg.norm(np.array(b[f"thigh_{x}"].tail_local) - np.array(b[f"thigh_{x}"].head_local)) for x in "lr"]))
+    ca = float(np.mean([np.linalg.norm(np.array(b[f"calf_{x}"].tail_local) - np.array(b[f"calf_{x}"].head_local)) for x in "lr"]))
+    leg = th + ca
+    co = eval_co(h)
+    # 腰の後ろの皮膚：股関節の真ん中から、データの PSIS の真ん中と同じ高さ・左右の場所（脚の長さの割合で）の、いちばん後ろの頂点
+    zt = mid[2] + psis_rest_d[2] / LEG_NORM[0] * leg
+    xt = mid[0] + psis_rest_d[1] / LEG_NORM[0] * leg
+    # 左右は ±4cm（左右の PSIS の間くらい）の中のいちばん後ろ。真ん中の細い帯（±1.5cm）だけで探すと、低い人ではお尻の割れ目に当たり、
+    # 皮膚を 15cm 前に見て、股関節を 29cm 動かしてしまった（RBDS003）
+    sel = co[(np.abs(co[:, 0] - xt) < 0.04) & (np.abs(co[:, 2] - zt) < 0.015)]
+    back = (sel[:, 1].max() - mid[1]) if len(sel) else float("nan")
+    return np.array([abs(hl[0] - hr[0]) / 2 / leg, back / leg, th / leg])
+
+
+fit_info = {}
+w_fit = [0.0, 0.0, 0.0]
+
+
+def add_shoes(h):
+    # 靴（MakeHuman の素材、CC0。job の shoes に .mhclo の場所）。骨の重みは MPFB が素材の .mhw から付ける
+    if not job.get("shoes"):
+        return None
+    sh = HumanService.add_mhclo_asset(job["shoes"], h, asset_type="Clothes", subdiv_levels=0)
+    bpy.context.view_layer.update()
+    return sh
+
+
+def fit_weights(target):
+    w = np.zeros(3)
+    for it in range(4):
+        h, r = make_body(w)
+        m0 = measure_native(h, r)
+        res = m0 - target
+        Jm = np.zeros((3, 3))
+        for k in range(3):
+            w2 = w.copy()
+            w2[k] += 0.25 if w2[k] < 0.75 else -0.25
+            h, r = make_body(w2)
+            Jm[:, k] = (measure_native(h, r) - m0) / (w2[k] - w[k])
+        w = np.clip(w + np.linalg.lstsq(Jm, -res, rcond=None)[0], -1.0, 1.0)
+    return w
+
+
+def ankle_drop_native(h, r, sh):
+    # 直立の足首の中心の高さ（データ）− 体の足首（足の骨の根元）から靴の底（靴がなければ素足の底）までの高さ（データの大きさに直して、m）
+    b = r.data.bones
+    leg = float(np.mean([(b[f"thigh_{x}"].tail_local - b[f"thigh_{x}"].head_local).length + (b[f"calf_{x}"].tail_local - b[f"calf_{x}"].head_local).length for x in "lr"]))
+    hz = float(np.mean([b[f"foot_{x}"].head_local[2] for x in "lr"]))
+    sole = float(eval_co(sh if sh is not None else h)[:, 2].min())
+    return float(FIT["ankleHeight"] - (hz - sole) * LEG_NORM[0] / leg)
+
+
+calf_extra = 0.0
+if FIT:
+    # 目安（脚の長さで割った値）：股関節の中心の幅の半分・腰の後ろの皮膚が股関節の中心の真ん中からどれだけ後ろか（印の中心から skinGap だけ前が皮膚）・太ももの割合
+    # 足首の高さ合わせ（下の ankle_drop）で、すねは「データの膝〜足首の中心 ＋ 下げたぶん」の長さになるので、太ももの割合もそれで合わせる（2回まわす）
+    for rnd in range(2):
+        legT = FIT["thighLen"] + FIT["calfLen"] + calf_extra
+        LEG_NORM[0] = legT
+        target = np.array([FIT["halfW"] / legT, (-psis_rest_d[0] - FIT["skinGap"]) / legT, FIT["thighLen"] / legT])
+        w = fit_weights(target)
+        human, rig = make_body(w)
+        shoes = add_shoes(human)
+        if not FIT.get("ankleHeight"):
+            break
+        d = ankle_drop_native(human, rig, shoes)
+        if rnd == 0:
+            calf_extra = max(0.0, d)
+    m_fit = measure_native(human, rig)
+    w_fit = [float(x) for x in w]
+    fit_info = {"weights": w_fit, "target": target.tolist(), "fitted": m_fit.tolist(), "calfExtraM": calf_extra}
+    h0, r0 = make_body([0.0, 0.0, 0.0])
+    fit_info["base"] = measure_native(h0, r0).tolist()
+    human, rig = make_body(w)
+    shoes = add_shoes(human)
+else:
+    human, rig = make_body(w_fit)
+    shoes = add_shoes(human)
 
 # ---- 2. 向きと大きさ ----
 bones0 = rig.data.bones
 rest_leg = np.mean([
     (bones0[f"thigh_{s}"].tail_local - bones0[f"thigh_{s}"].head_local).length + (bones0[f"calf_{s}"].tail_local - bones0[f"calf_{s}"].head_local).length
     for s in "lr"])
-data_leg = np.mean([np.linalg.norm(J[f"knee{s}"] - J[f"hip{s}"], axis=1).mean() + np.linalg.norm(J[f"ankle{s}"] - J[f"knee{s}"], axis=1).mean() for s in "RL"])
-S = float(data_leg / rest_leg)
+S = float((data_leg + calf_extra) / rest_leg)
 S_mean = S
+target_leg = data_leg + calf_extra
 if job.get("ik") and job.get("legRef"):
     # ik のかたち：脚の長さを、元の走りの 股関節〜足首 の 99.5% の 1.01 倍にする（sim/blender-form.ts。どの走り方でも同じ体になる）
     S = float(job["legRef"] / rest_leg)
-# 回すのと大きくするのは骨（親）だけにする。体は骨の子なので、いっしょに回る（体にも同じ回転を入れると二重に回り、骨と体がずれて脚がねじれた）
-rig.rotation_euler = (0, 0, math.pi / 2)  # −y 向き → +x 向き
-rig.scale = (S, S, S)
-bpy.context.view_layer.update()
-for o in (rig, human):
+    target_leg = float(job["legRef"])
+others = [o for o in bpy.data.objects if o is not rig]
+
+
+def apply_rig_transform(rot, sc):
+    # 回すのと大きくするのは骨（親）だけにする。体・靴は骨の子なので、いっしょに回る（体にも同じ回転を入れると二重に回り、骨と体がずれて脚がねじれた）
+    rig.rotation_euler = (0, 0, rot)
+    rig.scale = (sc, sc, sc)
+    bpy.context.view_layer.update()
+    for o in [rig] + others:
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.context.view_layer.update()
+    for o in [rig] + others:
+        if not np.allclose(np.array(o.matrix_world), np.eye(4), atol=1e-6):
+            raise RuntimeError(f"{o.name} の向き・大きさが残っています")
+
+
+apply_rig_transform(math.pi / 2, S)  # −y 向き → +x 向き
+
+
+def relocate_hips():
+    # 股関節（太ももの骨の根元）を、データの股関節の中心（Harrington）の場所へ動かす。基準は腰の後ろの皮膚：
+    # 皮膚が、データの PSIS の真ん中（印の中心）より skinGap だけ前にくるよう、股関節の真ん中を前後にずらし、左右・上下はデータの股関節の中心の並びにする。
+    # MakeHuman の股関節は、データの股関節の中心より外（片側 約3cm）・後ろ寄りにあり（大転子に近い）、形の変え方（重み −1〜1）だけでは届かなかった
+    rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    co = eval_co(human)
+    rig.data.pose_position = "POSE"
+    bb = rig.data.bones
+    hl, hr = np.array(bb["thigh_l"].head_local), np.array(bb["thigh_r"].head_local)
+    mid = (hl + hr) / 2
+    yt = mid[1] + psis_rest_d[1]
+    zt = mid[2] + psis_rest_d[2]
+    sel = co[(np.abs(co[:, 1] - yt) < 0.04) & (np.abs(co[:, 2] - zt) < 0.015)]
+    back_x = sel[:, 0].min()
+    dx = (back_x - mid[0]) - (psis_rest_d[0] + FIT["skinGap"])
+    new_mid = mid + np.array([dx, 0.0, 0.0])
     bpy.ops.object.select_all(action="DESELECT")
-    o.select_set(True)
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-bpy.context.view_layer.update()
-for o in (rig, human):
-    if not np.allclose(np.array(o.matrix_world), np.eye(4), atol=1e-6):
-        raise RuntimeError(f"{o.name} の向き・大きさが残っています")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = rig.data.edit_bones
+    for s, b in SIDE0.items():
+        off = np.array(job["hjcRest"][s], dtype=float)
+        eb[f"thigh_{b}"].head = Vector((new_mid + off).tolist())
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.view_layer.update()
+    return {"dxM": float(dx), "halfWBefore": float(abs(hl[1] - hr[1]) / 2), "midShiftM": (new_mid - mid).tolist()}
+
+
+SIDE0 = {"R": "r", "L": "l"}
+reloc = []
+if FIT:
+    for _ in range(2):
+        reloc.append(relocate_hips())
+        bb = rig.data.bones
+        leg_now = float(np.mean([(bb[f"thigh_{s}"].tail_local - bb[f"thigh_{s}"].head_local).length + (bb[f"calf_{s}"].tail_local - bb[f"calf_{s}"].head_local).length for s in "lr"]))
+        c = target_leg / leg_now
+        if abs(c - 1) > 1e-4:
+            apply_rig_transform(0.0, c)
+            S *= c
+    reloc.append(relocate_hips())
+    fit_info["relocate"] = reloc
+
+# 足首の高さ：MakeHuman の足首（足の骨の根元）は、靴の底から約 9cm（素足の底から約 5.6cm）と低く、データの足首の中心（内外のくるぶしの印の真ん中。
+# 靴をはいた人が直立して床から約 11cm）にそのまま置くと、靴が約 3cm 浮いた。直立のときの「データの足首の中心の高さ − 体の足首から靴の底までの高さ」だけ、
+# 足首を置く場所を、すねの向き（膝 → 足首）に下げる（太もも・すねの長さは、そのぶんすねが長い扱いになる）
+ankle_drop = 0.0
+if FIT and FIT.get("ankleHeight"):
+    rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    sole = eval_co(shoes) if shoes is not None else eval_co(human)
+    rig.data.pose_position = "POSE"
+    bpy.context.view_layer.update()
+    bb = rig.data.bones
+    hz = float(np.mean([bb[f"foot_{x}"].head_local[2] for x in "lr"]))
+    rig_ankle_h = hz - float(sole[:, 2].min())
+    ankle_drop = float(FIT["ankleHeight"] - rig_ankle_h)
+    if ankle_drop > 0:
+        for s_ in "RL":
+            u = J[f"ankle{s_}"] - J[f"knee{s_}"]
+            u /= np.linalg.norm(u, axis=1, keepdims=True)
+            J[f"ankle{s_}"] = J[f"ankle{s_}"] + ankle_drop * u
+    fit_info["ankleDrop"] = ankle_drop
+    fit_info["rigAnkleHeight"] = rig_ankle_h
 
 bones = rig.data.bones
 for name in ("calf_l", "calf_r", "foot_l", "foot_r"):
@@ -184,6 +378,21 @@ def follow(name, parent):
 
 
 pose["spine_01"] = follow("spine_01", "pelvis")
+# 腰（spine_01）の向き：pelvis＝骨盤といっしょ（もとの形）、trunk＝胸と同じ骨盤の平均の向き、half＝その真ん中。
+# 腰の後ろの皮膚の頂点は pelvis と spine_01 の重みが半々なので、spine_01 を骨盤から離すと、皮膚が骨盤に対して動く（皮膚の動きの確かめ。sim/blender.sim.ts）
+SPINE = job.get("spine01", "pelvis")
+if SPINE != "pelvis":
+    R_tr = R_mean_early = None
+    U0, _, Vt0 = np.linalg.svd(pelvis_rot.mean(axis=0))
+    R_tr = (U0 @ Vt0) @ rest["spine_01"][:3, :3]
+    Rs = pose["spine_01"][:, :3, :3]
+    if SPINE == "trunk":
+        Rn = np.broadcast_to(R_tr, (N, 3, 3)).copy()
+    else:
+        qa = [Matrix(Rs[f].tolist()).to_quaternion() for f in range(N)]
+        qb = Matrix(R_tr.tolist()).to_quaternion()
+        Rn = np.array([np.array(q.slerp(qb, 0.5).to_matrix()) for q in qa])
+    pose["spine_01"] = mat4(Rn, pose["spine_01"][:, :3, 3])
 sp2 = follow("spine_02", "spine_01")
 pose["spine_02"] = mat4(np.broadcast_to(R_mean @ rest["spine_02"][:3, :3], (N, 3, 3)), sp2[:, :3, 3])
 pose["spine_03"] = follow("spine_03", "spine_02")
@@ -211,7 +420,7 @@ for s, b in SIDE.items():
 # 姿勢（骨格の空間）→ 骨ごとの動き（matrix_basis）。親の大きさの受け継ぎ方も含めて Blender の式で直す（Bone.convert_local_to_pose）
 ORDER = ["pelvis", "spine_01", "spine_02", "spine_03", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r",
          "clavicle_l", "upperarm_l", "lowerarm_l", "clavicle_r", "upperarm_r", "lowerarm_r"]
-KEYED = [n for n in ORDER if not n.startswith("clavicle") and n not in ("spine_01", "spine_03")]
+KEYED = [n for n in ORDER if not n.startswith("clavicle") and n not in ("spine_03",) and (n != "spine_01" or job.get("spine01", "pelvis") != "pelvis")]
 scene = bpy.context.scene
 scene.render.fps = job["fps"]
 scene.frame_start, scene.frame_end = 1, N
@@ -338,6 +547,17 @@ for b in "rl":
     for j in ("hip", "knee", "ankle", "toe"):
         cols += [f"{j}{b.upper()}.{a}" for a in "xyz"]
     cols += [f"footMin{b.upper()}"]
+shoe_side = None
+if shoes is not None:
+    # 靴の頂点を左右に分ける（立った形で、股関節の真ん中より左か右か）。1コマずつ、左右の靴のいちばん低い高さを書き出す
+    rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    sc0 = eval_co(shoes)
+    rig.data.pose_position = "POSE"
+    bpy.context.view_layer.update()
+    shoe_side = {"l": np.where(sc0[:, 1] > h_r[1])[0], "r": np.where(sc0[:, 1] <= h_r[1])[0]}
+    shoe_rest_min = float(sc0[:, 2].min())
+    cols += ["shoeMinR", "shoeMinL"]
 out = np.zeros((N, len(cols)))
 want_err = 0.0
 for f in range(N):
@@ -351,6 +571,9 @@ for f in range(N):
         pb = rig.pose.bones
         row += list(pb[f"thigh_{b}"].head) + list(pb[f"calf_{b}"].head) + list(pb[f"foot_{b}"].head) + list(pb[f"foot_{b}"].tail)
         row += [float(co[foot_v[b], 2].min())]
+    if shoe_side is not None:
+        sc = eval_co(shoes)
+        row += [float(sc[shoe_side["r"], 2].min()), float(sc[shoe_side["l"], 2].min())]
     out[f] = row
     # 置いた姿勢と、Blender が計算した姿勢の差（骨の根元と先、m）
     if f % 50 == 0:
@@ -371,7 +594,10 @@ meta = {
     "heightRig": float(max(np.array(bones["head"].tail_local)[2], 0)),
     "ankleRestZ": float(rest["foot_l"][2, 3]), "soleRestZ": float(co_rest[foot_v["l"], 2].min()),
     "skinVertex": near, "skinPatch": int(len(patch)), "skinToPointMm": surf_mm, "skinOffsetM": surf_off, "skinWeights": skin_w,
-    "poseErrM": want_err, "ik": IK, "ikInfo": ik_info,
+    "poseErrM": want_err, "ik": IK, "ikInfo": ik_info, "fit": fit_info, "spine01": job.get("spine01", "pelvis"),
+    "shoes": os.path.basename(job["shoes"]) if job.get("shoes") else None, "shoeRestMinZ": shoe_rest_min if shoes is not None else None,
+    "thighRestM": {b: float(np.linalg.norm(np.array(bones[f"thigh_{b}"].tail_local) - rest[f"thigh_{b}"][:3, 3])) for b in "lr"},
+    "calfRestM": {b: float(np.linalg.norm(np.array(bones[f"calf_{b}"].tail_local) - rest[f"calf_{b}"][:3, 3])) for b in "lr"},
     # 直立のデータの足の向きと、体の足の骨の向きの、前後の傾きの差（度。正ならデータのほうがつま先下がり）
     "footPitchDiffDeg": float(np.mean([math.degrees(math.atan2(-job["footRest"][s][2], math.hypot(*job["footRest"][s][:2])) - math.atan2(-(bones[f"foot_{b}"].tail_local - bones[f"foot_{b}"].head_local)[2], math.hypot(*(bones[f"foot_{b}"].tail_local - bones[f"foot_{b}"].head_local)[:2]))) for s, b in SIDE.items()])), "seconds": time.time() - t_start,
 }
