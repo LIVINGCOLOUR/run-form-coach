@@ -335,7 +335,10 @@ export function blenderOut(o: { bin: string; dir: string; work: string; job: Bod
   const hash = jobHash(o.job, readFileSync(scriptPath, 'utf8'))
   mkdirSync(o.dir, { recursive: true })
   const base = join(o.dir, `${o.tag}-${hash}`)
-  if (!(existsSync(base + '.json') && existsSync(base + '.bin') && (!o.blend || existsSync(o.blend)))) {
+  // .blend は名前に指紋が入らないので、横に指紋を書いた .hash を置いて、同じ入力で作ったものかを確かめる
+  // （前の作り方の .blend が同じ名前で残っていて、それを今の体として描いてしまった：③ の RBDS010 秒速2.5m のふつうが裸足で描かれた）
+  const blendOk = !o.blend || (existsSync(o.blend) && existsSync(o.blend + '.hash') && readFileSync(o.blend + '.hash', 'utf8') === hash)
+  if (!(existsSync(base + '.json') && existsSync(base + '.bin') && blendOk)) {
     const jobFile = join(o.work, 'jobs', `${o.tag}.json`)
     mkdirSync(join(o.work, 'jobs'), { recursive: true })
     if (o.blend) mkdirSync(dirname(o.blend), { recursive: true })
@@ -343,6 +346,7 @@ export function blenderOut(o: { bin: string; dir: string; work: string; job: Bod
     const log = execFileSync(o.bin, ['-b', '--python', scriptPath, '--', jobFile, base, ...(o.blend ? [o.blend] : [])], { encoding: 'utf8', maxBuffer: 64 << 20 })
     rmSync(jobFile)
     if (!log.includes('BODY_OK')) throw new Error(`${o.tag}：Blender が最後まで動きませんでした\n${log.slice(-2000)}`)
+    if (o.blend) writeFileSync(o.blend + '.hash', hash)
     for (const f of readdirSync(o.dir)) if (f.startsWith(`${o.tag}-`) && !f.startsWith(`${o.tag}-${hash}`)) rmSync(join(o.dir, f))
   }
   return readBodyOut(base)

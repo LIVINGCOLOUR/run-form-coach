@@ -198,9 +198,10 @@ S = float((data_leg + calf_extra) / rest_leg)
 S_mean = S
 target_leg = data_leg + calf_extra
 if job.get("ik") and job.get("legRef"):
-    # ik のかたち：脚の長さを、元の走りの 股関節〜足首 の 99.5% の 1.01 倍にする（sim/blender-form.ts。どの走り方でも同じ体になる）
-    S = float(job["legRef"] / rest_leg)
-    target_leg = float(job["legRef"])
+    # ik のかたち：脚の長さを、元の走りの 股関節〜足首 の 99.5% × 余り（既定 1.01。sim/blender-form.ts。どの走り方でも同じ体になる）に、
+    # 足首の高さ合わせで下げるぶん（calf_extra）を足した長さにする
+    target_leg = float(job["legRef"]) + calf_extra
+    S = float(target_leg / rest_leg)
 others = [o for o in bpy.data.objects if o is not rig]
 
 
