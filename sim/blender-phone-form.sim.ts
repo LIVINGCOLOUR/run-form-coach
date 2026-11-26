@@ -1,21 +1,24 @@
-// 仮想実験（崩れた走りを、腰スマホのアプリで見分けられるか。④）：sim/blender-form.sim.ts（③）で Blender の体に作った崩れた走り
-//   （腰落ち 3段・弾む 2段・足を前に出しすぎる 2段）の、腰の後ろの皮膚の面にスマホを付け、アプリの実際のコード
-//   （phone-data.ts の virtualPhone・wobble.ts の wobblePhone → signal.ts の estimate・sink.ts の hipSink・side.ts の sideSplit・
-//    sensor/waistSit.ts の waistGait と WAIST_SIT の決まり）に通して、同じ人の Blender のふつうの走りと見分けられるかを見る。
-// 雑音を重ねる（どの雑音でも、まずふつうの走りどうしの外れ〔線を越えた〕を出す）：
-//   L0 雑音だけ：かたく付けたスマホ。基準（ふつう）と比べる走りで、スマホの雑音の乱数だけ変える（phone.sim.ts と同じ実機なみの雑音）
-//   L1 付け直し：基準はかたく付けた元の場所、比べる走りは場所をずらす（右・左・上・下へ 3cm、後ろへ 2cm。phone.sim.ts の ④ の「付け直しのずれ」と同じ）
-//   L2 ふつうのベルト・L3 ゆるいポーチ：基準も比べる走りも、ベルト・ポーチの中で揺れるスマホ（wobble.ts。ばねの数は phone-wobble.sim.ts の LADDER と同じ）
-//   人どうしのばらつき：(b) の決まった線で入る
-// 見分けの2つの形：
-//   (a) 同じ人のふつうからの変化（アプリは本人の走り出しを基準にするので、こちらが本線）：比べる走りの値 ÷ その人の基準 − 1。
-//       基準はふつうの走りの前半（約12秒）、比べる走りは後半（約12秒）。ふつうどうしの差に、歩ごとの自然な揺れが入る
-//   (b) 決まった線（人をまたぐ。速さごと）：比べる走りの値そのもの
-//   線は、人を2つの組（番号の奇数・偶数、14人ずつ）に分け、片方の組で作って、もう片方で確かめる（入れ替えて両方）。
-//   線の向きは、作る組での崩れの変化の真ん中の向き。線の場所は、作る組のふつうの走り（その雑音の段）のいちばん外（作る組では外れた声 0）。
-//   確かめる組で、崩れの走りが線を越えた割合（当たり）と、ふつうの走りが線を越えた割合（外れた声）を出す
+// 仮想実験（腰スマホのアプリの値で、ゆれの中で拾える、いちばん小さい変化はどれだけか。④）
+//   1. 主な結果（作った崩れによらない）：研究データ（RBDS）のふつうの走りどうしの変わりの幅。
+//      同じ人・同じ速さで、前半の1秒の値の真ん中を基準（アプリが本人の走り出しを基準にするのと同じ形）にし、
+//      後半の1秒の値（窓1つ：アプリの1秒の値は直近 PHONE.window 秒、接地の割合・山は WAIST_SIT.window 秒）と、
+//      後半の続けて7秒の値の真ん中の、基準からの変わりを集める。「x% の幅」＝変わりの分布の x% と (100 − x)% の点（窓ごとの割合）。
+//      これは「これより小さい変化は、ゆれに埋もれて拾えない」下の端で、「これより大きければ拾える」ではない（本人の幅はもっと広い）
+//      雑音の段（基準と比べる走りで、雑音の乱数の種は別）：
+//        L0 スマホの雑音だけ／L1 付け直し 2〜3cm（phone.sim.ts の ④ と同じ5通り）／L2 ふつうのベルト（基準と比べる走りで同じベルト。sim/wobble.ts）
+//        L2a・L2b ベルトの締め具合が変わる（比べる走りだけ、ばねの固有の周波数を 0.8 倍・1.25 倍）／L3 ゆるいポーチ（参考。作り物の見込みが強い）
+//      ベルト・ポーチの支点は phone-wobble.sim.ts と同じ置き方（スマホの点はどの段でも BACK、支点はその lever 上）
+//      腰スマホの点：研究データの左右の PSIS の印の真ん中（本物の皮膚の動き。主）と、骨盤の印の集まりに固く付けた点。Blender の体は通さない
+//      端の確からしさ：人を引き直した幅（ブートストラップ、人を単位に）を添える
+//      速さが変わっただけ：RBDS の3つの速さのあいだ（と、そのあいだを直線でなぞった ±5%・±10%）、Van Hooren 2024 の同じ人の本物の速さの変化（約 +8%・−10%）
+//   2. 作った崩れ（③ の sim/blender-form.ts。「着地を前に」は入れない）は、③ と同じ5つの扱いの変わりの幅が、1 の幅より
+//      「5つとも大きい／5つとも小さい／またぐ」かだけを書く。当たった割合は出さない
+//   3. 本人の記録（2026-11-09 の腰の iPhone、トレッドミル。2026-11-14 の外のセンサーランの腰の iPhone は参考）：1 と同じ決め方の幅、崩しの区間の変わり、
+//      仮想の幅を線にしたときの外れた声の回数
+//   4. params.ts の線について、言えること・言えないこと
 // 動かし方：RBDS_DIR=… npx vitest run --config sim/vitest.config.ts sim/blender-phone-form.sim.ts（結果は sim/result-blender-phone-form.md）
-//   Blender の書き出しは ③ と同じ BLENDER_DIR/forms/ を使う（なければ Blender を動かす）。PHONE_FORM_RUNS：走りの組（既定 all）
+//   BLENDER_DIR：③ の書き出し（皮膚の点の場所を読むだけ）。PHONE_FORM_RUNS：走りの組（既定 all）。VH_DIR：Van Hooren の5つの速さ（なければその節を飛ばす）
+//   RFC_RUNS_DIR：本人の記録（既定 ~/Developer/research-data/runs）。メモリが足りなければ NODE_OPTIONS=--max-old-space-size=12288 を付ける
 import { expect, it } from 'vitest'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -23,37 +26,35 @@ import { join } from 'node:path'
 import type { V3 } from './rbds'
 import { blenderOut, bodyJob, runFromPoint } from './blender-data'
 import { FORMS, makeForm } from './blender-form'
-import { deviceToBody, loadForces, smoothRun, virtualPhone, type PhoneOpts, type Place, type SmoothRun } from './phone-data'
+import { APP_KEYS, BACK, BASE, CUT, NOISE, VARIANTS, appSecs, appsOf, med, q, skinOffOf, type App, type AppSec } from './form-phone'
+import { loadForces, smoothRun, virtualPhone, type SmoothRun } from './phone-data'
+import { loadVh } from './vh-run'
 import { trackOf, wobblePhone, type Mount } from './wobble'
-import { RUNNING } from '../src/core/params'
-import { dutyOf } from '../src/modes/phone/analyzer'
-import { PHONE } from '../src/modes/phone/params'
-import { estimate, isRunning, type PhoneMeasure } from '../src/modes/phone/signal'
-import { hipSink } from '../src/modes/phone/sink'
-import { asymPct, sideSplit } from '../src/modes/phone/side'
+import { BASE_SKIP, LAB_SETTLE, type LabSection } from '../src/modes/phone/labValues'
+import type { PhoneLog } from '../src/modes/phone/log'
+import { PHONE, PHONE_LIMITS } from '../src/modes/phone/params'
+import type { PhoneMeasure } from '../src/modes/phone/signal'
 import { WAIST_SIT } from '../src/modes/sensor/params'
-import { waistGait } from '../src/modes/sensor/waistSit'
+import { findJump } from '../scripts/treadmill/replay'
 
 const RBDS = process.env.RBDS_DIR
 const BIN = process.env.BLENDER_BIN ?? '/Applications/Blender.app/Contents/MacOS/Blender'
 const DIR = process.env.BLENDER_DIR ?? join(homedir(), 'Developer/research-data/blender')
 const OUT = process.env.SIM_OUT ?? 'sim/result-blender-phone-form.md'
 const RUNS = process.env.PHONE_FORM_RUNS ?? 'all'
+const RUNS_DIR = process.env.RFC_RUNS_DIR ?? join(homedir(), 'Developer/research-data/runs')
+const VH = process.env.VH_DIR ?? join(homedir(), 'Developer/research-data/vanhooren')
 const SPEEDS = ['25', '35', '45']
+const MED_N = 7 // 続けて何秒の真ん中を「区間の値」とするか（本人の記録の崩しの区間で値が出た秒 7〜8）
+const BASE_N = 9 // 本人の記録に sim と同じ決め方を当てるときの基準の秒（sim の前半の1秒の値の数とそろえる）
+const BOOT = 300 // 人を引き直す回数
 
-// phone.sim.ts と同じ決めごと（理由はそちら）
-const CUT = 15
-const NOISE: PhoneOpts = { accNoise: 0.03, gyroNoise: 0.004, gyroBias: 0.003, jitter: 0.001 }
-const BASE = deviceToBody([90, 0, -90])
-const BACK: Place = { w: { 'R.PSIS': 0.5, 'L.PSIS': 0.5 } } // runFromPoint で、6つの印の場所に皮膚の面の点を入れてあるので、これでその点になる
+// 値：アプリの値（form-phone.ts の APP_KEYS）と、腰スマホのモードの接地の割合（4秒の窓）
+const KEYS: { k: string; name: string }[] = [...APP_KEYS.map((x) => ({ k: x.k as string, name: x.name })), { k: 'duty4', name: '接地の割合（腰スマホのモード、4秒の窓）' }]
+const valOf = (s: AppSec, k: string): number | undefined => (k === 'duty4' ? s.duty4 : s.v[k as keyof App])
+
 // 付け直しのずれ（phone.sim.ts の ④ と同じ。体の座標：x 前・y 左・z 上、m）
-const SHIFTS: { key: string; name: string; off: V3 }[] = [
-  { key: 'right3', name: '右へ 3cm', off: [0, -0.03, 0] },
-  { key: 'left3', name: '左へ 3cm', off: [0, 0.03, 0] },
-  { key: 'up3', name: '上へ 3cm', off: [0, 0, 0.03] },
-  { key: 'down3', name: '下へ 3cm', off: [0, 0, -0.03] },
-  { key: 'rear2', name: '後ろへ 2cm', off: [-0.02, 0, 0] },
-]
+const SHIFTS: V3[] = [[0, -0.03, 0], [0, 0.03, 0], [0, 0, 0.03], [0, 0, -0.03], [-0.02, 0, 0]]
 // ベルト・ポーチ（phone-wobble.sim.ts の LADDER の snug・loose と同じ値。そちらは外に出していないので、ここに同じ値を書く）
 const MM = 0.001
 const DEG = Math.PI / 180
@@ -62,198 +63,110 @@ const mk = (fT: V3, zT: number, gapMm: V3, fR: V3, zR: number, gapDeg: number, l
 })
 const SNUG = mk([17, 17, 15], 0.25, [0, 0, 0], [12, 12, 12], 0.25, 0, 2)
 const LOOSE = mk([8, 8, 7], 0.15, [1.5, 1, 3], [6, 6, 6], 0.15, 2, 4)
+const scaleF = (m: Mount, f: number): Mount => ({ ...m, fT: m.fT.map((x) => x * f) as V3, fR: m.fR.map((x) => x * f) as V3 })
 
-type LevelKey = 'L0' | 'L1' | 'L2' | 'L3'
+type LevelKey = 'L0' | 'L1' | 'L2' | 'L2a' | 'L2b' | 'L3'
 const LEVELS: { key: LevelKey; name: string }[] = [
-  { key: 'L0', name: '雑音だけ（かたく付けたまま）' },
-  { key: 'L1', name: '付け直し（場所を 2〜3cm ずらす）' },
-  { key: 'L2', name: 'ふつうに締めたベルト' },
-  { key: 'L3', name: 'ゆるいポーチ' },
+  { key: 'L0', name: 'L0 スマホの雑音だけ' },
+  { key: 'L1', name: 'L1 付け直し 2〜3cm' },
+  { key: 'L2', name: 'L2 ふつうのベルト（ベルトが変わらない）' },
+  { key: 'L2a', name: 'L2a ベルトが緩む（ばね 0.8 倍）' },
+  { key: 'L2b', name: 'L2b ベルトがきつくなる（ばね 1.25 倍）' },
+  { key: 'L3', name: 'L3 ゆるいポーチ（参考）' },
+]
+type PointKey = 'mk' | 'rg'
+const POINTS: { key: PointKey; name: string }[] = [
+  { key: 'mk', name: '印の点（左右の PSIS の印の真ん中。本物の皮膚の動き）' },
+  { key: 'rg', name: '骨盤に固く付けた点（印の集まりで運んだ剛体の点）' },
 ]
 
-// 見る値（アプリの値）。circ：③ で作るときに直接決めた量とほぼ同じもの（「分かれた」の根拠にしない）
-interface Metric {
-  key: string
-  name: string
-  d: number
-  note: string
-}
-const METRICS: Metric[] = [
-  { key: 'cadence', name: 'ピッチ', d: 1, note: '作るときに変えていない（同じなら、ピッチで見分けていない）' },
-  { key: 'eff', name: '有効接地時間（contactMs）', d: 1, note: '接地の時間を作るときに直接変えた量に近い' },
-  { key: 'duty', name: '接地の割合', d: 3, note: '接地の割合を作るときに直接変えた量に近い' },
-  { key: 'bounce', name: '上下動（bounceCm）', d: 2, note: '弾むは重心の上下の振れ幅を直接決めた（循環）。腰落ち・足を前にでは直接は決めていないが、1歩の時間を保って接地を長くした（空中を短くした）ので、重心の上下の振れ幅は力学から必ず下がる（③ の表）。作り方から出てくる向きで、本物でそうなるかの確かめではない' },
-  { key: 'braking', name: 'ブレーキ（brakingMs）', d: 3, note: '③ の「脚に沿う力」の近似で入れた変わり（近似どおりに出るか、の確かめにしかならない）' },
-  { key: 'sink', name: '腰の沈み込み（sinkCm）', d: 2, note: '作った力の形から出てきた値' },
-  { key: 'sinkCt', name: '着地から離地まで（sink.ts）', d: 0, note: '接地の時間に近い（循環に近い）' },
-  { key: 'peak', name: '上下の加速度の山（waistGait の peakG）', d: 3, note: '接地の時間に合わせて力の大きさを tc/tc\' 倍にしたので、接地の割合とほぼ同じくらい作り方から決まる（循環）' },
-  { key: 'index', name: '腰落ちの見分けの値（WAIST_SIT の index）', d: 2, note: '接地の割合と山を合わせた値（循環。(a) だけ）' },
-  { key: 'asymStep', name: '左右差：1歩の時間（side.ts、%）', d: 2, note: '崩れは左右同じに作った（変わらないはず）' },
-  { key: 'asymEff', name: '左右差：有効接地時間（side.ts、%）', d: 2, note: '崩れは左右同じに作った（変わらないはず）' },
-]
-const LINE_METRICS = METRICS.filter((m) => !['asymStep', 'asymEff'].includes(m.key))
-
-const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN)
-const q = (a: number[], p: number) => {
-  const s = a.filter(Number.isFinite).sort((x, y) => x - y)
-  return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN
-}
-const med = (a: number[]) => q(a, 0.5)
 const fx = (x: number, d: number) => (Number.isFinite(x) ? x.toFixed(d) : '-')
-const sg = (x: number, d: number) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(d) : '-')
-const pct = (x: number) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : '-')
+const pct = (x: number | undefined) => (x !== undefined && Number.isFinite(x) ? `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%` : '-')
 const lines: string[] = []
 const say = (s = '') => lines.push(s)
 
-// ---- 1本のスマホの値から、アプリの値を出す ----
-interface Vals {
-  v: Record<string, number> // 窓の値の平均（index 以外）
-  duty6: number[] // WAIST_SIT の窓（6秒）の1秒ごとの接地の割合
-  peak6: number[]
+// ---- 変わりを集める（人ごと） ----
+type Ch = Record<string, number[]>
+const emptyCh = (): Ch => Object.fromEntries(KEYS.map((k) => [k.k, [] as number[]]))
+interface Sub {
+  one: Ch // 1秒の値（窓1つ）の、基準からの変わり
+  m7: Ch // 続けて MED_N 秒の真ん中の変わり
 }
-function valsOf(ms: PhoneMeasure[], span: [number, number]): Vals {
-  const acc: Record<string, number[]> = {}
-  const push = (k: string, x: number | null | undefined) => {
-    if (x !== null && x !== undefined && Number.isFinite(x)) (acc[k] ??= []).push(x)
+const emptySub = (): Sub => ({ one: emptyCh(), m7: emptyCh() })
+type Pool = Map<string, Sub> // 人 → 変わり
+const POOLS = new Map<string, Pool>() // かぎ：点/段/速さ
+const subOf = (key: string, subj: string) => {
+  let p = POOLS.get(key)
+  if (!p) POOLS.set(key, (p = new Map()))
+  let s = p.get(subj)
+  if (!s) p.set(subj, (s = emptySub()))
+  return s
+}
+type Vals = Record<string, number>
+const medOf = (ss: AppSec[]): Vals => {
+  const o: Vals = {}
+  for (const k of KEYS) {
+    const xs = ss.map((s) => valOf(s, k.k)).filter((x): x is number => x !== undefined && Number.isFinite(x))
+    if (xs.length) o[k.k] = med(xs)
   }
-  const duty6: number[] = []
-  const peak6: number[] = []
-  let a4 = 0
-  let a6 = 0
-  let b = 0
-  const w6 = WAIST_SIT.window
-  for (let end = Math.max(ms[0].t, span[0]) + w6; end <= Math.min(ms[ms.length - 1].t, span[1]); end += 1) {
-    while (b < ms.length && ms[b].t <= end) b++
-    while (ms[b - 1].t - ms[a4].t > PHONE.window) a4++
-    while (ms[b - 1].t - ms[a6].t > w6) a6++
-    const buf = ms.slice(a4, b)
-    const e0 = estimate(buf)
-    const e = isRunning(e0, RUNNING.runSpm) ? e0 : null
-    if (e) {
-      push('cadence', e.cadence)
-      push('eff', e.contactMs)
-      push('duty', dutyOf(e))
-      push('bounce', e.bounceCm)
-      push('braking', e.brakingMs)
-      const s = hipSink(buf)
-      push('sink', s?.sinkCm)
-      push('sinkCt', s?.contactMs)
-      const sd = sideSplit(buf)
-      if (sd) {
-        push('asymStep', Math.abs(asymPct(sd.stepL, sd.stepR) ?? NaN))
-        push('asymEff', Math.abs(asymPct(sd.effL, sd.effR) ?? NaN))
-      }
-    }
-    const g = waistGait(ms.slice(a6, b))
-    if (g) {
-      duty6.push(g.duty)
-      peak6.push(g.peakG)
-      push('peak', g.peakG)
-    } else {
-      duty6.push(NaN)
-      peak6.push(NaN)
-    }
+  return o
+}
+// 基準：前半（窓の終わり ≤ mid）の1秒の値の真ん中。比べる値：後半（窓の始まり ≥ mid）の1秒の値
+const baseOf = (ss: AppSec[], mid: number) => medOf(ss.filter((s) => s.end <= mid))
+const testOf = (ss: AppSec[], mid: number) => ss.filter((s) => s.end - WAIST_SIT.window >= mid)
+// scale を渡したときは、scale にある値だけ（相手の速さで値がない人を「変わらない」と数えない）
+function addChanges(sub: Sub, base: Vals, test: AppSec[], scale?: Vals) {
+  for (const k of KEYS) {
+    const b = base[k.k]
+    if (!b) continue
+    if (scale && scale[k.k] === undefined) continue
+    const f = scale ? scale[k.k] : 1
+    const xs = test.map((s) => valOf(s, k.k)).filter((x): x is number => x !== undefined && Number.isFinite(x)).map((x) => x * f)
+    for (const x of xs) sub.one[k.k].push(x / b - 1)
+    for (let i = 0; i + MED_N <= xs.length; i++) sub.m7[k.k].push(med(xs.slice(i, i + MED_N)) / b - 1)
   }
-  const v: Record<string, number> = {}
-  for (const m of METRICS) v[m.key] = acc[m.key] ? mean(acc[m.key]) : NaN
-  return { v, duty6, peak6 }
+}
+const flat = (p: Pool | undefined, kind: 'one' | 'm7', k: string) => (p ? [...p.values()].flatMap((s) => s[kind][k]) : [])
+const merge = (...ps: (Pool | undefined)[]): Pool => {
+  const o: Pool = new Map()
+  ps.forEach((p, i) => p?.forEach((s, subj) => o.set(`${i}/${subj}`, s)))
+  return o
+}
+// 帯：窓ごとに、ふつうの走りの変わりが下・上に出る割合が x 以下になる大きさ
+const band = (xs: number[], x: number): [number, number] => [q(xs, x), q(xs, 1 - x)]
+// 人を引き直した帯の端の 2.5〜97.5%（人の数が少ないと広い）
+let seedR = 12345
+const rnd = () => {
+  seedR = (seedR * 1664525 + 1013904223) >>> 0
+  return seedR / 4294967296
+}
+function bootBand(p: Pool | undefined, kind: 'one' | 'm7', k: string, x: number) {
+  if (!p) return null
+  const subs = [...p.values()]
+  const lo: number[] = []
+  const hi: number[] = []
+  for (let b = 0; b < BOOT; b++) {
+    const xs: number[] = []
+    for (let i = 0; i < subs.length; i++) xs.push(...subs[Math.floor(rnd() * subs.length)][kind][k])
+    const [a, c] = band(xs, x)
+    lo.push(a)
+    hi.push(c)
+  }
+  return { lo: [q(lo, 0.025), q(lo, 0.975)] as [number, number], hi: [q(hi, 0.025), q(hi, 0.975)] as [number, number] }
+}
+const bandCell = (xs: number[], x: number) => {
+  const [lo, hi] = band(xs, x)
+  return `${pct(lo)}〜${pct(hi)}`
 }
 
-// WAIST_SIT の決まり（sensor/waistSit.ts の WaistSit と同じ式）：基準は、その人の同じ段のふつうの走りの真ん中。ばらつきは決めた値（sdDuty・sdPeak・sdComb）。
-// 1秒ごとに 見分けの値 ≥ line、または 接地の割合 +dutyPct% 以上かつ山 peakPct% 以下 を満たした秒が、続けて hold − window + 1 秒あったら waist:sit
-type SitOut = { index: number; event: boolean; dutyPct: number; peakPct: number; secRate: number; nSec: number }
-function waistSitOf(base: Pick<Vals, 'duty6' | 'peak6'>, test: Pick<Vals, 'duty6' | 'peak6'>): SitOut {
-  const rd = med(base.duty6)
-  const rp = med(base.peak6)
-  const P = WAIST_SIT
-  let streak = 0
-  let event = false
-  const idx: number[] = []
-  const dps: number[] = []
-  const pps: number[] = []
-  let nSit = 0
-  for (let i = 0; i < test.duty6.length; i++) {
-    const d = test.duty6[i]
-    const p = test.peak6[i]
-    if (!Number.isFinite(d) || !Number.isFinite(p)) {
-      streak = 0
-      continue
-    }
-    const dp = (d / rd - 1) * 100
-    const pp = (p / rp - 1) * 100
-    const index = ((d / rd - 1) / P.sdDuty - (p / rp - 1) / P.sdPeak) / P.sdComb
-    idx.push(index)
-    dps.push(dp)
-    pps.push(pp)
-    const sit = index >= P.line || (dp >= P.dutyPct && pp <= P.peakPct)
-    if (sit) nSit++
-    streak = sit ? streak + 1 : 0
-    if (streak >= Math.max(1, P.hold - P.window + 1)) event = true
+// 支点は、スマホの点の lever 上。スマホの点はどの段でも BACK（phone-wobble.sim.ts と同じ置き方）
+function phoneOf(sm: SmoothRun, how: { off?: V3; mount?: Mount }, seed: number, from?: number, to?: number): PhoneMeasure[] {
+  const o = { ...NOISE, seed, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }
+  if (how.mount) {
+    const l = how.mount.lever
+    return wobblePhone(trackOf(sm, { ...BACK, off: [-l[0], -l[1], -l[2]] }), { mount: how.mount }, BASE, o).ms
   }
-  return { index: mean(idx), event, dutyPct: mean(dps), peakPct: mean(pps), secRate: idx.length ? nSit / idx.length : NaN, nSec: idx.length }
-}
-
-interface Sample {
-  id: string
-  subj: number
-  speed: string
-  form: string
-  level: LevelKey
-  variant: string // L1 では場所のずらし方
-  v: Record<string, number> // 値そのもの
-  rel: Record<string, number> // その人の基準からの変化（割合。index は差）
-  sit: SitOut
-}
-// ふつうの走りの、基準（前半）と比べる走り（後半）の値（速さが変わったときの見積もりに使う）。かぎは 人/速さ/雑音の段
-const RAW = new Map<string, { base: Vals; test: Vals }>()
-
-function phoneOf(sm: SmoothRun, how: { place?: V3; mount?: Mount }, seed: number): PhoneMeasure[] {
-  if (how.mount) return wobblePhone(trackOf(sm, BACK), { mount: how.mount }, BASE, { ...NOISE, seed }).ms
-  return virtualPhone(sm, how.place ? { ...BACK, off: how.place } : BACK, BASE, { ...NOISE, seed }).ms
-}
-
-function oneRun(id: string, sp: string, failed: string[]): Sample[] {
-  const subj = Number(id.slice(4))
-  const s1 = subj * 10 + SPEEDS.indexOf(sp) + 1 // 基準の雑音の種（phone.sim.ts と同じ）
-  const s2 = s1 + 500 // 比べる走りの雑音の種
-  const body = bodyJob(RBDS!, id, sp)
-  const F0 = loadForces(RBDS!, id, sp)
-  const out: Sample[] = []
-  let baseVals: Record<'L0' | 'L2' | 'L3', Vals> | null = null
-  for (const spec of FORMS) {
-    let form
-    try {
-      form = makeForm(body, F0, spec, Number(sp) / 10)
-    } catch (err) {
-      failed.push(`${id} 秒速${Number(sp) / 10}m ${spec.name}：${(err as Error).message}`)
-      continue
-    }
-    const o = blenderOut({ bin: BIN, dir: join(DIR, 'forms'), work: DIR, job: form.job, tag: `${id}T${sp}-${spec.key}` })
-    const sm = smoothRun(runFromPoint(o.v3('patch'), o.mat('pelvis'), form.job.fps), CUT)
-    // 基準は、ふつうの走りの作り変えた範囲の前半。比べる走り（ふつう・崩れ）は後半。同じ歩どうしで比べると、ふつうの走りの自然な揺れ
-    // （歩ごとのばらつき）が入らず、雑音がスマホの乱数だけになって、ふつうどうしの差が 1% 以下と小さすぎた
-    const [a0, b0] = form.checks.span
-    const mid = (a0 + b0) / 2
-    const first: [number, number] = [a0, mid]
-    const span: [number, number] = [mid, b0]
-    if (spec.key === 'normal')
-      baseVals = { L0: valsOf(phoneOf(sm, {}, s1), first), L2: valsOf(phoneOf(sm, { mount: SNUG }, s1), first), L3: valsOf(phoneOf(sm, { mount: LOOSE }, s1), first) }
-    if (!baseVals) break
-    const add = (level: LevelKey, variant: string, vals: Vals) => {
-      const base = baseVals![level === 'L1' ? 'L0' : level]
-      const rel: Record<string, number> = {}
-      for (const m of METRICS) rel[m.key] = m.key.startsWith('asym') ? vals.v[m.key] - base.v[m.key] : vals.v[m.key] / base.v[m.key] - 1
-      const sit = waistSitOf(base, vals)
-      rel.index = sit.index
-      if (spec.key === 'normal' && level !== 'L1') RAW.set(`${id}/${sp}/${level}`, { base, test: vals })
-      out.push({ id, subj, speed: sp, form: spec.key, level, variant, v: { ...vals.v, index: sit.index }, rel, sit })
-    }
-    add('L0', '-', valsOf(phoneOf(sm, {}, s2), span))
-    for (const sh of SHIFTS) add('L1', sh.key, valsOf(phoneOf(sm, { place: sh.off }, s2), span))
-    add('L2', '-', valsOf(phoneOf(sm, { mount: SNUG }, s2), span))
-    add('L3', '-', valsOf(phoneOf(sm, { mount: LOOSE }, s2), span))
-  }
-  return out
+  return virtualPhone(sm, how.off ? { ...BACK, off: how.off } : BACK, BASE, o).ms
 }
 
 function listRuns(): [string, string][] {
@@ -265,456 +178,590 @@ function listRuns(): [string, string][] {
   return ids.flatMap((id) => SPEEDS.map((sp) => [id, sp] as [string, string]))
 }
 
-// ---- 線を作って、別の人で確かめる ----
-interface Judge {
-  hit: number // 確かめる組で、崩れが線を越えた割合
-  fa: number // 確かめる組で、ふつうが線を越えた割合（外れた声）
-  nHit: number
-  nFa: number
-  dir: number
+// ---- 本人の記録 ----
+const rawOf = (rows: (number | null)[][], cols: readonly string[]): PhoneMeasure[] => {
+  const [it, ix, iy, iz, igx, igy, igz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map((n) => cols.indexOf(n))
+  return rows.map((r) => ({ t: r[it] as number, ax: r[ix] as number, ay: r[iy] as number, az: r[iz] as number, gx: (r[igx] as number) ?? undefined, gy: (r[igy] as number) ?? undefined, gz: (r[igz] as number) ?? undefined }))
 }
-// get：その sample の値（(a) は rel、(b) は v）。group：速さごとに線を作るなら速さ
-function crossJudge(samples: Sample[], form: string, level: LevelKey, metric: string, mode: 'a' | 'b', speed?: string): Judge {
-  const get = (s: Sample) => (mode === 'a' ? s.rel[metric] : s.v[metric])
-  const pick = (f: string, half: number) =>
-    samples.filter((s) => s.form === f && s.level === level && (speed ? s.speed === speed : true) && s.subj % 2 === half && Number.isFinite(get(s)))
-  let hit = 0
-  let nHit = 0
-  let fa = 0
-  let nFa = 0
-  let dirSum = 0
-  for (const train of [0, 1]) {
-    const test = 1 - train
-    const trF = pick(form, train)
-    const trN = pick('normal', train)
-    if (!trF.length || !trN.length) continue
-    // 向き：(a) は変化の真ん中の向き、(b) は 崩れの真ん中 − ふつうの真ん中 の向き
-    const dir = Math.sign(mode === 'a' ? med(trF.map(get)) : med(trF.map(get)) - med(trN.map(get))) || 1
-    dirSum += dir
-    const line = Math.max(...trN.map((s) => dir * get(s)))
-    for (const s of pick(form, test)) {
-      nHit++
-      if (dir * get(s) > line) hit++
-    }
-    for (const s of pick('normal', test)) {
-      nFa++
-      if (dir * get(s) > line) fa++
+// sim と同じ決め方：続いた1秒の値の列で、BASE_N 秒の真ん中を基準にし、窓が重ならないところから（基準の最後の窓の終わり ＋ WAIST_SIT.window 秒）の
+// 1秒の値と、続けて MED_N 秒の真ん中の変わりを集める（1秒ずつずらす）
+function slideChanges(sub: Sub, seg: AppSec[]) {
+  for (let i = 0; i + BASE_N <= seg.length; i++) {
+    const base = medOf(seg.slice(i, i + BASE_N))
+    const lastEnd = seg[i + BASE_N - 1].end
+    const j = seg.findIndex((s) => s.end >= lastEnd + WAIST_SIT.window)
+    if (j < 0 || j + MED_N > seg.length) break
+    for (const k of KEYS) {
+      const b = base[k.k]
+      if (!b) continue
+      const xs = seg.slice(j, j + MED_N).map((s) => valOf(s, k.k)).filter((x): x is number => x !== undefined && Number.isFinite(x))
+      if (xs.length) sub.one[k.k].push(xs[0] / b - 1)
+      if (xs.length === MED_N) sub.m7[k.k].push(med(xs) / b - 1)
     }
   }
-  return { hit: nHit ? hit / nHit : NaN, fa: nFa ? fa / nFa : NaN, nHit, nFa, dir: Math.sign(dirSum) }
+}
+// 1秒ずつ続いている（走っている）秒のかたまりに分ける
+const segmentsOf = (ss: AppSec[]) => {
+  const out: AppSec[][] = []
+  let cur: AppSec[] = []
+  for (const s of ss) {
+    const ok = s.v.cad !== undefined
+    if (ok && cur.length && s.end - cur[cur.length - 1].end > 1.5) {
+      out.push(cur)
+      cur = []
+    }
+    if (ok) cur.push(s)
+    else if (cur.length) {
+      out.push(cur)
+      cur = []
+    }
+  }
+  if (cur.length) out.push(cur)
+  return out
+}
+interface Real {
+  offset: number
+  jump: { d: number; strength: number } | null
+  base: Vals
+  baseN: number
+  rows: { label: string; kind: string; n: number; ch: Vals }[]
+  simAll: Sub // sim と同じ決め方（ふつう・戻し・残りの全部）
+  simRest: Sub // 同じ（残りだけ）
+  gAll: Sub // 基準（最初のふつう）に対する、ふつう・戻し・残りの変わり
+  gRest: Sub
+  restSecs: AppSec[]
+  restMin: number
+  sinkGap: number[] // 戻しの区間の沈み込みの変わり
+}
+function real1109(): Real | string {
+  const drillPath = join(RUNS_DIR, 'drill-20261109-2046.json')
+  const phonePath = join(RUNS_DIR, 'rfc-phone-20261109-2046_phone-log-1794224760667.json')
+  if (!existsSync(drillPath) || !existsSync(phonePath)) return `記録のファイルがない（${RUNS_DIR}）`
+  const drill = JSON.parse(readFileSync(drillPath, 'utf8')) as { sections: (Omit<LabSection, 'end'> & { end: number | null; after?: string })[]; jumpAt?: number }
+  const phone = JSON.parse(readFileSync(phonePath, 'utf8')) as { log?: PhoneLog } & PhoneLog
+  const log: PhoneLog = phone.log ?? phone
+  const raw = rawOf(log.rows as (number | null)[][], log.columns)
+  // 1秒の値は、生の値を今のコードで出し直す（仮想の走りと同じ道。③ はアプリが記録した1秒の値を使ったので、少し違う）
+  const ss = appSecs(raw, raw[0].t, raw[raw.length - 1].t)
+  const toT = (wallMs: number) => (wallMs - log.clock.epochMs + log.clock.perfMs) / 1000
+  const j = drill.jumpAt ? findJump(phone, drill.jumpAt) : null
+  const jump = j ? { d: (j.T - drill.jumpAt!) / 1000, strength: j.strength } : null
+  const offset = jump && jump.strength >= 10 ? jump.d - 0.55 : 0
+  const lastEnd = ss[ss.length - 1].end
+  const secs = drill.sections.map((x) => ({ ...x, s: toT(x.start + offset * 1000), e: x.end === null ? lastEnd : toT(x.end + offset * 1000) }))
+  const inside = (x: { s: number; e: number }, skip: number) => ss.filter((s) => s.end >= x.s + skip && s.end < x.e)
+  const n1 = secs.find((x) => x.key === 'normal1')
+  if (!n1) return '最初のふつうがない'
+  const baseSecs = inside(n1, Math.min(BASE_SKIP, (n1.e - n1.s) / 2))
+  const base = medOf(baseSecs)
+  const names: Record<string, string> = {}
+  for (const x of secs) names[x.key] = x.name
+  let prevDrill = ''
+  const rows: Real['rows'] = []
+  for (const x of secs) {
+    if (x.kind === 'drill') prevDrill = x.name
+    if (x.kind !== 'drill' && x.kind !== 'gap') continue
+    const v = medOf(inside(x, LAB_SETTLE))
+    const ch: Vals = {}
+    for (const k of KEYS) if (v[k.k] !== undefined && base[k.k]) ch[k.k] = v[k.k] / base[k.k] - 1
+    rows.push({ label: x.kind === 'gap' ? `${x.name}（${prevDrill}のあと）` : x.name, kind: x.kind, n: inside(x, LAB_SETTLE).filter((s) => s.v.cad !== undefined).length, ch })
+  }
+  const rest = secs.filter((x) => x.kind === 'normal' && x.key !== 'normal1')
+  const gaps = secs.filter((x) => x.kind === 'gap')
+  const restSecs = rest.flatMap((x) => inside(x, LAB_SETTLE))
+  const simAll = emptySub()
+  const simRest = emptySub()
+  for (const seg of segmentsOf(baseSecs)) slideChanges(simAll, seg)
+  for (const x of [...gaps, ...rest]) for (const seg of segmentsOf(inside(x, LAB_SETTLE))) slideChanges(simAll, seg)
+  for (const x of rest) for (const seg of segmentsOf(inside(x, LAB_SETTLE))) slideChanges(simRest, seg)
+  const gAll = emptySub()
+  const gRest = emptySub()
+  for (const x of [...gaps, ...rest]) addChanges(gAll, base, inside(x, LAB_SETTLE))
+  for (const x of rest) addChanges(gRest, base, inside(x, LAB_SETTLE))
+  return {
+    offset, jump, base, baseN: baseSecs.length, rows, simAll, simRest, gAll, gRest, restSecs,
+    restMin: rest.reduce((a, x) => a + (x.e - x.s), 0) / 60,
+    sinkGap: rows.filter((r) => r.kind === 'gap').map((r) => r.ch.sink).filter((x) => x !== undefined),
+  }
+}
+// 2026-11-14 の外のセンサーランの腰の iPhone（生の値 waistRaw）。走っている間（sensor:run on の 60 秒あとから、最後の sensor:run off まで）
+function real1114(): { sub: Sub; min: number; note: string } | string {
+  const files = existsSync(RUNS_DIR) ? readdirSync(RUNS_DIR).filter((f) => f.startsWith('rfc-sensor-20261114')) : []
+  for (const f of files) {
+    const d = JSON.parse(readFileSync(join(RUNS_DIR, f), 'utf8')) as { log?: unknown }
+    const log = (d.log ?? d) as { sensors: { waistRaw?: (number | null)[][]; waistRawCols?: string[] }; events: [number, string][] }
+    const w = log.sensors.waistRaw
+    if (!w || !log.sensors.waistRawCols || w.length < 1000) continue
+    const on = log.events.find(([, t]) => t.startsWith('sensor:run on'))
+    const off = [...log.events].reverse().find(([, t]) => t.startsWith('sensor:run off'))
+    if (!on || !off) continue
+    const raw = rawOf(w, log.sensors.waistRawCols)
+    const ss = appSecs(raw, on[0] + 60, off[0])
+    const sub = emptySub()
+    for (const seg of segmentsOf(ss)) slideChanges(sub, seg)
+    return { sub, min: (off[0] - on[0] - 60) / 60, note: `${f}（腰の iPhone の生の値 ${w.length} 行）` }
+  }
+  return '腰の iPhone の生の値（waistRaw）がある 2026-11-14 の記録がない'
 }
 
-it('崩れた走りを、腰スマホのアプリで見分けられるか', () => {
-  if (!RBDS || !existsSync(BIN)) {
-    console.log('RBDS_DIR か Blender がないので飛ばした')
+// RBDS の人（RBDSinfo の Level・Gender）
+function rbdsPeople(ids: string[]): string {
+  const f = existsSync(RBDS!) ? readdirSync(RBDS!).find((x) => x.startsWith('RBDSinfo')) : undefined
+  if (!f) return '（RBDSinfo がない）'
+  const t = readFileSync(join(RBDS!, f), 'utf8').split('\n').map((l) => l.split('\t'))
+  const h = t[0]
+  const [iF, iL, iG] = ['FileName', 'Level', 'Gender'].map((n) => h.indexOf(n))
+  const rows = ids.map((id) => t.find((r) => r[iF] === `${id}static.txt`)).filter((r): r is string[] => !!r)
+  const count = (i: number) => {
+    const c: Record<string, number> = {}
+    for (const r of rows) c[r[i]] = (c[r[i]] ?? 0) + 1
+    return Object.entries(c).map(([k, v]) => `${k} ${v}`).join('・')
+  }
+  return `${rows.length} 人（${count(iL)}、${count(iG)}。RBDSinfo の Level・Gender）`
+}
+
+it('腰スマホのアプリの値で、ゆれの中で拾える、いちばん小さい変化', () => {
+  if (!RBDS) {
+    console.log('RBDS_DIR がないので飛ばした')
     return
   }
-  const samples: Sample[] = []
+  const runs = listRuns()
   const failed: string[] = []
-  for (const [id, sp] of listRuns()) {
+  // 速さを変えたときの見積もりに使う、前半の基準と後半の値（印の点・L0 と L2）。かぎ：人/速さ/段
+  const HALF = new Map<string, { base: Vals; test: AppSec[]; testMed: Vals }>()
+  // 作った崩れの変わり（③ と同じ5つの扱い）。かぎ：走り方/速さ/扱い → 人ごとの変わり
+  const FORMCH = new Map<string, Record<string, number[]>>()
+  const formKeys = FORMS.filter((f) => f.kind === 'stance')
+  for (const [id, sp] of runs) {
+    let body
+    let F0
     try {
-      samples.push(...oneRun(id, sp, failed))
+      body = bodyJob(RBDS, id, sp)
+      F0 = loadForces(RBDS, id, sp)
     } catch (err) {
-      failed.push(`${id} 秒速${Number(sp) / 10}m：${(err as Error).message.split('\n')[0]}`)
+      failed.push(`${id} 秒速${Number(sp) / 10}m：${(err as Error).message}`)
+      continue
     }
-  }
-  expect(samples.length).toBeGreaterThan(0)
-  const forms = FORMS.filter((f) => f.key !== 'normal')
-  const name = (k: string) => FORMS.find((f) => f.key === k)!.name
-  const sel = (form: string, level: LevelKey, speed?: string) => samples.filter((s) => s.form === form && s.level === level && (!speed || s.speed === speed))
-
-  say('# 崩れた走りを、腰スマホのアプリで見分けられるか（仮想実験 sim/blender-phone-form.sim.ts）')
-  say()
-  say('**ここの崩れは、論文の数（と本人の記録）から Blender の体に作った動きで、本物の崩れた走りではない。見分けられても、本物で見分けられるとは限らない。' +
-    '本物の答え合わせは、本人の /lab/ の記録（まだない）で行う。** 崩れの作り方と根拠は sim/result-blender-form.md（③）。')
-  say()
-  say('スマホは Blender の体の腰の後ろの皮膚の面（半径 3cm の頂点の平均）に、縦向き・画面を後ろに付けた。アプリの実際のコード（estimate・hipSink・sideSplit、センサーランの waistGait と WAIST_SIT の決まり）に通し、' +
-    `作り変えた範囲の後半の窓だけ（約12秒）の平均を、その走りの値にした。基準は、その人の Blender のふつうの走りの前半（約12秒。同じ雑音の段、別の雑音の乱数）。${failed.length ? `作れなかった走り：${failed.length} 件（③ と同じ。下の人数の表）。` : ''}`)
-  say()
-
-  // ---- 頭：腰の沈み込みと WAIST_SIT の向き ----
-  say('## 先に：腰落ちで、腰の沈み込み（sinkCm）と WAIST_SIT はどちらへ動くか')
-  say()
-  say('雑音だけ（L0）・ふつうに締めたベルト（L2）での、同じ人のふつうからの変化の真ん中（人と速さをまたいだ真ん中）。WAIST_SIT は、いまの記録だけの決まり（params.ts の WAIST_SIT：見分けの値 ≥ 3、または 接地の割合 +8% 以上かつ山 −9% 以下 が、続けて 5秒）で waist:sit が出た走りの割合。')
-  say()
-  say('| 走り方 | 雑音の段 | 本数 | 腰の沈み込み | 上下動 | 接地の割合 | 上下の加速度の山 | 見分けの値（真ん中） | waist:sit が出た走り |')
-  say('|---|---|---|---|---|---|---|---|---|')
-  for (const f of ['normal', 'sit1', 'sit2', 'sit3', 'bounce1', 'bounce2', 'over1', 'over2'])
-    for (const level of ['L0', 'L2'] as LevelKey[]) {
-      const ss = sel(f, level)
-      if (!ss.length) continue
-      say(`| ${name(f)} | ${level} | ${ss.length} | ${sg(med(ss.map((s) => s.rel.sink)) * 100, 1)}% | ${sg(med(ss.map((s) => s.rel.bounce)) * 100, 1)}% | ${sg(med(ss.map((s) => s.rel.duty)) * 100, 1)}% | ` +
-        `${sg(med(ss.map((s) => s.rel.peak)) * 100, 1)}% | ${fx(med(ss.map((s) => s.sit.index)), 2)} | ${pct(mean(ss.map((s) => (s.sit.event ? 1 : 0))))} |`)
+    const subj = Number(id.slice(4))
+    const s1 = subj * 10 + SPEEDS.indexOf(sp) + 1 // 基準の雑音の種
+    const s2 = s1 + 500 // 比べる走りの雑音の種（別にする）
+    const normal = makeForm(body, F0, FORMS[0], Number(sp) / 10)
+    const [a0, b0] = normal.checks.span
+    const mid = (a0 + b0) / 2
+    const sms: Record<PointKey, SmoothRun> = {
+      mk: smoothRun(body.run, CUT),
+      rg: smoothRun(runFromPoint(body.psisRigid, body.run.R, body.run.fps), CUT),
     }
-  say()
-  {
-    const s3 = sel('sit2', 'L0')
-    const sinkDir = med(s3.map((s) => s.rel.sink))
-    say(`- 腰の沈み込み（sinkCm）：腰落ち（中）で ${sg(sinkDir * 100, 1)}%。③ のとおり、作った腰落ちでは沈み込みは${sinkDir < 0 ? '**むしろ下がる**' : '上がる'}（接地が長くなり、力の山が下がるため）。「腰落ち＝沈み込みが大きい」とは言えない`)
-    say(`- WAIST_SIT：腰落ちで、接地の割合は上がり（${sg(med(s3.map((s) => s.rel.duty)) * 100, 1)}%）、山は下がる（${sg(med(s3.map((s) => s.rel.peak)) * 100, 1)}%）。見分けの値は${med(s3.map((s) => s.sit.index)) > 0 ? '正（腰落ちの向き）に動き、逆向きにはならない' : '**逆向き（負）**に動く'}。弾むでは負（逆の向き）`)
-    const ev = (f: string) => pct(mean(sel(f, 'L0').map((s) => (s.sit.event ? 1 : 0))))
-    say(`- WAIST_SIT は腰落ちだけを見分けるものではない：waist:sit が出た走りは、腰落ち 浅い・中・深い ${ev('sit1')}・${ev('sit2')}・${ev('sit3')} に対して、足を前に 少し・足を前に ${ev('over1')}・${ev('over2')}（L0）。` +
-      '足を前に出す走りも接地が長く山が下がるので、同じ向きに動く')
-    const rate = (f: string) => sel(f, 'L0').map((x) => x.sit.secRate)
-    const missHigh = (f: string) => sel(f, 'L0').filter((x) => !x.sit.event && x.sit.secRate >= 0.8).length
-    const miss = (f: string) => sel(f, 'L0').filter((x) => !x.sit.event).length
-    say(`- waist:sit が腰落ちで ${ev('sit1')}〜${ev('sit3')} にとどまった理由：比べた秒は1本 真ん中 ${fx(med(sel('sit2', 'L0').map((x) => x.sit.nSec)), 0)} 秒（6秒の窓が後半の約12秒に入るぶん）。` +
-      `決まりを満たした秒の割合は、腰落ち 浅い・中・深いで 真ん中 ${pct(med(rate('sit1')))}・${pct(med(rate('sit2')))}・${pct(med(rate('sit3')))}。` +
-      `出なかった走り（浅い・中・深い ${miss('sit1')}・${miss('sit2')}・${miss('sit3')} 本）のうち、満たした秒が 8割以上あったのに続けて5秒にならなかったのは ${missHigh('sit1')}・${missHigh('sit2')}・${missHigh('sit3')} 本。` +
-      '出なかった走りの多くは、窓の短さではなく、1秒ごとの見分けの値が線（3）に届かない秒が多い（決まりそのもの）。比べる時間がアプリ（続けて10秒・基準は2分から1分）より短いことも、出にくい向きに効く')
-  }
-  say()
-
-  // ---- 人数 ----
-  say('## 人数（走り方 × 速さ）')
-  say()
-  say(`| 走り方 | ${SPEEDS.map((s) => `秒速${Number(s) / 10}m`).join(' | ')} |`)
-  say(`|---|${SPEEDS.map(() => '---').join('|')}|`)
-  for (const f of FORMS) say(`| ${f.name} | ${SPEEDS.map((sp) => new Set(sel(f.key, 'L0', sp).map((s) => s.id)).size).join(' | ')} |`)
-  say()
-  if (failed.length) {
-    say(`作れなかった走り：${failed.map((f) => f.replace(/：.*/, '')).join('、')}（理由は result-blender-form.md）`)
-    say()
-  }
-
-  // ---- ふつうの外れ ----
-  say('## 雑音だけで、ふつうの走りはどれだけ動くか（先に）')
-  say()
-  say('同じ人のふつうの走りを、基準と別の雑音で測ったときの変化（割合。左右差は差、見分けの値はそのまま）。真ん中／絶対値の 95%。waist:sit はふつうの走りで出た割合（外れた声）。')
-  say()
-  say(`| 値 | ${LEVELS.map((l) => l.name).join(' | ')} |`)
-  say(`|---|${LEVELS.map(() => '---').join('|')}|`)
-  for (const m of METRICS) {
-    const cells = LEVELS.map((l) => {
-      const xs = sel('normal', l.key).map((s) => s.rel[m.key]).filter(Number.isFinite)
-      const k = m.key.startsWith('asym') || m.key === 'index' ? 1 : 100
-      const u = m.key.startsWith('asym') ? '' : m.key === 'index' ? '' : '%'
-      return `${sg(med(xs) * k, 1)}${u}／${fx(q(xs.map(Math.abs), 0.95) * k, 1)}${u}`
-    })
-    say(`| ${m.name} | ${cells.join(' | ')} |`)
-  }
-  say(`| waist:sit が出た（外れた声） | ${LEVELS.map((l) => pct(mean(sel('normal', l.key).map((s) => (s.sit.event ? 1 : 0))))).join(' | ')} |`)
-  say()
-
-  // ---- (a) ----
-  const judgeTable = (mode: 'a' | 'b') => {
-    say(`| 走り方 | 値 | ${LEVELS.map((l) => l.name).join(' | ')} |`)
-    say(`|---|---|${LEVELS.map(() => '---').join('|')}|`)
-    for (const f of forms)
-      for (const m of LINE_METRICS) {
-        if (mode === 'b' && m.key === 'index') continue
-        const cells = LEVELS.map((l) => {
-          if (mode === 'a') {
-            const j = crossJudge(samples, f.key, l.key, m.key, 'a')
-            return `${pct(j.hit)}／${pct(j.fa)}${j.dir < 0 ? '（下）' : '（上）'}`
-          }
-          // (b)：速さごとに線を作り、合わせて数える
-          let h = 0
-          let nh = 0
-          let fa = 0
-          let nf = 0
-          for (const sp of SPEEDS) {
-            const j = crossJudge(samples, f.key, l.key, m.key, 'b', sp)
-            if (!j.nHit) continue
-            h += j.hit * j.nHit
-            nh += j.nHit
-            fa += j.fa * j.nFa
-            nf += j.nFa
-          }
-          return `${pct(nh ? h / nh : NaN)}／${pct(nf ? fa / nf : NaN)}`
-        })
-        say(`| ${f.name} | ${m.name} | ${cells.join(' | ')} |`)
+    for (const pt of POINTS) {
+      const sm = sms[pt.key]
+      const secsOf = (how: { off?: V3; mount?: Mount }, seed: number) => appSecs(phoneOf(sm, how, seed), a0, b0)
+      const sub = (lv: LevelKey) => subOf(`${pt.key}/${lv}/${sp}`, id)
+      const base0 = baseOf(secsOf({}, s1), mid)
+      const t0 = testOf(secsOf({}, s2), mid)
+      addChanges(sub('L0'), base0, t0)
+      for (const off of SHIFTS) addChanges(sub('L1'), base0, testOf(secsOf({ off }, s2), mid))
+      const base2 = baseOf(secsOf({ mount: SNUG }, s1), mid)
+      const t2 = testOf(secsOf({ mount: SNUG }, s2), mid)
+      addChanges(sub('L2'), base2, t2)
+      addChanges(sub('L2a'), base2, testOf(secsOf({ mount: scaleF(SNUG, 0.8) }, s2), mid))
+      addChanges(sub('L2b'), base2, testOf(secsOf({ mount: scaleF(SNUG, 1.25) }, s2), mid))
+      addChanges(sub('L3'), baseOf(secsOf({ mount: LOOSE }, s1), mid), testOf(secsOf({ mount: LOOSE }, s2), mid))
+      if (pt.key === 'mk') {
+        HALF.set(`${id}/${sp}/L0`, { base: base0, test: t0, testMed: medOf(t0) })
+        HALF.set(`${id}/${sp}/L2`, { base: base2, test: t2, testMed: medOf(t2) })
       }
-    say()
-  }
-  say('## (a) 同じ人のふつうからの変化で見分ける（本線）')
-  say()
-  say('各欄は「当たり／外れた声」（確かめる組の割合。線は別の組の人で作った）と、線の向き（上・下）。当たり＝崩れの走りが線を越えた割合、外れた声＝ふつうの走りが線を越えた割合。' +
-    '線は作る組のふつうの走りのいちばん外なので、作る組では外れた声 0。付け直し（L1）は、1人に5つの場所があるので本数が5倍。')
-  say()
-  judgeTable('a')
-
-  say('## (b) 決まった線で見分ける（人をまたぐ。速さごとに線を作る）')
-  say()
-  say('値そのもので、速さごとに、作る組のふつうの走りのいちばん外に線を引いた。人どうしのばらつきが入る。各欄は「当たり／外れた声」。')
-  say()
-  judgeTable('b')
-
-  // ---- 結論 ----
-  // 値の分け方（循環）：
-  //   made：作るときに決めた量から、ほぼそのまま決まる値。接地の割合・有効接地時間・着地から離地まで（接地の時間を決めた）、上下の加速度の山・腰落ちの見分けの値
-  //         （接地の時間に合わせて力の大きさを tc/tc' 倍にしたので、山は接地の割合とほぼ同じくらい作り方から決まる。見分けの値は接地の割合と山を合わせたもの）、
-  //         弾むの上下動（重心の振れ幅を決めた）
-  //   follows：腰落ち・足を前にの上下動（直接は決めていないが、1歩の時間を保って空中を短くしたので、力学から必ず下がる向き）
-  //   rest：腰の沈み込み・ブレーキ（ブレーキは ③ の近似どおりかの確かめ）
-  const kindOf = (f: string, m: string): 'made' | 'follows' | 'rest' =>
-    ['duty', 'eff', 'sinkCt', 'peak', 'index'].includes(m) || (f.startsWith('bounce') && m === 'bounce') ? 'made' : m === 'bounce' ? 'follows' : 'rest'
-  const best = (f: string, level: LevelKey, mode: 'a' | 'b', allow: (m: string) => boolean) => {
-    let b: { m: string; hit: number; fa: number } | null = null
-    for (const m of LINE_METRICS) {
-      if (!allow(m.key) || m.key === 'cadence' || (mode === 'b' && m.key === 'index')) continue
-      let hit: number
-      let fa: number
-      if (mode === 'a') {
-        const j = crossJudge(samples, f, level, m.key, 'a')
-        hit = j.hit
-        fa = j.fa
-      } else {
-        let h = 0
-        let nh = 0
-        let x = 0
-        let nf = 0
-        for (const sp of SPEEDS) {
-          const j = crossJudge(samples, f, level, m.key, 'b', sp)
-          if (!j.nHit) continue
-          h += j.hit * j.nHit
-          nh += j.nHit
-          x += j.fa * j.nFa
-          nf += j.nFa
+    }
+    // ---- 作った崩れ（③ と同じ5つの扱い。種は ③ と同じで、ふつうと崩れで同じ） ----
+    const outN = blenderOut({ bin: BIN, dir: join(DIR, 'forms'), work: DIR, job: normal.job, tag: `${id}T${sp}-normal`, script: 'sim/blender/body.py' })
+    const off = skinOffOf(body.run, outN.v3('patch'))
+    const appsN = appsOf(body.run, F0, null, off, a0, b0, s1)
+    for (const spec of formKeys) {
+      let form
+      try {
+        form = makeForm(body, F0, spec, Number(sp) / 10)
+      } catch (err) {
+        failed.push(`${id} 秒速${Number(sp) / 10}m ${spec.name}：${(err as Error).message.split('\n')[0]}`)
+        continue
+      }
+      const [f0, f1] = form.checks.span
+      const apps = appsOf(body.run, form.F, form.R0, off, f0, f1, s1)
+      for (const v of VARIANTS) {
+        const key = `${spec.key}/${sp}/${v.k}`
+        let r = FORMCH.get(key)
+        if (!r) FORMCH.set(key, (r = Object.fromEntries(APP_KEYS.map((k) => [k.k, [] as number[]]))))
+        for (const k of APP_KEYS) {
+          const x = apps[v.k]?.[k.k]
+          const y = appsN[v.k]?.[k.k]
+          if (x !== undefined && y !== undefined) r[k.k].push(x / y - 1)
         }
-        hit = nh ? h / nh : NaN
-        fa = nf ? x / nf : NaN
       }
-      if (!(fa <= 0.05)) continue
-      if (!b || hit > b.hit) b = { m: m.key, hit, fa }
     }
-    return b
   }
-  const short = (k: string) => METRICS.find((m) => m.key === k)!.name.replace(/（.*$/, '')
-  say('## 結論：腰スマホの値は、どの崩れで、どの雑音まで動くか')
+  expect(POOLS.size).toBeGreaterThan(0)
+  const ids = [...new Set(runs.map((r) => r[0]))]
+  const all = (pt: PointKey, lv: LevelKey) => merge(...SPEEDS.map((sp) => POOLS.get(`${pt}/${lv}/${sp}`)))
+
+  say('# 腰スマホのアプリの値で、ゆれの中で拾える、いちばん小さい変化（仮想実験 sim/blender-phone-form.sim.ts）')
   say()
-  say('**一文で：論文の数どおりに接地の時間が変わる崩れなら、腰スマホの値は、付け方のずれ・ポーチの揺れを越えて動く。アプリが本物の崩れを見分けられるかは、まだ分からない。** ' +
-    'さらに、速さが変わっただけのふつうの走りでも同じ値が同じくらい動く（下の「速さが変わっただけで」）ので、速さを見張らずに声にすると外れる。')
+  say(`研究データ（RBDS：Fukuchi 2017、トレッドミル。${rbdsPeople(ids)}）× 3つの速さのふつうの走りを、仮想の腰スマホ（sim/phone-data.ts・sim/wobble.ts）からアプリのコード` +
+    '（signal.ts の estimate・sink.ts の hipSink・センサーランの waistGait）に通した。**主な結果は、作った崩れによらない「ふつうの走りどうしの変わりの幅」**。' +
+    'これは「これより小さい変化は、ゆれに埋もれて拾えない」**下の端**で、「これより大きければ拾える」ではない（本人の記録のふつうの幅は、同じ決め方でもっと広い：3節）。' +
+    `${failed.length ? `使えなかった：${failed.join('、')}` : ''}`)
   say()
-  say('各欄は、外れた声が 5% 以下の値のうち、当たりがいちばん高い値と「当たり／外れた声」を、値の分け方ごとに並べた：' +
-    '「作り方」＝作るときに決めた量からほぼそのまま決まる値（接地の割合・有効接地時間・着地から離地まで・上下の加速度の山・腰落ちの見分けの値、弾むの上下動）。' +
-    '「必ず出る向き」＝腰落ち・足を前にの上下動（直接は決めていないが、空中を短くしたので力学から必ず下がる）。「残り」＝腰の沈み込み・ブレーキ（ブレーキは ③ の近似どおりかの確かめ）。' +
-    '**雑音を越えて動く**＝当たり 80% 以上（作った崩れで値が雑音を越えて動いた、という意味で、本物の崩れを見分けられるという意味ではない）。ピッチは作るときに変えていないので使っていない。')
+  say('## 決め方')
   say()
-  say(`| 走り方 | ${LEVELS.map((l) => `${l.name}：(a) 同じ人の変化`).join(' | ')} | ${LEVELS.map((l) => `${l.name}：(b) 決まった線`).join(' | ')} |`)
-  say(`|---|${LEVELS.map(() => '---').join('|')}|${LEVELS.map(() => '---').join('|')}|`)
-  for (const f of forms) {
-    const cell = (level: LevelKey, mode: 'a' | 'b') => {
-      const t = (k: 'made' | 'follows' | 'rest', label: string) => {
-        const b = best(f.key, level, mode, (m) => kindOf(f.key, m) === k)
-        return b ? `${label}：${short(b.m)} ${pct(b.hit)}／${pct(b.fa)}${b.hit >= 0.8 ? ' **雑音を越えて動く**' : ''}` : `${label}：なし`
-      }
-      const parts = [t('made', '作り方')]
-      if (!f.key.startsWith('bounce')) parts.push(t('follows', '必ず出る向き'))
-      parts.push(t('rest', '残り'))
-      return parts.join('<br>')
-    }
-    say(`| ${f.name} | ${LEVELS.map((l) => cell(l.key, 'a')).join(' | ')} | ${LEVELS.map((l) => cell(l.key, 'b')).join(' | ')} |`)
+  say('- 同じ人・同じ速さの走り（約28秒）を前半と後半に分け、前半の1秒の値（約9つ）の真ん中を基準にした（アプリが本人の走り出しを基準にするのと同じ形）。比べるのは後半の値で、窓が前半にかからないもの')
+  say(`- 2つの見方：**1秒の値**（窓1つ。アプリの1秒の値は直近 ${PHONE.window} 秒、接地の割合・上下の加速度の山は WAIST_SIT と同じ ${WAIST_SIT.window} 秒の窓。腰スマホのモードの接地の割合は ${PHONE.window} 秒の窓）と、**${MED_N}秒の真ん中**（続けて ${MED_N} 秒の1秒の値の真ん中。本人の記録の崩しの区間で値が出た秒と同じくらい）`)
+  say('- 「x% の幅」＝ ふつうの走りどうしの変わりの x% の点 〜 (100 − x)% の点。**窓ごとの割合**で、この外に出る窓が、ふつうの走りで向きごとに x% 以下。続けて越えた回数や、声の回数ではない（3節に、本人の記録で声の回数に直したものを出した）')
+  say('- 雑音の段：L0 スマホの雑音だけ（かたく付けたまま）／L1 付け直し（基準は元の場所、比べる走りを右・左・上・下へ 3cm か後ろへ 2cm ずらす。5通りをまとめる）／' +
+    'L2 ふつうに締めたベルト（基準と比べる走りで同じベルト。ベルトが変わらない場合）／L2a・L2b 比べる走りだけ、ベルトのばねの固有の周波数を 0.8 倍・1.25 倍（締め具合が変わる場合）／' +
+    'L3 ゆるいポーチ（参考：揺れのモデルの決まった応答による作り物の見込みが強い）。ベルト・ポーチの支点は phone-wobble.sim.ts と同じ置き方（スマホの点はどの段でも同じ場所）。基準と比べる走りで、雑音の乱数の種は別')
+  say('- 人の中のばらつき（歩ごとの揺れ）は、前半と後半が別の歩なので入る。人どうしのばらつきは入らない（同じ人の基準からの変わりだけを見る）')
+  say(`- 端の確からしさ：人を単位に ${BOOT} 回引き直した、帯の端の 2.5〜97.5%（〔 〕）。速さごとの幅は 28 人、7秒の真ん中は1本の走りから2つしか取れないので、端は数人で決まる。3つの速さをまとめた幅を主にした`)
+  say()
+
+  // ---- 1. 主な結果 ----
+  for (const pt of POINTS) {
+    say(`## 1. ふつうの走りどうしの変わりの幅：${pt.name}`)
+    say()
+    say(`3つの速さをまとめた。各欄は「1秒の値｜${MED_N}秒の真ん中」の 5% の幅（窓ごとに、外に出る割合が向きごとに 5% 以下）。最後の行は値の数（ピッチの1秒の値／${MED_N}秒の真ん中）。値の数は値ごとに違う（下の表）。`)
+    say()
+    say(`| 値 | ${LEVELS.map((l) => l.name).join(' | ')} |`)
+    say(`|---|${LEVELS.map(() => '---').join('|')}|`)
+    for (const k of KEYS) say(`| ${k.name} | ${LEVELS.map((l) => { const p = all(pt.key, l.key); return `${bandCell(flat(p, 'one', k.k), 0.05)}｜${bandCell(flat(p, 'm7', k.k), 0.05)}` }).join(' | ')} |`)
+    say(`| （数） | ${LEVELS.map((l) => { const p = all(pt.key, l.key); return `${flat(p, 'one', 'cad').length}／${flat(p, 'm7', 'cad').length}` }).join(' | ')} |`)
+    say()
   }
+  say(`### 印の点・L2：端の確からしさと値の数（3つの速さをまとめた。${MED_N}秒の真ん中）`)
   say()
+  say('| 値 | 5% の幅 | 下の端〔人を引き直した 2.5〜97.5%〕 | 上の端〔同じ〕 | 1% の幅 | 値の数（1秒の値／7秒の真ん中） |')
+  say('|---|---|---|---|---|---|')
   {
-    const pk = (f: string) => med(sel(f, 'L0').map((x) => x.rel.peak)) * 100
-    say(`- 上下の加速度の山の下がり（L0、同じ人のふつうからの変化の真ん中）：腰落ち 浅い ${sg(pk('sit1'), 1)}%・中 ${sg(pk('sit2'), 1)}%・深い ${sg(pk('sit3'), 1)}%。` +
-      '作るときに使っていない Khassetarash & Edwards 2026（査読前）の上下の床反力の山の下がり（Groucho −15.8%・Ex Groucho −22.9%）と、浅い・中で同じくらいの大きさなので、作った崩れの大きさは論文から外れてはいない。' +
-      'ただし、これは腰の皮膚の面の加速度と床反力という、別のものどうしの比べ')
+    const p = all('mk', 'L2')
+    for (const k of KEYS) {
+      const xs = flat(p, 'm7', k.k)
+      const b = bootBand(p, 'm7', k.k, 0.05)
+      say(`| ${k.name} | ${bandCell(xs, 0.05)} | ${b ? `〔${pct(b.lo[0])}〜${pct(b.lo[1])}〕` : '-'} | ${b ? `〔${pct(b.hi[0])}〜${pct(b.hi[1])}〕` : '-'} | ${bandCell(xs, 0.01)} | ${flat(p, 'one', k.k).length}／${xs.length} |`)
+    }
+  }
+  say()
+  say('- 1% の幅は、端の数個で決まるので、あらい。腰の沈み込みは、走っている秒で沈み込みが測れたときだけ値が出るので、数が少ない。L3 はピッチも欠ける（数は上の表）')
+  say()
+  say(`### 印の点・L2 の、速さごとの 5% の幅（1秒の値｜${MED_N}秒の真ん中。〔 〕は ${MED_N}秒の真ん中の上下の端の、人を引き直した 2.5〜97.5%）`)
+  say()
+  say(`| 値 | ${SPEEDS.map((sp) => `秒速${Number(sp) / 10}m`).join(' | ')} |`)
+  say(`|---|${SPEEDS.map(() => '---').join('|')}|`)
+  for (const k of KEYS) {
+    const cells = SPEEDS.map((sp) => {
+      const p = POOLS.get(`mk/L2/${sp}`)
+      if (!p) return '-'
+      const b = bootBand(p, 'm7', k.k, 0.05)
+      return `${bandCell(flat(p, 'one', k.k), 0.05)}｜${bandCell(flat(p, 'm7', k.k), 0.05)}${b ? ` 〔下 ${pct(b.lo[0])}〜${pct(b.lo[1])}・上 ${pct(b.hi[0])}〜${pct(b.hi[1])}〕` : ''}`
+    })
+    say(`| ${k.name} | ${cells.join(' | ')} |`)
   }
   say()
 
   // ---- 速さが変わっただけ ----
-  // 外の腰スマホは、走っている途中で速さが変わる。同じ人のふつうの走りで、基準を速さ A（前半）、比べる走りを速さ B（後半）にして、
-  // 結論の表と同じ線（作る組のふつうの走り〔同じ速さ〕のいちばん外。確かめる組の人で数える）を越えた割合を出す。
-  // ±5%・±10% は、となりの速さとのあいだを直線でなぞった見積もり：比べる走りの値 ＝ 速さ A の後半の値 ×（1 ＋ f × (速さ B の後半 ÷ 速さ A の後半 − 1)）、
-  // f ＝ 変える割合 × A ÷ |B − A|。WAIST_SIT は、速さ A の後半の1秒ごとの値に同じ倍をかけて、決まりを当てた（1秒ごとの揺れは速さ A のまま）
-  const SP_METRICS = ['bounce', 'peak', 'duty', 'sink', 'eff']
-  type SpeedRow = { label: string; rel: Record<string, number>; sit: SitOut; subj: number; level: LevelKey }
-  const speedRows: SpeedRow[] = []
-  for (const id of [...new Set(samples.map((x) => x.id))])
-    for (const level of ['L0', 'L2', 'L3'] as LevelKey[])
-      for (const A of SPEEDS)
-        for (const B of SPEEDS) {
-          if (A === B) continue
-          const ra = RAW.get(`${id}/${A}/${level}`)
-          const rb = RAW.get(`${id}/${B}/${level}`)
-          if (!ra || !rb) continue
-          const subj = Number(id.slice(4))
-          const vA = Number(A) / 10
-          const vB = Number(B) / 10
-          const full: Record<string, number> = {}
-          for (const m of SP_METRICS) full[m] = rb.test.v[m] / ra.base.v[m] - 1
-          const sitF = waistSitOf(ra.base, rb.test)
-          full.index = sitF.index
-          speedRows.push({ label: `秒速${vA}→${vB}m`, rel: full, sit: sitF, subj, level })
-          if (Math.abs(vB - vA) > 1.01) continue
-          for (const p of [0.05, 0.1]) {
-            const f = (p * vA) / Math.abs(vB - vA)
-            const rel: Record<string, number> = {}
-            for (const m of SP_METRICS) rel[m] = (ra.test.v[m] * (1 + f * (rb.test.v[m] / ra.test.v[m] - 1))) / ra.base.v[m] - 1
-            const dd = med(rb.test.duty6) / med(ra.test.duty6) - 1
-            const dp = med(rb.test.peak6) / med(ra.test.peak6) - 1
-            const sit = waistSitOf(ra.base, { duty6: ra.test.duty6.map((x) => x * (1 + f * dd)), peak6: ra.test.peak6.map((x) => x * (1 + f * dp)) })
-            rel.index = sit.index
-            speedRows.push({ label: `速さ ${vB > vA ? '+' : '−'}${p * 100}%`, rel, sit, subj, level })
-          }
-        }
-  // 線（作る組のふつうの走り〔同じ速さ〕のいちばん外）
-  const lineOf = (level: LevelKey, metric: string, dir: number, train: number) =>
-    Math.max(...samples.filter((x) => x.form === 'normal' && x.level === level && x.subj % 2 === train && Number.isFinite(x.rel[metric])).map((x) => dir * x.rel[metric]))
-  const CHECKS: { key: string; name: string; m: string; dir: number }[] = [
-    { key: 'bd', name: '上下動 ↓（腰落ち・足を前にの線）', m: 'bounce', dir: -1 },
-    { key: 'pd', name: '上下の加速度の山 ↓（腰落ちの線）', m: 'peak', dir: -1 },
-    { key: 'pu', name: '上下の加速度の山 ↑（弾むの線）', m: 'peak', dir: 1 },
-    { key: 'iu', name: '見分けの値 ↑', m: 'index', dir: 1 },
+  say('## 速さが変わっただけの、ふつうの走りどうしの変わり（印の点）')
+  say()
+  say('基準を速さ A の前半、比べる走りを速さ B の後半にした。行の「秒速 a m から」は、もとの速さ A。±5%・±10% は、となりの速さ（1 m/s 差）とのあいだを直線でなぞった見積もり：' +
+    '比べる値 ＝ 速さ A の後半の1秒の値 ×（1 ＋ f ×（速さ B の後半の真ん中 ÷ 速さ A の後半の真ん中 − 1））、f ＝ 変える割合 × A ÷ |B − A|（研究データは3つの速さしかないため）。' +
+    '相手の速さで値がない人は、その値では数えない。各欄は「1秒の値の変わりの真ん中・速さ A のふつうどうしの 5% の幅（1秒の値）の外に出た割合（上下を合わせて）」。速さが変わらなければ、外に出る割合は 約10%。')
+  say()
+  const CHANGES: { label: string; a: string; b: string; p: number | null }[] = [
+    { label: '秒速2.5m から 3.5m（+40%）', a: '25', b: '35', p: null }, { label: '秒速3.5m から 2.5m（−29%）', a: '35', b: '25', p: null },
+    { label: '秒速3.5m から 4.5m（+29%）', a: '35', b: '45', p: null }, { label: '秒速4.5m から 3.5m（−22%）', a: '45', b: '35', p: null },
+    { label: '秒速2.5m から +5%', a: '25', b: '35', p: 0.05 }, { label: '秒速2.5m から +10%', a: '25', b: '35', p: 0.1 },
+    { label: '秒速3.5m から +5%', a: '35', b: '45', p: 0.05 }, { label: '秒速3.5m から +10%', a: '35', b: '45', p: 0.1 },
+    { label: '秒速3.5m から −5%', a: '35', b: '25', p: 0.05 }, { label: '秒速3.5m から −10%', a: '35', b: '25', p: 0.1 },
+    { label: '秒速4.5m から −5%', a: '45', b: '35', p: 0.05 }, { label: '秒速4.5m から −10%', a: '45', b: '35', p: 0.1 },
   ]
-  const over = (rows: { rel: Record<string, number>; subj: number; level: LevelKey }[], c: (typeof CHECKS)[number]) => {
-    const xs = rows.filter((r) => Number.isFinite(r.rel[c.m]))
-    if (!xs.length) return NaN
-    return xs.filter((r) => c.dir * r.rel[c.m] > lineOf(r.level, c.m, c.dir, 1 - (r.subj % 2))).length / xs.length
-  }
-  const LABELS = ['秒速2.5→3.5m', '秒速3.5→4.5m', '秒速3.5→2.5m', '秒速4.5→3.5m', '秒速2.5→4.5m', '秒速4.5→2.5m', '速さ +10%', '速さ −10%', '速さ +5%', '速さ −5%']
-  say('## 速さが変わっただけで、線を越えるか（ふつうの走りの外れた声。いちばん大事）')
-  say()
-  say('外の腰スマホは、走っている途中で速さが変わる。同じ人のふつうの走りで、基準を速さ A（前半）、比べる走りを速さ B（後半）にしたときの変化と、結論の表と同じ線を越えた割合を、' +
-    '崩れの変化と同じ表に並べた（ふつうに締めたベルト L2）。各欄は「変化の真ん中／線を越えた割合」。waist:sit は出た割合。' +
-    '±5%・±10% は、となりの速さ（1 m/s 差）とのあいだを直線でなぞった見積もり（研究データは3つの速さしかないため。限界に書いた）。')
-  say()
-  say(`| 比べたもの | 人数 | ${CHECKS.map((c) => c.name).join(' | ')} | waist:sit |`)
-  say(`|---|---|${CHECKS.map(() => '---').join('|')}|---|`)
-  const rowOut = (label: string, rows: { rel: Record<string, number>; subj: number; level: LevelKey; sit: SitOut }[]) =>
-    say(`| ${label} | ${rows.length} | ${CHECKS.map((c) => `${sg(med(rows.map((r) => r.rel[c.m])) * (c.m === 'index' ? 1 : 100), 1)}${c.m === 'index' ? '' : '%'}／${pct(over(rows, c))}`).join(' | ')} | ${pct(mean(rows.map((r) => (r.sit.event ? 1 : 0))))} |`)
-  for (const label of LABELS) {
-    const rows = speedRows.filter((r) => r.label === label && r.level === 'L2')
-    if (rows.length) rowOut(`ふつう：${label}`, rows)
-  }
-  rowOut('ふつう：同じ速さ', sel('normal', 'L2'))
-  for (const f of forms) rowOut(`崩れ：${f.name}`, sel(f.key, 'L2'))
-  say()
-  say('雑音だけ（L0）・ゆるいポーチ（L3）でも、速さの変化で線を越えた割合（上下動 ↓・山 ↓・山 ↑・見分けの値 ↑・waist:sit）：')
-  say()
-  say('| 比べたもの | 雑音だけ（L0） | ゆるいポーチ（L3） |')
-  say('|---|---|---|')
-  for (const label of LABELS) {
-    const cell = (level: LevelKey) => {
-      const rows = speedRows.filter((r) => r.label === label && r.level === level)
-      return rows.length ? `${CHECKS.map((c) => pct(over(rows, c))).join('・')}・${pct(mean(rows.map((r) => (r.sit.event ? 1 : 0))))}` : '-'
-    }
-    say(`| ${label} | ${cell('L0')} | ${cell('L3')} |`)
-  }
-  say()
-  {
-    const r10 = speedRows.filter((r) => r.level === 'L2' && (r.label === '速さ +10%' || r.label === '速さ −10%'))
-    const r5 = speedRows.filter((r) => r.level === 'L2' && (r.label === '速さ +5%' || r.label === '速さ −5%'))
-    say(`- 速さが ±10% 変わっただけで、上下動 ↓ の線を ${pct(over(r10, CHECKS[0]))}・山 ↓ を ${pct(over(r10, CHECKS[1]))}・山 ↑ を ${pct(over(r10, CHECKS[2]))}・見分けの値 ↑ を ${pct(over(r10, CHECKS[3]))} が越え、` +
-      `waist:sit は ${pct(mean(r10.map((r) => (r.sit.event ? 1 : 0))))} で出た（±5% では ${pct(over(r5, CHECKS[0]))}・${pct(over(r5, CHECKS[1]))}・${pct(over(r5, CHECKS[2]))}・${pct(over(r5, CHECKS[3]))}・${pct(mean(r5.map((r) => (r.sit.event ? 1 : 0))))}）。` +
-      '線は同じ速さのふつうの走りのいちばん外なので、速さが変わると、崩れでなくても越える。腰スマホで崩れを言うなら、速さ（足首のセンサー・GPS）を見張って、速さが変わった秒は比べない（WAIST_SIT の speedTol 8% と同じ考え）か、速さごとの基準が要る')
-  }
-  say()
-
-  // ---- ゆるいポーチ ----
-  say('## ゆるいポーチ（L3）が、ふつうのベルト（L2）より当たる理由')
-  say()
-  say('ゆるいほど雑音が大きいので、ふつうは当たりが下がるはず。崩れの変化（同じ人のふつうからの変化の真ん中）と、ふつうどうしの差の 95%（絶対値）を、段ごとに並べた。比＝崩れの変化 ÷ ふつうどうしの差の 95%。')
-  say()
-  say('| 走り方 | 値 | 雑音だけ L0：変化／ふつう 95%／比 | ふつうのベルト L2 | ゆるいポーチ L3 |')
-  say('|---|---|---|---|---|')
-  const amp: number[] = []
-  for (const f of forms)
-    for (const m of ['bounce', 'peak']) {
-      const cells = (['L0', 'L2', 'L3'] as LevelKey[]).map((lv) => {
-        const ch = med(sel(f.key, lv).map((x) => x.rel[m]))
-        const nl = q(sel('normal', lv).map((x) => Math.abs(x.rel[m])), 0.95)
-        return { ch, nl, txt: `${sg(ch * 100, 1)}%／${fx(nl * 100, 1)}%／${fx(Math.abs(ch) / nl, 1)}` }
-      })
-      amp.push(Math.abs(cells[2].ch) / Math.abs(cells[0].ch))
-      say(`| ${f.name} | ${short(m)} | ${cells.map((c) => c.txt).join(' | ')} |`)
-    }
-  say()
-  {
-    const nl = (lv: LevelKey, m: string) => q(sel('normal', lv).map((x) => Math.abs(x.rel[m])), 0.95)
-    say(`- ふつうどうしの差（95%）は、上下動で L0 ${fx(nl('L0', 'bounce') * 100, 1)}%・L2 ${fx(nl('L2', 'bounce') * 100, 1)}%・L3 ${fx(nl('L3', 'bounce') * 100, 1)}%、山で ${fx(nl('L0', 'peak') * 100, 1)}%・${fx(nl('L2', 'peak') * 100, 1)}%・${fx(nl('L3', 'peak') * 100, 1)}% で、` +
-      'ゆるいポーチでもほとんど大きくならない。wobble.ts のポーチの揺れには乱数がなく（乱数はスマホの雑音だけ）、同じ骨盤の動きには毎回同じに揺れる「決まった応答」なので、' +
-      '基準と比べる走りが同じばねの応答を持ち、変化の割合では打ち消し合う')
-    say(`- 一方、崩れの変化の大きさは、ゆるいポーチで雑音だけのときの 真ん中 ${fx(med(amp), 2)} 倍（${fx(Math.min(...amp), 2)}〜${fx(Math.max(...amp), 2)} 倍）。` +
-      '崩れで変わった力の形（接地の長さ・山の高さ）に、ばね（固有の周波数 7〜8Hz・あそびつき）が別の応え方をして、作り物の差を大きくしている見込み（推測。ばねの応答を1つずつ切って確かめてはいない）')
-    say('- どちらも揺れのモデルの作り物で、本物のポーチは走るたびに中で違うように動く（乱数のような揺れ）はず。**ゆるいポーチ（L3）の当たりは根拠にしない。** 当たりの根拠にするのは、雑音だけ（L0）・付け直し（L1）・ふつうのベルト（L2）まで')
-  }
-  say()
-
-  // ---- 取り違え ----
-  say('## 取り違え：ある崩れの線で、ほかの崩れも線を越えるか（(a)、ふつうに締めたベルト L2）')
-  say()
-  say('行の崩れで、当たりがいちばん高い値（値の分け方は問わない）と線（作る組で作り、確かめる組で数える）を使ったとき、列の走り方が線を越えた割合。ふつうの列が外れた声。腰スマホが「どの崩れか」を言い分けられるかを見る。')
-  say()
-  say(`| 線を作った崩れ（値） | ${FORMS.map((f) => f.name).join(' | ')} |`)
-  say(`|---|${FORMS.map(() => '---').join('|')}|`)
-  for (const f of forms) {
-    const b = best(f.key, 'L2', 'a', () => true)
-    if (!b) continue
-    const cells = FORMS.map((g) => {
-      let h = 0
-      let n = 0
-      for (const train of [0, 1]) {
-        const pickF = (k: string, half: number) => samples.filter((x) => x.form === k && x.level === 'L2' && x.subj % 2 === half && Number.isFinite(x.rel[b.m]))
-        const trF = pickF(f.key, train)
-        const trN = pickF('normal', train)
-        if (!trF.length || !trN.length) continue
-        const dir = Math.sign(med(trF.map((x) => x.rel[b.m]))) || 1
-        const line = Math.max(...trN.map((x) => dir * x.rel[b.m]))
-        for (const x of pickF(g.key, 1 - train)) {
-          n++
-          if (dir * x.rel[b.m] > line) h++
+  for (const lv of ['L0', 'L2'] as const) {
+    say(`### ${LEVELS.find((l) => l.key === lv)!.name}`)
+    say()
+    say(`| 速さの変わり | ${KEYS.map((k) => k.name).join(' | ')} |`)
+    say(`|---|${KEYS.map(() => '---').join('|')}|`)
+    for (const c of CHANGES) {
+      const sub = emptySub()
+      for (const id of ids) {
+        const A = HALF.get(`${id}/${c.a}/${lv}`)
+        const B = HALF.get(`${id}/${c.b}/${lv}`)
+        if (!A || !B) continue
+        if (c.p === null) addChanges(sub, A.base, B.test)
+        else {
+          const vA = Number(c.a) / 10
+          const vB = Number(c.b) / 10
+          const f = (c.p * vA) / Math.abs(vB - vA)
+          const scale: Vals = {}
+          for (const k of KEYS) if (A.testMed[k.k] && B.testMed[k.k]) scale[k.k] = 1 + f * (B.testMed[k.k] / A.testMed[k.k] - 1)
+          addChanges(sub, A.base, A.test, scale)
         }
       }
-      return pct(n ? h / n : NaN)
-    })
-    say(`| ${f.name}（${short(b.m)}） | ${cells.join(' | ')} |`)
+      const same = POOLS.get(`mk/${lv}/${c.a}`)
+      const cells = KEYS.map((k) => {
+        const xs = sub.one[k.k]
+        if (!xs.length) return '-'
+        const [lo, hi] = band(flat(same, 'one', k.k), 0.05)
+        return `${pct(med(xs))}・${fx((xs.filter((x) => x < lo || x > hi).length / xs.length) * 100, 0)}%`
+      })
+      say(`| ${c.label} | ${cells.join(' | ')} |`)
+    }
+    say()
+  }
+  // Van Hooren の同じ人の本物の速さの変化
+  {
+    say('### 本物の速さの変化（Van Hooren 2024 の同じ人の 5つの速さ。印の点）')
+    say()
+    const VH_SKIP = new Set(['Sub_06_278ms', 'Sub_12_4ms', 'Sub_18_5ms'])
+    const find = (id: string, k: string) => (VH_SKIP.has(`${id}_${k}`) ? null : [join(VH, `${id}_${k}.c3d`), join(VH, `${id}_${k.replace('ms', '')}.c3d`)].find((x) => existsSync(x)) ?? null)
+    const PAIRS = [{ a: '278ms', b: '3ms', name: '秒速2.78m から 3.0m' }, { a: '333ms', b: '3ms', name: '秒速3.33m から 3.0m' }]
+    const res: { name: string; lv: string; sub: Sub; same: Sub; belt: number[]; n: number }[] = []
+    const skipped: string[] = []
+    if (existsSync(VH)) {
+      for (const pr of PAIRS)
+        for (const lv of ['L0', 'L2'] as const) res.push({ name: pr.name, lv, sub: emptySub(), same: emptySub(), belt: [], n: 0 })
+      for (let s = 1; s <= 19; s++) {
+        const id = `Sub_${String(s).padStart(2, '0')}`
+        for (const pr of PAIRS) {
+          const fa = find(id, pr.a)
+          const fb = find(id, pr.b)
+          if (!fa || !fb) {
+            skipped.push(`${id} ${pr.name}：ファイルがないか印の欠けで除く`)
+            continue
+          }
+          const A = loadVh(fa)
+          const B = loadVh(fb)
+          if (typeof A === 'string' || typeof B === 'string') {
+            skipped.push(`${id} ${pr.name}：${typeof A === 'string' ? A : B}`)
+            continue
+          }
+          const smA = smoothRun(A.run, CUT)
+          const smB = smoothRun(B.run, CUT)
+          const midA = (A.t0 + A.t1) / 2
+          const midB = (B.t0 + B.t1) / 2
+          for (const lv of ['L0', 'L2'] as const) {
+            const how = lv === 'L0' ? {} : { mount: SNUG }
+            const r = res.find((x) => x.name === pr.name && x.lv === lv)!
+            const baseA = baseOf(appSecs(phoneOf(smA, how, s * 10 + 1, Math.max(0.05, A.t0 - 6), A.t1), A.t0, A.t1), midA)
+            addChanges(r.same, baseA, testOf(appSecs(phoneOf(smA, how, s * 10 + 2, Math.max(0.05, A.t0 - 6), A.t1), A.t0, A.t1), midA))
+            addChanges(r.sub, baseA, testOf(appSecs(phoneOf(smB, how, s * 10 + 2, Math.max(0.05, B.t0 - 6), B.t1), B.t0, B.t1), midB))
+            if (lv === 'L0') r.belt.push(B.belt / A.belt - 1)
+            r.n++
+          }
+        }
+      }
+    }
+    if (!res.some((r) => r.n)) say('Van Hooren の研究データがない（VH_DIR）ので飛ばした。')
+    else {
+      say('同じ決め方（基準＝速さ A の走りの前半、比べる値＝速さ B の走りの後半。走りは約60秒）。「外」は、同じ人たちの速さ A の前半と後半の 5% の幅（1秒の値）の外に出た割合（上下を合わせて）。')
+      say()
+      say(`| 速さの変わり | 段 | 人 | ベルトの速さの変わり（真ん中） | ${KEYS.map((k) => k.name).join(' | ')} |`)
+      say(`|---|---|---|---|${KEYS.map(() => '---').join('|')}|`)
+      for (const r of res) {
+        if (!r.n) continue
+        const cells = KEYS.map((k) => {
+          const xs = r.sub.one[k.k]
+          if (!xs.length) return '-'
+          const [lo, hi] = band(r.same.one[k.k], 0.05)
+          return `${pct(med(xs))}・${fx((xs.filter((x) => x < lo || x > hi).length / xs.length) * 100, 0)}%`
+        })
+        say(`| ${r.name} | ${r.lv} | ${r.n} | ${pct(med(res.find((x) => x.name === r.name && x.lv === 'L0')!.belt))} | ${cells.join(' | ')} |`)
+      }
+      say()
+      if (skipped.length) say(`- 使えなかった：${skipped.join('、')}`)
+    }
+    say()
+  }
+  say('- 速さが変わると、ふつうの走りのままでも値が動く。腰スマホで変化を言うなら、速さ（足首のセンサー・GPS）を見張って、速さが変わった秒は比べない（WAIST_SIT の speedTol と同じ考え）か、速さごとの基準が要る')
+  say()
+
+  // ---- 2. 作った崩れ ----
+  say('## 2. 作った崩れ（③）の変わりと、ふつうの幅')
+  say()
+  say('③（sim/result-blender-form.md）と同じ作り方・同じ5つの扱い（G・W × 印の点・皮膚の点、重心だけ）・同じ雑音の種で、作った崩れの区間の値（1秒の値の真ん中）の、同じ人のふつうに対する変わり（人の真ん中）を出し、' +
+    `5つのいちばん小さい〜大きいが、上の印の点の ${MED_N}秒の真ん中の 5% の幅（同じ速さ）より「5つとも大きい（向き）／5つとも小さい／またぐ」かだけを書いた。当たった割合は出さない。「着地を前に」は根拠がないので入れない。` +
+    '比べる幅は L0・L1・L2 の3つ（L0／L1／L2 の順）。3つで言い方が違う欄は「（段で変わる）」と書いた。')
+  say()
+  say('「比べない」：ブレーキ（全部の型）と、ピッチを変える型の上下の加速度の山。③ で作り方が本物を説明していなかった（限界）。')
+  say()
+  say('作った崩れの変わりは「区間の真ん中が人の真ん中でどれだけ動くか」で、ふつうの幅は「1つの区間の真ん中が、ゆれでどれだけ動くか」。作った変わりが幅より大きくても、人によっては幅の中に入る（人ごとの割合は出していない）。' +
+    '**安定して「大きい」のは、作るときに入れた比（目標）と、その算数で決まる値だけ**（下の表の2行め）。')
+  say()
+  const cls = (lo: number, hi: number, b: [number, number]) =>
+    !Number.isFinite(b[0]) || !Number.isFinite(b[1]) ? '-' : lo > b[1] ? '大きい（+）' : hi < b[0] ? '大きい（−）' : lo >= b[0] && hi <= b[1] ? '小さい' : 'またぐ'
+  const MARK: Record<keyof App, string> = {
+    cad: 'ピッチを変える型は目標', eff: '目標（接地）に近い', duty: '目標（接地とピッチ）の算数に近い', peak: 'ピッチを変えない型は目標（力の山）に近い',
+    bounce: '作り方から決まる（2回積分）', braking: '比べない', sink: '作り方から決まる（2回積分）',
+  }
+  say(`| 走り方（速さ） | ${APP_KEYS.map((k) => k.name).join(' | ')} |`)
+  say(`|---|${APP_KEYS.map(() => '---').join('|')}|`)
+  say(`| （値の出どころ） | ${APP_KEYS.map((k) => MARK[k.k]).join(' | ')} |`)
+  for (const spec of formKeys)
+    for (const sp of SPEEDS) {
+      const cells = APP_KEYS.map((k) => {
+        const xs = VARIANTS.map((v) => med(FORMCH.get(`${spec.key}/${sp}/${v.k}`)?.[k.k] ?? []))
+        if (xs.some((x) => !Number.isFinite(x))) return '-'
+        const lo = Math.min(...xs)
+        const hi = Math.max(...xs)
+        if (Math.max(Math.abs(lo), Math.abs(hi)) < 0.001) return '0（作り方で変えない）'
+        if (k.k === 'braking' || (k.k === 'peak' && spec.fp !== 1)) return '比べない'
+        const cs = (['L0', 'L1', 'L2'] as const).map((lv) => cls(lo, hi, band(flat(POOLS.get(`mk/${lv}/${sp}`), 'm7', k.k), 0.05)))
+        return `${cs.join('／')}${new Set(cs).size > 1 ? '（段で変わる）' : ''}`
+      })
+      say(`| ${spec.name}（秒速${Number(sp) / 10}m） | ${cells.join(' | ')} |`)
+    }
+  say()
+
+  // ---- 3. 本人の記録 ----
+  say('## 3. 本人の記録')
+  say()
+  const real = real1109()
+  const v25 = POOLS.get('mk/L2/25')
+  const v2 = all('mk', 'L2')
+  if (typeof real === 'string') say(`- 2026-11-09 の記録が読めなかった：${real}`)
+  else {
+    say('### 2026-11-09（腰の iPhone・ウエストポーチ、トレッドミル 時速 約9km）')
+    say()
+    say(`- 1秒の値は、記録の生の値を今のコードで出し直した（仮想の走りと同じ道。③ はアプリが記録した1秒の値を使ったので、数が少し違う）`)
+    say(real.jump ? `- 時計：ジャンプの「はい」から記録で大きく動き始めるまで ${fx(real.jump.d, 2)} 秒（目立ち ${fx(real.jump.strength, 0)}）。跳ぶまでの 0.55 秒を引いた ${fx(real.offset, 2)} 秒を、スマホの時計のずれとして入れた（npm run grade の --phone-offset）` : '- 時計：ジャンプが見つからず、確かめられない')
+    say(`- 基準（崩しの区間の変わり用）：最初のふつうの始めの ${BASE_SKIP} 秒を除いた ${real.baseN} 秒の真ん中（npm run grade と同じ）`)
+    say()
+    say(`#### 幅（1 と同じ決め方：続いた1秒の値の ${BASE_N} 秒の真ん中を基準にし、窓が重ならないところからの1秒の値と ${MED_N}秒の真ん中。1秒ずつずらす）`)
+    say()
+    say(`「全部」は最初のふつう（基準の秒）・戻し・崩しのあとのふつう（残り）、「残り」は崩しのあとのふつう（約 ${fx(real.restMin, 0)} 分）だけ。各欄は 5% の幅（1秒の値｜${MED_N}秒の真ん中）。比は ${MED_N}秒の真ん中の幅（上の端 − 下の端）の、仮想の幅に対する比。`)
+    say()
+    say(`| 値 | 本人・全部 | 本人・残り | 仮想（秒速 2.5m、印の点、L2） | 仮想（3つの速さ、印の点、L2） | 比（全部 ÷ 仮想 2.5m） | 比（残り ÷ 仮想 2.5m） |`)
+    say('|---|---|---|---|---|---|---|')
+    const wid = (xs: number[]) => {
+      const [a, b] = band(xs, 0.05)
+      return b - a
+    }
+    for (const k of KEYS) {
+      const vm = flat(v25, 'm7', k.k)
+      say(`| ${k.name} | ${bandCell(real.simAll.one[k.k], 0.05)}｜${bandCell(real.simAll.m7[k.k], 0.05)} | ${bandCell(real.simRest.one[k.k], 0.05)}｜${bandCell(real.simRest.m7[k.k], 0.05)} | ` +
+        `${bandCell(flat(v25, 'one', k.k), 0.05)}｜${bandCell(vm, 0.05)} | ${bandCell(flat(v2, 'one', k.k), 0.05)}｜${bandCell(flat(v2, 'm7', k.k), 0.05)} | ` +
+        `${fx(wid(real.simAll.m7[k.k]) / wid(vm), 2)} | ${fx(wid(real.simRest.m7[k.k]) / wid(vm), 2)} |`)
+    }
+    say()
+    say('- 決め方をそろえても、本人のふつうの幅は仮想の幅より広い値が多い（上の比）。**理由は分からない**（候補：実機のスマホの雑音・付け方・ポーチの揺れが仮想のモデルより大きい、本人の歩ごとのばらつき、トレッドミルのベルトの速さのゆれ。どれも確かめていない）。' +
+      '仮想の幅は、拾える変化の下の端としてだけ使う')
+    say()
+    say(`#### 崩しの区間と戻しの区間の変わり（基準：最初のふつう）`)
+    say()
+    say(`（　）は、基準に対するふつうの ${MED_N}秒の真ん中の 5% の幅（全部のふつう＝戻し・残り）より 大きい（向き）／小さい。区間の値は値が出た秒の真ん中で、${MED_N} 秒前後。`)
+    say()
+    say(`| 区間 | 値が出た秒 | ${KEYS.map((k) => k.name).join(' | ')} |`)
+    say(`|---|---|${KEYS.map(() => '---').join('|')}|`)
+    let cells = 0
+    let big = 0
+    for (const r of real.rows) {
+      const cs = KEYS.map((k) => {
+        const x = r.ch[k.k]
+        if (x === undefined) return '-'
+        const [lo, hi] = band(real.gAll.m7[k.k], 0.05)
+        if (!Number.isFinite(lo)) return pct(x)
+        if (r.kind === 'drill') {
+          cells++
+          if (x > hi || x < lo) big++
+        }
+        return `${pct(x)}（${x > hi ? '大きい +' : x < lo ? '大きい −' : '小さい'}）`
+      })
+      say(`| ${r.label} | ${r.n} | ${cs.join(' | ')} |`)
+    }
+    say()
+    say(`| 幅 | ${KEYS.map((k) => k.name).join(' | ')} |`)
+    say(`|---|${KEYS.map(() => '---').join('|')}|`)
+    say(`| 全部のふつう（戻し・残り）${MED_N}秒の真ん中 5% | ${KEYS.map((k) => bandCell(real.gAll.m7[k.k], 0.05)).join(' | ')} |`)
+    say(`| 残りだけ ${MED_N}秒の真ん中 5% | ${KEYS.map((k) => bandCell(real.gRest.m7[k.k], 0.05)).join(' | ')} |`)
+    say()
+    say(`- 崩しの区間の欄 ${cells} のうち「大きい」は ${big}。上下 5% ずつで見るので、崩しが何もなくても、たまたまの「大きい」がおよそ ${fx(cells * 0.1, 0)} 欄出る`)
+    if (real.sinkGap.length) say(`- 腰の沈み込みは、基準のあとの戻しの区間で ずっと ${pct(Math.min(...real.sinkGap))}〜${pct(Math.max(...real.sinkGap))} ずれている（基準の区間より低い）。崩しの区間の沈み込みの変わりは、このずれと分けられない`)
+    say('- 付け方の「ゆるい」の判定（MOUNT.looseGyroHf）は、しっかり付けた実機でも越える線（src/modes/phone/params.ts の説明：本人がゆるくなかったと確かめた走りで「ゆるい」と言った）なので、この記録でゆるかった証拠ではない')
+    say('- 本人は1人・わざとの崩し・1区間 値が出た秒は 7〜8 秒。崩しは時速 約9km（秒速 2.5m 付近）')
+    say(`- **WAIST_SIT の線（接地の割合 +${WAIST_SIT.dutyPct}%・山 ${WAIST_SIT.peakPct}%）は、この記録（11-09・10-19 の腰落ち）で決めた値なので、ここで線を越えても別の証拠にならない**`)
+    say()
+    // 仮想の幅を線にしたときの、本人のふつうでの外れた声の回数
+    say(`#### 仮想の幅を線にしたときの、本人のふつう（崩しのあとのふつう）での外れた声の回数`)
+    say()
+    say(`しくみと同じ決まり：1秒ごとに、直近 ${WAIST_SIT.window} 秒の1秒の値の変わり（基準：最初のふつう）の平均が線を越えたら声、同じ値は 30 秒あける。線は、仮想（3つの速さ、印の点、L2）の1秒の値の 5% の幅の端。`)
+    say()
+    say(`| 値 | 線（下〜上） | 10分あたりの回数 |`)
+    say('|---|---|---|')
+    const restS = real.restSecs.filter((s) => s.v.cad !== undefined)
+    const minutes = restS.length / 60
+    for (const k of KEYS) {
+      const [lo, hi] = band(flat(v2, 'one', k.k), 0.05)
+      const b = real.base[k.k]
+      if (!b || !Number.isFinite(lo)) continue
+      let last = -Infinity
+      let n = 0
+      for (let i = 0; i < restS.length; i++) {
+        const win = restS.filter((s) => s.end > restS[i].end - WAIST_SIT.window && s.end <= restS[i].end).map((s) => valOf(s, k.k)).filter((x): x is number => x !== undefined)
+        if (win.length < 4) continue
+        const m = win.reduce((p, c) => p + c, 0) / win.length / b - 1
+        if ((m > hi || m < lo) && restS[i].end - last >= 30) {
+          n++
+          last = restS[i].end
+        }
+      }
+      say(`| ${k.name} | ${pct(lo)}〜${pct(hi)} | ${fx((n / minutes) * 10, 1)} |`)
+    }
+    say()
+    say(`- 本人のふつう（値が出た ${fx(minutes, 0)} 分）で数えた。仮想の幅を線にすると、本人のふつうでは外れた声がこれだけ出る。基準は最初のふつうで、本人の値は基準のあと少しずつずれる（上の「残りだけ」の幅が 0 を中心にしていない値がある）ので、回数にはそのずれも入る。30 秒あけるので、10分あたり 20 回が上限`)
+    say()
+  }
+  {
+    const r14 = real1114()
+    say('### 2026-11-14（外のセンサーランの腰の iPhone。参考）')
+    say()
+    if (typeof r14 === 'string') say(`- ${r14}`)
+    else {
+      say(`- ${r14.note}。走っている約 ${fx(r14.min, 0)} 分（走り出しの 60 秒を除く）。外なので、道の上り下り・速さの変わりも入る（速さは確かめていない）。1 と同じ決め方`)
+      say()
+      say(`| 値 | 本人（外）5% の幅（1秒の値｜${MED_N}秒の真ん中） | 仮想（秒速 2.5m、印の点、L2） |`)
+      say('|---|---|---|')
+      for (const k of KEYS) say(`| ${k.name} | ${bandCell(r14.sub.one[k.k], 0.05)}｜${bandCell(r14.sub.m7[k.k], 0.05)} | ${bandCell(flat(v25, 'one', k.k), 0.05)}｜${bandCell(flat(v25, 'm7', k.k), 0.05)} |`)
+    }
+    say()
+  }
+
+  // ---- 4. params.ts の線 ----
+  say('## 4. params.ts の線について、言えること・言えないこと')
+  say()
+  say('**ここの幅は、いまの線を動かす根拠にも、そのままでよい根拠にもならない。** 線は崩れを言うためのもので、ここで測ったのはふつうの走りのゆれだけ（崩れの大きさは本物で測っていない）。言えるのは、線とゆれの位置関係だけ。')
+  say()
+  {
+    const pc = flat(v2, 'm7', 'cad')
+    const [plo] = band(pc, 0.05)
+    say(`- ピッチの声（PHONE_LIMITS.cadence.cue：走り始めから ${PHONE_LIMITS.cadence.cue}% 下がったら）：仮想のふつうの ${MED_N}秒の真ん中の下の端は ${pct(plo)}` +
+      `${typeof real !== 'string' ? `、本人のふつう（全部）は ${pct(band(real.simAll.m7.cad, 0.05)[0])}` : ''}。−${PHONE_LIMITS.cadence.cue}% はどちらの幅よりも外。ただし速さが −10% 変わるだけでもピッチは下がる（上の「速さが変わっただけ」の −10% の行）。−5% が崩れを言うのに合う線かは、ここでは分からない`)
+  }
+  if (typeof real !== 'string') {
+    const d = band(real.simAll.one.duty, 0.05)
+    const p = band(real.simAll.one.peak, 0.05)
+    const d7 = band(real.simAll.m7.duty, 0.05)
+    const p7 = band(real.simAll.m7.peak, 0.05)
+    say(`- WAIST_SIT（接地の割合 +${WAIST_SIT.dutyPct}% 以上かつ山 ${WAIST_SIT.peakPct}% 以下）：本人のふつう（全部、1 と同じ決め方）の 5% の幅の端は、接地の割合の上 ${pct(d[1])}（${MED_N}秒の真ん中 ${pct(d7[1])}）、山の下 ${pct(p[0])}（同じく ${pct(p7[0])}）。` +
+      `線は本人の幅の端の${Math.abs(WAIST_SIT.dutyPct / 100 - d[1]) < 0.03 && Math.abs(WAIST_SIT.peakPct / 100 - p[0]) < 0.03 ? 'ごく近く（3% 以内）' : '近く'}にある。線はこの記録の腰落ちで決めた値なので、この比べは線の確かめにならない`)
+    const sit = real.rows.filter((r) => r.label === '腰を落とす').map((r) => r.ch.sink).filter((x): x is number => x !== undefined)
+    const sb = band(real.gAll.m7.sink, 0.05)
+    say(`- 腰の沈み込み：本人の腰落ちの区間の変わりは ${sit.map((x) => pct(x)).join('・')}、ふつう（戻し・残り）の ${MED_N}秒の真ん中の幅は ${pct(sb[0])}〜${pct(sb[1])}。基準のあとずっとずれているので、腰落ちとふつうは沈み込みでは分かれない`)
   }
   say()
 
-  // ---- 速さごと ----
-  say('## 速さごと（(a)、ふつうに締めたベルト L2。当たりがいちばん高い値）')
+  say('## 限界（言えないこと）')
   say()
-  say(`| 走り方 | 値 | ${SPEEDS.map((s) => `秒速${Number(s) / 10}m：当たり／外れた声（人数）`).join(' | ')} |`)
-  say(`|---|---|${SPEEDS.map(() => '---').join('|')}|`)
-  for (const f of forms) {
-    const b = best(f.key, 'L2', 'a', () => true)
-    if (!b) continue
-    // 速さごとの当たり：線は全部の速さで作ったもの（同じ人の変化は速さに依らない見込み）を、速さごとに数え直す
-    const cells = SPEEDS.map((sp) => {
-      const sub = samples.filter((s) => s.speed === sp)
-      const j = crossJudge(sub, f.key, 'L2', b.m, 'a')
-      return `${pct(j.hit)}／${pct(j.fa)}（${new Set(sel(f.key, 'L2', sp).map((s) => s.id)).size}）`
-    })
-    say(`| ${f.name} | ${short(b.m)} | ${cells.join(' | ')} |`)
-  }
-  say()
-  say('速さごとの欄は、その速さの人だけで線を作り直して確かめた（作る組・確かめる組とも、その速さの人の半分ずつ）。人数が少ないと線があらくなる。')
-  say()
-
-  // ---- ピッチ ----
-  say('## ピッチで見分けていないかの確かめ')
-  say()
-  say('崩れは 1歩の時間を元のままにして作った。アプリのピッチの、同じ人のふつうからの変化（L0、真ん中／絶対値のいちばん大きい）：' +
-    forms.map((f) => {
-      const xs = sel(f.key, 'L0').map((s) => s.rel.cadence * 100)
-      return `${f.name} ${sg(med(xs), 2)}%／${fx(Math.max(...xs.map(Math.abs)), 2)}%`
-    }).join('、') + '。ピッチの声の線（5%）よりずっと小さく、見分けにピッチは効いていない')
-  say()
-
-  // ---- 循環と限界 ----
-  say('## 循環（何を根拠にしてよいか）')
-  say()
-  for (const m of METRICS) say(`- ${m.name}：${m.note}`)
-  say('- まとめ：作るときに決めた量（接地の時間・割合と、それに合わせた力の大きさ、弾むの重心の振れ幅）とほぼ同じアプリの値が分かれるのは当然で、根拠にしない。根拠にするのは、アプリの値が雑音（場所のずれ・ポーチの揺れ・人どうしのばらつき）を越えて動いたか、だけ。' +
-    'ブレーキが分かれても、③ の近似（床反力が脚に沿う）どおりに出ただけで、確かめた事実ではない')
-  say()
-  say('## 限界（この実験で分からないこと）')
-  say()
-  say('- 崩れは論文の数（と本人の記録）から作った動きで、本物ではない。とくに深い腰落ち（0.1 倍）・大きく弾む（1.35 倍）・足を前に 少し（0.075）は仮の値')
-  say('- 骨盤の向きと上体は、崩れでも元のまま。本物の腰落ちでは、上体の前傾・骨盤の前後の傾きも変わるはず。ジャイロ（骨盤の回り）でしか分からないもの（骨盤の傾きの変わり）は、ここでは試せていない')
-  say('- 骨盤と重心の相対の動きは元のまま、とみなした（③）。床反力の形は元の形の伸び縮みだけ')
-  say('- 皮膚の動きは MakeHuman の重みしだい（②）。ポーチの揺れは wobble.ts のばねの形（phone-wobble.sim.ts）で、本物のポーチの動きではない')
-  say('- 研究データは1本 30秒なので、基準も比べる走りも約12秒ずつ。アプリの決まり（WAIST_SIT の基準は走って2分から1分、続けて10秒）より短い。1日の中の疲れは入っていない')
-  say('- 速さの変わりは、研究データの3つの速さ（秒速 2.5・3.5・4.5m。1 m/s ずつ）の別々の走りで見た。±5%・±10% は、となりの速さとのあいだを直線でなぞった見積もりで、本当にそのあいだで値がまっすぐ変わるかは確かめていない。' +
-    '速さを変えた途中（加速・減速の数秒）の動きも入っていない')
-  say('- ゆるいポーチ（L3）の当たりは、揺れのモデル（乱数のない決まった応答）の作り物の見込みが高いので、根拠にしない（上の「ゆるいポーチ」の節）')
-  say('- トレッドミルの走りだけ。外の道・坂は入っていない')
-  say()
-  say('**くり返し：ここの崩れは、論文の数から作った崩れで、本物ではない。本人の /lab/ の記録で答え合わせする。**')
+  say('- 「腰落ちを見つけられる割合は ○%」とは言えない。作った崩れは論文の比で作った動きで、本物の崩れではなく、骨盤と重心の相対の動きの扱いで大きさが変わる（③）。ここで言えるのは、ふつうの走りどうしの幅（1）と、作った変わりがその幅より大きいか小さいか（2）だけ')
+  say('- 仮想の幅は拾える変化の下の端で、「これより大きければ拾える」ではない。本人の幅は同じ決め方でも広い（3）')
+  say('- 「着地を前に」と腰落ちを言い分けられる／られない、とは言えない（「着地を前に」は根拠がないので入れていない）')
+  say('- ブレーキについての結論は出さない（③ の作り方を Van Hooren で試すと向きが外れた。ピッチを変えない型は作り方からブレーキが変わらない）')
+  say('- ピッチを変える型（ピッチ −6%、接地 +16%・ピッチ +4%）の上下の加速度の山についての結論は出さない（③ で、ピッチを変えたときの山は作り方が本物を説明していなかった）')
+  say('- ジャイロ・向き・左右差が崩れで変わらなかったことは、何の証拠にもならない（③ でそれらを変えていない）。ここでは見ていない')
+  say('- 秒速 3.5・4.5m の結果を、本人の記録（秒速 2.5m 付近）で裏付けたとは言えない')
+  say('- WAIST_SIT の線は本人の記録で決めたので、本人の記録で当たっても別の証拠にならない')
+  say(`- ふつうどうしの幅は、約28秒の走りの前半と後半（基準は1秒の値 約9つの真ん中）で作った。本番の基準（走り出しの数分）より基準が短いので、基準のぶれが幅に多めに入る。${MED_N}秒の真ん中は、1本の走りから2つしか取れない`)
+  say('- 研究データはトレッドミルで、外の道の上り下り・路面・風は入っていない。L1〜L3 のスマホの付け方は、仮想のモデル（sim/wobble.ts・phone.sim.ts）')
   say()
   writeFileSync(OUT, lines.join('\n'))
 }, 8 * 3600_000)
