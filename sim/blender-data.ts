@@ -351,3 +351,52 @@ export function blenderOut(o: { bin: string; dir: string; work: string; job: Bod
   }
   return readBodyOut(base)
 }
+
+// ---- 腰の皮膚の格子の点（sim/blender/body_grid.py。腰スマホの付け方のずれの仮想実験、sim/plan-blender-mount.md の 3.1） ----
+// body_grid.py は body.py をそのまま動かしてから格子の点を書き出す。body.py の中身が変わったら作り直すよう、job に body.py の指紋（bodyPy）を入れる。
+// 書き出しは dir に置く（②③④ の書き出しと同じ名前の頭にすると、blenderOut が指紋の違う古いものとして消してしまうので、別のフォルダにする）
+export interface GridPoint {
+  dy: number // 腰の後ろの点からの左右（cm、左が正）
+  dz: number // 上下（cm、上が正）
+  verts: number[] // 当たった面の頂点の番号
+  weights: number[] // その面の中の場所（頂点の重み）
+  behindMm: number // 立った形で、腰の後ろの点より何 mm 後ろか（負なら前）
+  normal: V3 // 立った形の面の向き
+  rest: V3 // 立った形の点
+}
+export interface GridOut {
+  body: BodyOut
+  base: string // 書き出しの名前（拡張子なし）
+  meta: { gridY: number[]; gridZ: number[]; psisRest: V3; pelvisRestRot: Mat; points: GridPoint[] }
+  pelvisW: Mat[] // 骨盤の骨の向き（世界）
+  skin: (dy: number, dz: number) => V3[] // 皮膚の面の上の点（面の頂点の重みつきの平均）
+  rigid: (dy: number, dz: number) => V3[] // 立った形の皮膚の面の点を、骨盤の骨に固く付けて運んだ点
+}
+export function gridOut(o: { bin: string; dir: string; work: string; job: BodyJob; tag: string; blend?: string | null }): GridOut {
+  const script = 'sim/blender/body_grid.py'
+  const bodyPy = jobHash({} as BodyJob, readFileSync('sim/blender/body.py', 'utf8'))
+  const job = { ...o.job, bodyPy } as BodyJob
+  const hash = jobHash(job, readFileSync(script, 'utf8'))
+  const base = join(o.dir, `${o.tag}-${hash}`)
+  // 格子の書き出しがなければ（body.py の書き出しだけ残っていても）作り直す
+  if (!existsSync(base + '.grid.bin')) for (const ext of ['.json', '.bin']) if (existsSync(base + ext)) rmSync(base + ext)
+  const body = blenderOut({ ...o, job, script })
+  if (!existsSync(base + '.grid.bin')) throw new Error(`${o.tag}：格子の点の書き出しがありません（body_grid.py が最後まで動かなかった）`)
+  const meta = JSON.parse(readFileSync(base + '.grid.json', 'utf8')) as GridOut['meta'] & { cols: string[]; frames: number }
+  const buf = readFileSync(base + '.grid.bin')
+  const all = new Float64Array(buf.buffer, buf.byteOffset, buf.byteLength / 8)
+  const C = meta.cols.length
+  if (all.length !== C * meta.frames) throw new Error(`${base}.grid.bin の大きさが合いません`)
+  const ix = (name: string) => {
+    const i = meta.cols.indexOf(name)
+    if (i < 0) throw new Error(`格子の書き出しに ${name} の列がありません`)
+    return i
+  }
+  const v3 = (name: string): V3[] => {
+    const [a, b, c] = ['x', 'y', 'z'].map((k) => ix(`${name}.${k}`))
+    return Array.from({ length: meta.frames }, (_, f) => [all[f * C + a], all[f * C + b], all[f * C + c]] as V3)
+  }
+  const e = [0, 1, 2].map((r) => [0, 1, 2].map((c) => ix(`pelvisW.${r}${c}`)))
+  const pelvisW = Array.from({ length: meta.frames }, (_, f) => e.map((row) => row.map((i) => all[f * C + i])) as Mat)
+  return { body, base, meta, pelvisW, skin: (dy, dz) => v3(`g${dy}_${dz}.skin`), rigid: (dy, dz) => v3(`g${dy}_${dz}.rigid`) }
+}
