@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body { font: 14px -apple-system, sans-serif; margin: 8px; background: #eef3f7; color: #1d2733; }
+  button { font-size: 17px; padding: 10px 14px; border-radius: 10px; border: 0; background: #1f6feb; color: #fff; }
+  #s { white-space: pre-wrap; font: 12px ui-monospace, monospace; margin-top: 6px; }
+</style>
+<!-- 腰スマホのモードの計算（src/modes/phone/session.ts の PhoneRun を束ねたもの。js/vite.config.mjs で作る） -->
+<script src="phone-core.js"></script>
+</head>
+<body>
+<div>ここはアプリの中のウェブの画面（WKWebView）。Capacitor で包むと、今のアプリはここで動く</div>
+<button id="go">はじめる</button>
+<div id="s">待っています</div>
+<script>
+// ネイティブへの知らせ。1秒ごとに、タイマーが動いた回数・受け取った値の数・計算のピッチを送る
+const post = (m) => { try { webkit.messageHandlers.probe.postMessage(m) } catch (e) {} }
+let ctx = null
+let ticks = 0, recv = 0, lastT = 0, timer = null, beepWindow = -1, errors = 0
+function unlock() {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)()
+    ctx.resume()
+  } catch (e) { ctx = null }
+}
+// 30秒ごと（毎分 15秒・45秒）に 440Hz を鳴らす（ネイティブは 0秒・30秒に 880Hz）
+function beep() {
+  if (!ctx) return 'noctx'
+  try {
+    if (ctx.state !== 'running') ctx.resume()
+    const o = ctx.createOscillator(), g = ctx.createGain()
+    o.frequency.value = 440
+    g.gain.value = 0.3
+    o.connect(g); g.connect(ctx.destination)
+    const t = ctx.currentTime
+    o.start(t); o.stop(t + 0.25)
+    return ctx.state
+  } catch (e) { return 'err:' + e.message }
+}
+function tick() {
+  ticks++
+  const now = Date.now()
+  let b = null
+  const w = Math.floor((now - 15000) / 30000)
+  if (beepWindow === -1) beepWindow = w
+  else if (w !== beepWindow) { beepWindow = w; b = beep() }
+  let st = {}
+  try { st = JSON.parse(RFC.status()) } catch (e) { errors++ }
+  post({ ticks, recv, lastT, jsNow: now, fed: st.fed ?? null, cadence: st.cadence ?? null, ctx: ctx ? ctx.state : null, beep: b, vis: document.visibilityState, errors })
+  document.getElementById('s').textContent = `タイマー ${ticks} 回・受け取った値 ${recv}\nピッチ ${st.cadence ?? '-'}・音 ${ctx ? ctx.state : 'なし'}`
+}
+window.probe = {
+  begin(perfMs, epochMs, where) {
+    ticks = 0; recv = 0; beepWindow = -1
+    try { RFC.start(perfMs, epochMs, navigator.userAgent, where) } catch (e) { errors++ }
+    if (!timer) timer = setInterval(tick, 1000)
+  },
+  feed(flat) {
+    recv += flat.length / 7
+    lastT = flat[flat.length - 7]
+    try { RFC.feed(flat) } catch (e) { errors++ }
+  },
+  stop() {
+    if (timer) clearInterval(timer)
+    timer = null
+  },
+}
+// ボタンを押した流れで音を使えるようにしてから、ネイティブに始めてもらう（今のウェブのアプリと同じ）
+document.getElementById('go').onclick = () => { unlock(); post({ cmd: 'start' }) }
+</script>
+</body>
+</html>

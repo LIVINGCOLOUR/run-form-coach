@@ -29,3 +29,7 @@ public/mediapipe/
 
 # スマホ版とカメラ版の比べ（scripts/compare-runs.mjs）の結果
 compare-out/
+
+# iPhone の試しのアプリ：作ったもの（ios/BackgroundSpike/build.sh が作り直す）
+ios/BackgroundSpike/BackgroundSpike/phone-core.js
+xcuserdata/
