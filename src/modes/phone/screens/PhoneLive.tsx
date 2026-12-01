@@ -244,7 +244,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
       const drill = run.drill
       if (drill) {
         handle(run.guide(t), t)
-        // 答えつきの記録は自由走に入ると終わりがない（本人が長押しで終える）。done になるのは崩しの撮影だけ
+        // 答えつきの記録は自由走に入ると終わりがない（本人が長押しで終える）。done になるのは崩しの撮影と、答えつきの記録の付け方の区間（最後まで進んだとき）
         if (drill.at(t).done) {
           finish()
           return

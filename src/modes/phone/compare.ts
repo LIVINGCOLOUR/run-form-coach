@@ -3,7 +3,7 @@ import { facing, legLength } from '../camera/geometry'
 import { L } from '../camera/landmarks'
 import { PHONE_MOUNTS, type PhoneLog } from './log'
 import { MountCheck, type MountFeatures, type MountIssue } from './mount'
-import { DRILL_PREP_MARKS, DRILL_STEPS, LAB_BACK, LAB_FREE, LAB_STEPS, LAB_TIME } from './drill'
+import { DRILL_PREP_MARKS, DRILL_STEPS, LAB_BACK, LAB_FREE, LAB_STEPS, LAB_TIME, MOUNT_DROP, MOUNT_NORMAL, MOUNT_SIT, MOUNT_STILL, MOUNT_STOPS, MOUNT_TIME } from './drill'
 
 // スマホ版とカメラ版を同時に記録した2つのファイルを、時刻を合わせて並べ、声にする前の関門（docs/phone-spec.md
 // 「精度の確かめ方」）の材料を出す。実機テスト①（docs/phone-test1.md）の記録を、scripts/compare-runs.mjs から使う
@@ -46,6 +46,12 @@ export const LAB: Step[] = [
   ...LAB_STEPS.map((s) => ({ key: s.key, name: s.name, min: s.full / 60, waist: s.waist, expect: s.expect })),
   { key: LAB_BACK.key, name: LAB_BACK.name, min: LAB_TIME.back / 60, waist: true, expect: null },
   { key: LAB_FREE.key, name: LAB_FREE.name, min: 0, waist: true, expect: null }, // 答えつきの区間のあとの自由走（長さは本人が決める）
+  // 付け方の区間（drill.ts の MOUNT_STOPS）：止まって付け直す・じっと立つ・引き下げて放す・付け直したあとのふつうと腰を落とす
+  ...MOUNT_STOPS.map((m) => ({ key: m.key, name: m.name, min: MOUNT_TIME.stop / 60, waist: false, expect: null })),
+  { key: MOUNT_STILL.key, name: MOUNT_STILL.name, min: MOUNT_TIME.still / 60, waist: true, expect: null },
+  { key: MOUNT_DROP.key, name: MOUNT_DROP.name, min: MOUNT_TIME.drop / 60, waist: true, expect: null },
+  { key: MOUNT_NORMAL.key, name: MOUNT_NORMAL.name, min: MOUNT_NORMAL.full / 60, waist: true, expect: null },
+  { key: MOUNT_SIT.key, name: MOUNT_SIT.name, min: MOUNT_SIT.full / 60, waist: true, expect: null },
 ]
 // 研究で分かっている向き（ピッチを落とすと上下動とブレーキが増える：Heiderscheit 2011）。比べる相手は最初の「ふつう」
 const RESEARCH: Record<string, { bounce?: 1 | -1; braking?: 1 | -1 }> = { slow: { bounce: 1, braking: 1 }, bouncy: { bounce: 1 } }

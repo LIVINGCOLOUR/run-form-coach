@@ -5,6 +5,7 @@ import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
 import { FreeCoach, type FreeItem, type FreeLine, type FreeSec } from './free'
 import { FREE } from './params'
+import { MOUNT_DROP, MOUNT_NORMAL, MOUNT_SIT, MOUNT_STILL, MOUNT_STOPS } from './drill'
 
 // 答えつきの記録（/lab/ の腰スマホ1台の走り。drill.ts の labPlan）と崩しの撮影の、区間ごとの値の表。採点（scripts/treadmill-grade.mjs）から使う。
 // Mac の drill の記録がなくても、スマホの記録の区間の印（protocol:<key>:start / end）から区間を作れる（sectionsFromMarks）。
@@ -28,14 +29,18 @@ export interface LabSection {
   name: string
   start: number
   end: number
-  after?: string // gap のとき、前の崩しの key
+  after?: string // gap のとき、前の崩しの key。付け方の区間のふつう・腰を落とす（mnormal・msit）のとき、前の付け方の key
 }
 
 const unwrap = (x: unknown): PhoneLog => ((x as { log?: PhoneLog }).log ?? x) as PhoneLog
 
 const NAMES = [...DRILL, ...LAB, ...TEST1]
 const nameOf = (key: string) => (key === 'jump1' || key === 'jump2' ? 'その場でジャンプ' : key === 'still' ? 'じっと立つ' : NAMES.find((s) => s.key === key)?.name ?? key)
-const kindOf = (key: string) => (key === 'jump1' || key === 'jump2' ? 'jump' : key === 'still' ? 'prep' : /^normal\d*$/.test(key) ? 'normal' : key === 'back' ? 'gap' : key === 'free' ? 'free' : 'drill')
+// 付け方の区間（drill.ts の MOUNT_STOPS）：止まって付け直す間は mount、立つ・引き下げる間は prep、付け直したあとのふつうは mnormal、腰を落とすは drill
+const MOUNT_STOP_KEYS = MOUNT_STOPS.map((m) => m.key)
+const kindOf = (key: string) =>
+  key === 'jump1' || key === 'jump2' ? 'jump' : key === 'still' || key === MOUNT_STILL.key || key === MOUNT_DROP.key ? 'prep' : MOUNT_STOP_KEYS.includes(key) ? 'mount' : key === MOUNT_NORMAL.key ? 'mnormal' :
+  /^normal\d*$/.test(key) ? 'normal' : key === 'back' ? 'gap' : key === 'free' ? 'free' : 'drill'
 
 // スマホの記録の区間の印から、採点の区間を作る（Mac の drill の記録の代わり）。印がなければ sections は空
 export function sectionsFromMarks(file: unknown): { sections: LabSection[]; startedAt: number; jumpAt: number | null; done: boolean; stoppedAt: number | null; endedAt: number; kind: string | null } {
@@ -49,10 +54,13 @@ export function sectionsFromMarks(file: unknown): { sections: LabSection[]; star
   const stopped = ev('protocol:stopped')
   const sections: LabSection[] = []
   let prevRun: string | undefined
+  let prevMount: string | undefined
   for (const m of marks) {
     const kind = kindOf(m.key)
     const s: LabSection = { key: m.key, kind, name: nameOf(m.key), start: Math.round(m.start * 1000), end: m.end === null ? endedAt : Math.round(m.end * 1000) }
     if (kind === 'gap') s.after = prevRun
+    if (kind === 'mount') prevMount = m.key
+    if (m.key === MOUNT_NORMAL.key || m.key === MOUNT_SIT.key) s.after = prevMount
     if (kind === 'drill') prevRun = m.key
     sections.push(s)
   }
@@ -233,7 +241,7 @@ const rowOf = (label: string, kind: string, sec: number, xs: LabSecond[], b: Lab
   }
 }
 
-const SHOWN = ['normal', 'drill', 'gap', 'speed', 'moved', 'free']
+const SHOWN = ['normal', 'drill', 'gap', 'speed', 'moved', 'free', 'mnormal']
 
 // 区間ごとの行と、同じ崩し（key）をまとめた行
 export function labRows(secs: LabSecond[], sections: LabSection[], settle = LAB_SETTLE): { base: LabBase | null; rows: LabRow[]; groups: LabRow[] } {
@@ -243,22 +251,27 @@ export function labRows(secs: LabSecond[], sections: LabSection[], settle = LAB_
     const xs = inside(secs, s, Math.min(settle, (s.end - s.start) / 2000))
     // 崩しの前後のふつう（戻し・ふつう）。外では道や速さが少しずつ変わるので、近くのふつうとも比べる
     let near: LabSecond[] | null = null
-    if (s.kind === 'drill') {
+    if (s.key === MOUNT_SIT.key) {
+      // 付け方の区間の腰を落とす：同じ付け方のすぐ前のふつう（付け直したあと）だけと比べる（次のふつうは別の付け方）
+      const prev = shown.slice(0, i).reverse().find((x) => x.key === MOUNT_NORMAL.key)
+      near = prev ? inside(secs, prev, Math.min(settle, (prev.end - prev.start) / 2000)) : null
+    } else if (s.kind === 'drill') {
       const prev = shown.slice(0, i).reverse().find((x) => x.kind === 'gap' || x.kind === 'normal')
       const next = shown.slice(i + 1).find((x) => x.kind === 'gap' || x.kind === 'normal')
       near = [prev, next].filter((x): x is LabSection => !!x).flatMap((x) => (x.key === 'normal1' ? inside(secs, { ...x, start: Math.max(x.start, x.end - 60_000) }, 0) : inside(secs, x, Math.min(settle, (x.end - x.start) / 2000))))
     }
-    const label = s.kind === 'gap' ? `${s.name}（${s.after ? nameOf(s.after) : ''}のあと）` : s.name
+    const label = s.kind === 'gap' ? `${s.name}（${s.after ? nameOf(s.after) : ''}のあと）` : s.after && (s.kind === 'mnormal' || s.key === MOUNT_SIT.key) ? `${s.name}：${nameOf(s.after)}` : s.name
     return rowOf(label, s.kind, (s.end - s.start) / 1000, xs, base, near)
   })
-  // 同じ崩しをまとめる（繰り返した区間の秒を合わせる）。ふつう・戻しは1つにまとめる。自由走は別の行
+  // 同じ崩しをまとめる（繰り返した区間の秒を合わせる）。ふつう・戻しは1つにまとめる。自由走は別の行。
+  // 付け方の区間（付け直したあとのふつう・腰を落とす）は、付け方が区間ごとに違うのでまとめない
   const keys: string[] = []
-  for (const s of shown) {
+  for (const s of shown.filter((x) => x.kind !== 'mnormal' && x.key !== MOUNT_SIT.key)) {
     const k = s.kind === 'drill' || s.kind === 'free' ? s.key : 'ふつう'
     if (!keys.includes(k)) keys.push(k)
   }
   const groups = keys.map((k) => {
-    const ss = shown.filter((s) => (k === 'ふつう' ? s.kind !== 'drill' && s.kind !== 'free' : s.key === k))
+    const ss = shown.filter((s) => s.kind !== 'mnormal' && s.key !== MOUNT_SIT.key).filter((s) => (k === 'ふつう' ? s.kind !== 'drill' && s.kind !== 'free' : s.key === k))
     const xs = ss.flatMap((s) => (s.key === 'normal1' && base ? inside(secs, s, Math.min(BASE_SKIP, (s.end - s.start) / 2000)) : inside(secs, s, Math.min(settle, (s.end - s.start) / 2000))))
     const label = k === 'ふつう' ? 'ふつう（ふつう・戻しすべて）' : k === 'free' ? nameOf(k) : `${nameOf(k)}（${ss.length}回）`
     return rowOf(label, k === 'ふつう' ? 'normal' : k === 'free' ? 'free' : 'drill', ss.reduce((a, s) => a + (s.end - s.start) / 1000, 0), xs, base, null)
@@ -272,7 +285,7 @@ const f = (x: number | null | undefined, d = 1) => (x === null || x === undefine
 const pc = (x: number | null, b: number | null | undefined) => (x === null || b === null || b === undefined || !b ? '—' : `${x / b - 1 >= 0 ? '+' : '−'}${Math.abs((x / b - 1) * 100).toFixed(1)}%`)
 const sg = (x: number | null, d = 2) => (x === null || !Number.isFinite(x) ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(d)}`)
 const df = (x: number | null, b: number | null | undefined, d = 2) => (x === null || b === null || b === undefined ? '—' : `${x - b >= 0 ? '+' : '−'}${Math.abs(x - b).toFixed(d)}`)
-const KIND_NAME: Record<string, string> = { normal: 'ふつう', drill: '崩し', gap: '戻し', speed: '速さを変える', moved: '動かしたあと', free: '自由走' }
+const KIND_NAME: Record<string, string> = { normal: 'ふつう', drill: '崩し', gap: '戻し', speed: '速さを変える', moved: '動かしたあと', free: '自由走', mnormal: '付け直したあと' }
 
 export function labReport(file: unknown, sections: LabSection[], opts: { settle?: number; title?: string } = {}): string {
   const settle = opts.settle ?? LAB_SETTLE
@@ -321,7 +334,21 @@ export function labReport(file: unknown, sections: LabSection[], opts: { settle?
   if (base) {
     changeTable('### 基準からの変わり（区間ごと）', rows, true)
     changeTable('### 基準からの変わり（同じ崩しをまとめて）', groups, false)
-    p('見分けの値：腰落ちで正（接地の割合が増え、山が下がる）、弾むで負。ブレーキは基準との差（m/s）。「前後のふつうから」は、その崩しのすぐ前と後のふつう（戻し）の真ん中からの変わり（外で道や速さが少しずつ変わっても比べられるように）')
+    p('見分けの値：腰落ちで正（接地の割合が増え、山が下がる）、弾むで負。ブレーキは基準との差（m/s）。「前後のふつうから」は、その崩しのすぐ前と後のふつう（戻し）の真ん中からの変わり（外で道や速さが少しずつ変わっても比べられるように）' +
+      (sections.some((s) => s.kind === 'mount') ? '。付け方の区間の腰を落とすは、同じ付け方のすぐ前のふつう（付け直したあと）からの変わり' : ''))
+    p()
+  }
+  const mt = labMount(file, sections)
+  if (mt.length) {
+    p('### 付け方の区間（止まって付け直すごと）')
+    p()
+    p('向きの変わり：付け直したあとの「じっと立つ」10秒（始めの3秒を除く）の重力の向きが、前の立つ間・最初の立つ間（走る前）から何度変わったか。' +
+      'ばね：「引き下げて放す」で放した直後の上下の揺れの、周波数（Hz、1秒の窓の大きさの山）と減衰の割合（揺れの山の減り方）。3回の真ん中。' +
+      `記録は1秒に約60回なので、作った揺れで確かめたのは 4〜17Hz（減衰の割合 0.1〜0.25）。それより高い・減衰の大きい揺れは出せない（試しの見方。実機で確かめていない）。細かい回転は、付け直したあとのふつうの記録の gyroHf の真ん中（rad/s）。`)
+    p()
+    p('| 付け方 | 向きの変わり（前の立つ間から） | 向きの変わり（最初の立つ間から） | ばねの周波数 Hz | 減衰の割合 | 引き下げを見つけた回数 | 細かい回転 gyroHf |')
+    p('|---|---|---|---|---|---|---|')
+    for (const r of mt) p(`| ${r.name} | ${f(r.degPrev)}° | ${f(r.degFirst)}° | ${f(r.hz)} | ${f(r.zeta, 2)} | ${r.drops} | ${f(r.gyroHf, 2)} |`)
     p()
   }
   return out.join('\n')
@@ -409,4 +436,143 @@ export function freeReport(r: FreeReplay): string {
     p()
   }
   return out.join('\n')
+}
+
+// ---- 付け方の区間（drill.ts の MOUNT_STOPS。計画は sim/plan-blender-mount.md の 6） ----
+// 止まって付け直すごとに：じっと立つ間の重力の向きの変わり（度）、引き下げて放した揺れの周波数と減衰、付け直したあとのふつうの細かい回転（gyroHf）
+export interface LabMountRow {
+  key: string
+  name: string
+  degPrev: number | null // 前の立つ間からの向きの変わり（度）
+  degFirst: number | null // 最初の立つ間（走る前の still）からの向きの変わり（度）
+  hz: number | null // 引き下げて放した揺れの周波数（Hz、見つけた回の真ん中）
+  zeta: number | null // 減衰の割合（同じ）
+  drops: number // 引き下げを見つけた回数
+  gyroHf: number | null // 付け直したあとのふつうの gyroHf の真ん中（rad/s）
+}
+type V3 = [number, number, number]
+const STILL_SKIP = 3 // 立つ間の始めに除く秒（言葉と、立ち止まるまで）
+const angleDeg = (a: V3, b: V3) => {
+  const d = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b))
+  return (Math.acos(Math.max(-1, Math.min(1, d))) * 180) / Math.PI
+}
+const median0 = (xs: number[]) => {
+  const s = xs.filter(Number.isFinite).sort((a, b) => a - b)
+  return s.length ? (s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null
+}
+
+// 放した揺れの周波数と減衰（試しの見方）：上向きの加速度（重力を引く）を 60Hz に並べ直し、0.25秒の移動平均を引いてから、
+// 大きく振れた時刻を3つまで（1.5秒以上あけて）選び、その後 1秒の窓で、窓をかけた大きさの山（3〜28Hz）を周波数に、
+// 山の高さ（正の向き）の減り方（対数の直線の傾き）を減衰の割合にする
+export function dropOscillation(ms: { t: number; a: V3 }[], up: V3, fs = 60): { hz: number | null; zeta: number | null; drops: number } {
+  if (ms.length < fs) return { hz: null, zeta: null, drops: 0 }
+  const n = Math.hypot(...up)
+  const u: V3 = [up[0] / n, up[1] / n, up[2] / n]
+  const t0 = ms[0].t
+  const t1 = ms[ms.length - 1].t
+  const N = Math.floor((t1 - t0) * fs)
+  const x = new Float64Array(N)
+  let j = 0
+  for (let i = 0; i < N; i++) {
+    const t = t0 + i / fs
+    while (j + 1 < ms.length - 1 && ms[j + 1].t <= t) j++
+    const a = ms[j]
+    const b = ms[Math.min(j + 1, ms.length - 1)]
+    const w = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 0
+    const v = [0, 1, 2].map((k) => a.a[k] + (b.a[k] - a.a[k]) * w)
+    x[i] = v[0] * u[0] + v[1] * u[1] + v[2] * u[2]
+  }
+  const h = Math.round(0.125 * fs)
+  const y = new Float64Array(N)
+  for (let i = 0; i < N; i++) {
+    let s = 0
+    let c = 0
+    for (let k = Math.max(0, i - h); k <= Math.min(N - 1, i + h); k++) {
+      s += x[k]
+      c++
+    }
+    y[i] = x[i] - s / c
+  }
+  const absY = Array.from(y, Math.abs)
+  const noise = median0(absY) ?? 0
+  const order = absY.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0])
+  const picks: number[] = []
+  for (const [v, i] of order) {
+    if (v < Math.max(4 * noise, 1)) break
+    if (picks.every((p) => Math.abs(p - i) >= 1.5 * fs)) picks.push(i)
+    if (picks.length === 3) break
+  }
+  const hzs: number[] = []
+  const zs: number[] = []
+  const L = Math.round(1.0 * fs)
+  for (const i0 of picks) {
+    if (i0 + L > N) continue
+    const seg = Array.from(y.slice(i0, i0 + L))
+    // 周波数：窓（ハン）をかけた大きさの山
+    let best = 0
+    let bestF = NaN
+    for (let fq = 3; fq <= Math.min(28, fs / 2 - 1); fq += 0.1) {
+      let re = 0
+      let im = 0
+      for (let k = 0; k < L; k++) {
+        const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * k) / (L - 1))
+        re += seg[k] * w * Math.cos((2 * Math.PI * fq * k) / fs)
+        im -= seg[k] * w * Math.sin((2 * Math.PI * fq * k) / fs)
+      }
+      const m = re * re + im * im
+      if (m > best) {
+        best = m
+        bestF = fq
+      }
+    }
+    if (Number.isFinite(bestF)) hzs.push(bestF)
+    // 減衰：正の向きの山（前後より大きい点）の高さの対数を、山の番号で直線に合わせた傾き δ から ζ ＝ δ ÷ √(4π² ＋ δ²)
+    const peaks: number[] = []
+    for (let k = 1; k + 1 < L; k++) if (seg[k] > seg[k - 1] && seg[k] >= seg[k + 1] && seg[k] > 2 * noise) peaks.push(seg[k])
+    if (peaks.length >= 3) {
+      const ln = peaks.slice(0, 5).map(Math.log)
+      const nP = ln.length
+      const mx = (nP - 1) / 2
+      const my = ln.reduce((p, q) => p + q, 0) / nP
+      let sxy = 0
+      let sxx = 0
+      ln.forEach((v, k) => {
+        sxy += (k - mx) * (v - my)
+        sxx += (k - mx) ** 2
+      })
+      const delta = -sxy / sxx
+      if (delta > 0) zs.push(delta / Math.sqrt(4 * Math.PI * Math.PI + delta * delta))
+    }
+  }
+  return { hz: median0(hzs), zeta: median0(zs), drops: picks.length }
+}
+
+export function labMount(file: unknown, sections: LabSection[]): LabMountRow[] {
+  const stops = sections.filter((s) => s.kind === 'mount')
+  if (!stops.length) return []
+  const log = unwrap(file)
+  const c = log.columns
+  const [it, ix, iy, iz] = ['t', 'ax', 'ay', 'az'].map((n) => c.indexOf(n))
+  const T = (t: number) => log.clock.epochMs + t * 1000 - log.clock.perfMs
+  const raw = log.rows.map((r) => ({ T: T(r[it] as number), t: r[it] as number, a: [r[ix] as number, r[iy] as number, r[iz] as number] as V3 }))
+  const between = (s: number, e: number) => raw.filter((x) => x.T >= s && x.T < e && x.a.every(Number.isFinite))
+  const meanOf = (xs: { a: V3 }[]): V3 | null => (xs.length ? ([0, 1, 2].map((k) => xs.reduce((p, q) => p + q.a[k], 0) / xs.length) as V3) : null)
+  const stillUp = (s: LabSection) => meanOf(between(s.start + STILL_SKIP * 1000, s.end))
+  const first = sections.find((s) => s.key === 'still')
+  const firstUp = first ? stillUp(first) : null
+  let prevUp = firstUp
+  const sc = log.secondColumns
+  const [st, sg2] = ['wallMs', 'gyroHf'].map((n) => sc.indexOf(n))
+  const out: LabMountRow[] = []
+  for (const m of stops) {
+    const still = sections.find((s) => s.key === MOUNT_STILL.key && s.start >= m.start)
+    const drop = sections.find((s) => s.key === MOUNT_DROP.key && s.start >= m.start)
+    const normal = sections.find((s) => s.key === MOUNT_NORMAL.key && s.start >= m.start)
+    const up = still ? stillUp(still) : null
+    const osc = drop && up ? dropOscillation(between(drop.start, drop.end).map((x) => ({ t: x.t, a: x.a })), up) : { hz: null, zeta: null, drops: 0 }
+    const hf = normal && st >= 0 && sg2 >= 0 ? median0(log.seconds.filter((r) => (r[st] as number) >= normal.start + LAB_SETTLE * 1000 && (r[st] as number) < normal.end).map((r) => r[sg2] ?? NaN)) : null
+    out.push({ key: m.key, name: m.name, degPrev: up && prevUp ? angleDeg(up, prevUp) : null, degFirst: up && firstUp ? angleDeg(up, firstUp) : null, hz: osc.hz, zeta: osc.zeta, drops: osc.drops, gyroHf: hf })
+    if (up) prevUp = up
+  }
+  return out
 }

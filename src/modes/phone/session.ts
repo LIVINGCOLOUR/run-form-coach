@@ -84,6 +84,8 @@ export interface PhoneSession {
 // 練習とテストで言わない言葉（しくみがかける、ほめる言葉と声なしの見守りの言葉）
 const QUIET_IN_SPECIAL = new Set<string>([PHRASES.phonePraise5, PHRASES.quietStart, PHRASES.phoneQuietDone])
 // 崩しの撮影で言わない言葉（区間のあいだの休みで、一時停止・再開を毎回言わないように。始めは誘導が言う）
+// 付け方の確認の声（ずれた・腰以外）。付け方の区間では言わない
+const MOUNT_CUES = new Set<string>([PHONE_CUE.mount, PHONE_CUE.place])
 const QUIET_IN_DRILL = new Set<string>([...QUIET_IN_SPECIAL, SAY.start, SAY.pause, SAY.resume])
 
 class PhoneCoach extends CueEngine<PhoneMeasure, PhoneSample, PhoneItem> {
@@ -142,7 +144,7 @@ export class PhoneRun {
     if (kind)
       this.rec.event(
         clock.perfMs / 1000,
-        kind.kind === 'practice' ? `kind:practice:${kind.plan.n}:${kind.plan.base === null ? 'none' : kind.plan.base.toFixed(1)}` : kind.kind === 'drill' ? `kind:drill:${kind.drill.version}:${kind.drill.upper ? 'upper' : kind.drill.extra ? 'extra' : 'base'}` : 'kind:test',
+        kind.kind === 'practice' ? `kind:practice:${kind.plan.n}:${kind.plan.base === null ? 'none' : kind.plan.base.toFixed(1)}` : kind.kind === 'drill' ? `kind:drill:${kind.drill.version}:${kind.drill.mount === 'only' ? 'mountonly' : kind.drill.mount ? 'mount' : kind.drill.upper ? 'upper' : kind.drill.extra ? 'extra' : 'base'}` : 'kind:test',
       )
   }
 
@@ -226,6 +228,11 @@ export class PhoneRun {
     // 練習とテストでは、ほめる言葉と声なしの見守りの言葉を言わない
     const mute = this.kind === 'drill' ? QUIET_IN_DRILL : this.kind ? QUIET_IN_SPECIAL : null
     let ev = mute ? ev0.filter((e) => !(e.type === 'speak' && mute.has(e.text))) : ev0
+    // 付け方の区間（答えつきの記録の mount）では、わざと付け方を変えるので、付け方の確認の声（ずれた・腰以外）は言わず、記録にだけ残す
+    if (this.drill?.inMount(t)) {
+      for (const e of ev) if (e.type === 'speak' && MOUNT_CUES.has(e.text)) this.rec.event(t, `mount:quiet:${e.text}`)
+      ev = ev.filter((e) => !(e.type === 'speak' && MOUNT_CUES.has(e.text)))
+    }
     // 崩しの撮影：誘導の声の近くでは、しくみの声とメトロノームを鳴らし始めずに待たせる（guide で出す）。
     // 待たせている間にメトロノームを止める知らせが来たら、待たせていた分も捨てる
     if (this.drill) {

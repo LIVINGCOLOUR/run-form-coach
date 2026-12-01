@@ -31,6 +31,9 @@ const WHERE_NOTE: Record<PhoneWhere, string> = {
 }
 
 const LAB = { version: 'lab', extra: false } as const
+// 付け方の区間（drill.ts の MOUNT_STOPS）：なし・答えつきの区間のあとに続ける・付け方だけ
+type LabMount = 'none' | 'with' | 'only'
+const MOUNT_LABEL: Record<LabMount, string> = { none: 'なし', with: '続ける', only: '付け方だけ' }
 const linkStyle = { background: 'none', border: 0, padding: 0, color: 'var(--muted)', textDecoration: 'underline', fontSize: 12 } as const
 
 export function LabHome({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
@@ -47,6 +50,9 @@ export function LabHome({ sessions, phoneSessions = [], go }: { sessions: Sessio
   }
   // 崩しの撮影（トレッドミルだけ）：ふつう版か短い版か、上半身だけにするか、最後に付け方の区間も走るか
   const [drill, setDrill] = useState<DrillOptions>({ version: 'full', extra: true, upper: false })
+  // 答えつきの記録に、付け方の区間を足すか（端末に覚えない。走るたびに選ぶ）
+  const [labMount, setLabMount] = useState<LabMount>('none')
+  const labOpt: DrillOptions = labMount === 'none' ? LAB : { ...LAB, mount: labMount }
   const minOf = (o: DrillOptions) => Math.round(drillPlan(o).total / 60)
   const practice = nextPractice(phoneSessions, Date.now())
   const lastTest = prevFormTest(phoneSessions, Date.now())
@@ -107,8 +113,26 @@ export function LabHome({ sessions, phoneSessions = [], go }: { sessions: Sessio
             {WHERE_NOTE[where]}
           </div>
         </div>
-        <button className="primary" onClick={() => void startPhone(go, where, { kind: 'drill', drill: LAB })}>
-          はじめる（約{minOf(LAB)}分 ＋ 指示なし）
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: 13 }} className="muted">
+            付け方の区間
+          </div>
+          <div className="seg" role="group" aria-label="付け方の区間" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+            {(['none', 'with', 'only'] as LabMount[]).map((m) => (
+              <button key={m} aria-pressed={labMount === m} onClick={() => setLabMount(m)}>
+                {MOUNT_LABEL[m]}
+              </button>
+            ))}
+          </div>
+          {labMount !== 'none' && (
+            <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
+              {labMount === 'with' ? '答えつきの区間のあと、指示なしの走りの代わりに' : '最初のふつう4分のあと'}、スマホの付け方を変える区間を走ります（いつもどおり付け直す・上へ 3cm・横向き・ゆるめる・しっかり戻す）。
+              付け直すたびに止まり（トレッドミルはベルトの横の台に立つ。ベルトは止めても、動かしたままでもよい）、10秒じっと立ち、ポーチを 2cm 引き下げて放すのを3回。手すりを持ってベルトに戻り、ふつう90秒と腰を落とす30秒。最後まで進むと自動で終わります。
+            </div>
+          )}
+        </div>
+        <button className="primary" onClick={() => void startPhone(go, where, { kind: 'drill', drill: labOpt })}>
+          はじめる（約{minOf(labOpt)}分{labMount === 'none' ? ' ＋ 指示なし' : ''}）
         </button>
         <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
           スマホは腰のベルトかウエストポーチにしっかり付け、画面は点けたままにします。横の iPhone でも撮るとき（トレッドミル。なくてもよい）は、真横から全身が映るように置いて、録画かカメラ版を先に始めます。

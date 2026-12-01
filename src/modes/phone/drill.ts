@@ -24,6 +24,8 @@ export interface DrillOptions {
   version: DrillVersion
   extra: boolean // 最後に付け方の区間（ゆるい・手に持つ・ポケット）も走る（答えつきの記録では使わない）
   upper?: boolean // 上半身だけ：脚に負担のかかる区間と付け方の区間を走らない（extra より先に効く。答えつきの記録では使わない）
+  // 答えつきの記録だけ：付け方を変える区間（MOUNT_STOPS）を走る。with：答えつきの区間のあとに続ける（自由走の代わり）、only：最初のふつうのあと付け方の区間だけ
+  mount?: 'with' | 'only'
 }
 
 // 走る区間。key は compare.ts の区間の名前（TEST1 と同じものは同じ key）。秒はふつう版と短い版
@@ -73,7 +75,8 @@ export const DRILL_TIME = {
 
 // start：答えつきの記録で走り始める（ベルトを動かすの代わり）。back：答えつきの記録で、区間のあいだに走ったまま「ふつう」に戻す。
 // free：答えつきの記録のあとの、指示なしの走り（終わりがない。本人が終える）
-export type DrillPhaseKind = 'setup' | 'jump' | 'still' | 'belt' | 'start' | 'run' | 'rest' | 'back' | 'endJump' | 'free' | 'done'
+// mount：止まって付け直す（付け方の区間）。drop：立ったままポーチを引き下げて放す（ばねの固有の周波数と減衰を記録に残すため）
+export type DrillPhaseKind = 'setup' | 'jump' | 'still' | 'belt' | 'start' | 'run' | 'rest' | 'back' | 'endJump' | 'free' | 'done' | 'mount' | 'drop'
 export interface DrillPhase {
   kind: DrillPhaseKind
   name: string
@@ -99,7 +102,7 @@ export function drillSteps(o: DrillOptions): DrillStep[] {
 }
 
 export function drillPlan(o: DrillOptions): { phases: DrillPhase[]; cues: DrillCue[]; total: number } {
-  if (o.version === 'lab') return labPlan()
+  if (o.version === 'lab') return labPlan(o.mount)
   const phases: DrillPhase[] = []
   const cues: DrillCue[] = []
   let t = 0
@@ -164,12 +167,52 @@ export const LAB_BACK = { key: 'back', name: 'ふつうに戻す', how: '走っ�
 // name は走っている間の画面に大きな字で出すので短く
 export const LAB_FREE = { key: 'free', name: '指示なし', how: 'いつもどおり走る。崩れたら、腰のスマホの値だけで声で言います。終えるときは長押し' }
 
+// ---- 付け方の区間（答えつきの記録のあと、または付け方だけ。計画は sim/plan-blender-mount.md の 6） ----
+// 腰スマホの付け方のずれ（付け直し・向き・ゆるさ）が値をどれだけ動かすかを、実機で押さえる。仮想実験（Blender の体）のずれの幅の出どころと、答え合わせに使う。
+// 付け方ごとに：止まって付け直す（トレッドミルはベルトの横の台に立つ）→ 10秒じっと立つ（スマホの上向きが、前の付け方から何度変わったか）→
+// ポーチを 2cm 引き下げて放す ×3（ポーチのばねの固有の周波数と減衰）→ 走り始める → ふつう（付け直したあとの値の動き）→ 腰を落とす（中）（付け直したあとの崩れ）。
+// いつもどおりの付け直しは3回（答えつきの記録の始めの付け方を合わせて4回）。わざとのずれは、上へ 3cm（目で見てだいたい）・横向き・ゆるめる。
+// 区間の印は protocol:<付け方の key>（止まって付け直す間）・mstill・mdrop・mnormal・msit。付け方の区間のあとは自由走に入らず、そこで終える
+export const MOUNT_TIME = {
+  stop: 30, // 止まって付け直す（言葉に約8〜9秒 ＋ 付け直す約20秒）
+  firstExtra: 10, // 最初の付け直しは、付け方の区間の説明（約9秒）も言うので長くする
+  still: 14, // じっと立つ（10秒 ＋ 言葉3秒ほど）
+  drop: 16, // 引き下げて放す ×3（言葉に約6秒 ＋ 3回）
+  restart: 20, // 手すりを持ってベルトに戻り、走り始める（ベルトを止めていたら、動かして速さが上がるまで）
+  normal: 90, // 付け直したあとのふつう
+  sit: 30, // 腰を落とす（中）
+  last: 60, // 最後のふつう（元に戻せたか）
+  lead: 14, // 腰を落とすの言葉を、始まりのこの秒数前に言う（LAB_TIME.lead と同じ）
+}
+export interface MountStop {
+  key: string
+  name: string
+  how: string
+  intro: PhraseId
+  sit: boolean // 付け直したあとに、腰を落とす（中）も走る
+}
+const STOP_HOW = '止まって（トレッドミルはベルトの横の台に立つ）、'
+export const MOUNT_STOPS: MountStop[] = [
+  { key: 'mfix1', name: '付け直す（いつもどおり）', how: `${STOP_HOW}スマホを外して、いつもどおりに付け直す`, intro: 'labMountFix', sit: false },
+  { key: 'mfix2', name: '付け直す（いつもどおり）', how: `${STOP_HOW}スマホを外して、いつもどおりに付け直す`, intro: 'labMountFix', sit: true },
+  { key: 'mup', name: '付け直す（上へ 3cm）', how: `${STOP_HOW}スマホを、いつもより 3cm くらい上に付け直す`, intro: 'labMountUp', sit: true },
+  { key: 'mside', name: '付け直す（横向き）', how: `${STOP_HOW}スマホを横向きにして付け直す`, intro: 'labMountSide', sit: true },
+  { key: 'mloose', name: 'ゆるめる', how: `${STOP_HOW}ベルトをゆるめて、スマホが少し揺れるくらいにする`, intro: 'labMountLoose', sit: true },
+  { key: 'mfix3', name: '付け直す（いつもどおり、しっかり）', how: `${STOP_HOW}スマホをいつもの場所に、しっかり付け直す`, intro: 'labMountTight', sit: false },
+]
+// 付け方の区間の中の印（立つ・引き下げる）と、走る区間
+export const MOUNT_STILL = { key: 'mstill', name: 'じっと立つ（付け直したあと）', how: 'そのまま10秒、じっと立つ' }
+export const MOUNT_DROP = { key: 'mdrop', name: '引き下げて放す', how: 'ポーチを 2cm くらい下に引いて放す。3回' }
+export const MOUNT_NORMAL: DrillStep = { key: 'mnormal', name: 'ふつう（付け直したあと）', how: '付け直したまま、いつもの走り', intro: 'labRestart', full: MOUNT_TIME.normal, short: MOUNT_TIME.normal, waist: true, expect: null }
+export const MOUNT_SIT: DrillStep = { key: 'msit', name: '腰を落とす（中）（付け直したあと）', how: 'ひざをはっきり曲げて、腰を目で見て分かるくらい低く', intro: 'labSitMid', full: MOUNT_TIME.sit, short: MOUNT_TIME.sit, waist: true, expect: null, legs: true }
+export const MOUNT_KEYS = [...new Set([...MOUNT_STOPS.map((m) => m.key), MOUNT_STILL.key, MOUNT_DROP.key, MOUNT_NORMAL.key, MOUNT_SIT.key])]
+
 export function labSteps(): DrillStep[] {
   const by = (k: string) => LAB_STEPS.find((s) => s.key === k)!
   return [by('normal1'), ...LAB_ORDER.map(by), by('normal2')]
 }
 
-export function labPlan(): { phases: DrillPhase[]; cues: DrillCue[]; total: number } {
+export function labPlan(mount?: 'with' | 'only'): { phases: DrillPhase[]; cues: DrillCue[]; total: number } {
   const T = LAB_TIME
   const phases: DrillPhase[] = []
   const cues: DrillCue[] = []
@@ -184,7 +227,8 @@ export function labPlan(): { phases: DrillPhase[]; cues: DrillCue[]; total: numb
   add({ kind: 'setup', name: '準備', how: 'スマホを腰のベルトにしっかり付けて立つ。横の iPhone でも撮るときは、真横から全身が映るように置いて録画を始める', sec: T.setup }, [PHRASES.labSetup])
   add({ kind: 'jump', name: 'その場でジャンプ', how: 'その場で3回ジャンプ', sec: T.jump, mark: 'jump1' }, [PHRASES.labJump])
   add({ kind: 'still', name: 'じっと立つ', how: 'そのまま10秒、じっと立つ', sec: T.still, mark: 'still' }, [PHRASES.drillStill])
-  const steps = labSteps()
+  // 付け方だけ：最初のふつう（基準）のあと、すぐ付け方の区間に入る
+  const steps = mount === 'only' ? labSteps().slice(0, 1) : labSteps()
   steps.forEach((s, i) => {
     if (i === 0) {
       add({ kind: 'start', name: '走り始める', how: 'ゆっくり走り始めて、いつもの楽な速さに（トレッドミルはベルトを動かす）。合図から、いつもどおりに', sec: T.start }, [PHRASES[s.intro]])
@@ -201,9 +245,29 @@ export function labPlan(): { phases: DrillPhase[]; cues: DrillCue[]; total: numb
     add({ kind: 'run', name: s.name, how: s.how, sec: s.full, mark: s.key, step: s }, [PHRASES.drillGo])
     cues.push({ at: t - DRILL_TIME.soon, say: PHRASES.drillSoon })
   })
-  // 答えつきの区間はここまで（protocol:done）。そのまま自由走に入る。自由走の印は、本人が終えたときに閉じる（Drill.stop）
-  phases.push({ kind: 'free', name: LAB_FREE.name, how: LAB_FREE.how, start: t, sec: Infinity, mark: LAB_FREE.key })
-  cues.push({ at: t, mark: 'protocol:done' }, { at: t, mark: `protocol:${LAB_FREE.key}:start` }, { at: t, say: PHRASES.labFree })
+  if (mount) {
+    // 付け方の区間。最後まで進んだら終える（自由走には入らない）
+    const M = MOUNT_TIME
+    MOUNT_STOPS.forEach((m, k) => {
+      const last = k === MOUNT_STOPS.length - 1
+      add({ kind: 'mount', name: m.name, how: m.how, sec: k === 0 ? M.stop + M.firstExtra : M.stop, mark: m.key }, k === 0 ? [PHRASES.labMountBegin, PHRASES[m.intro]] : [PHRASES[m.intro]])
+      add({ kind: 'still', name: MOUNT_STILL.name, how: MOUNT_STILL.how, sec: M.still, mark: MOUNT_STILL.key }, [PHRASES.drillStill])
+      add({ kind: 'drop', name: MOUNT_DROP.name, how: MOUNT_DROP.how, sec: M.drop, mark: MOUNT_DROP.key }, [PHRASES.labDrop])
+      add({ kind: 'start', name: '走り始める', how: '手すりを持ってベルトに戻り、さっきと同じ速さで走り始める', sec: M.restart }, [PHRASES.labRestart])
+      add({ kind: 'run', name: MOUNT_NORMAL.name, how: MOUNT_NORMAL.how, sec: last ? M.last : M.normal, mark: MOUNT_NORMAL.key, step: MOUNT_NORMAL }, [PHRASES.drillGo])
+      if (m.sit) {
+        cues.push({ at: t - M.lead, say: PHRASES[MOUNT_SIT.intro] })
+        add({ kind: 'run', name: MOUNT_SIT.name, how: MOUNT_SIT.how, sec: M.sit, mark: MOUNT_SIT.key, step: MOUNT_SIT }, [PHRASES.drillGo])
+        cues.push({ at: t - DRILL_TIME.soon, say: PHRASES.drillSoon })
+      }
+    })
+    phases.push({ kind: 'done', name: '終わり', how: '止まって大丈夫です（記録は自動で終わります）', start: t, sec: 0 })
+    cues.push({ at: t, say: PHRASES.labMountDone }, { at: t, mark: 'protocol:done' })
+  } else {
+    // 答えつきの区間はここまで（protocol:done）。そのまま自由走に入る。自由走の印は、本人が終えたときに閉じる（Drill.stop）
+    phases.push({ kind: 'free', name: LAB_FREE.name, how: LAB_FREE.how, start: t, sec: Infinity, mark: LAB_FREE.key })
+    cues.push({ at: t, mark: 'protocol:done' }, { at: t, mark: `protocol:${LAB_FREE.key}:start` }, { at: t, say: PHRASES.labFree })
+  }
   // 言葉を先に言う分（lead・残り10秒）を足したので、時刻の順に並べ直す（同じ時刻は足した順のまま：終わりの印 → 始まりの印 → 言葉）
   const order = cues.map((c, i) => ({ c, i })).sort((a, b) => a.c.at - b.c.at || a.i - b.i)
   return { phases, cues: order.map((x) => x.c), total: t }
@@ -257,6 +321,12 @@ export class Drill {
       if (c.mark) marks.push({ t: this.t0 + c.at, text: c.mark })
     }
     return { say, marks, done: this.nextCue >= this.cues.length }
+  }
+
+  // 付け方の区間（最初の「止まって付け直す」から後）に入っているか
+  inMount(t: number): boolean {
+    const k = this.phases.findIndex((p) => p.kind === 'mount')
+    return k >= 0 && this.at(t).index >= k
   }
 
   // 誘導の声がこの近くにあるか（ないときだけ、ピッチの声や付け方の確認の声を出す）。

@@ -340,6 +340,7 @@ export function demoDrill(phases: { kind: string; start: number; sec: number; st
     sitlight: { impact: 17, bounceCm: 7.5 },
     sitmid: { impact: 14, bounceCm: 7 },
     sitdeep: { impact: 10, bounceCm: 6 },
+    msit: { impact: 14, bounceCm: 7 }, // 付け方の区間の腰を落とす（中）。付け方のずれは模擬では作らない
     over: { cadence: 162, brakingMs: 0.45 },
     loose: { mount: { kind: 'loose', tiltDeg: 8, accMs: 3 } },
     hand: { mount: { kind: 'hand' } },
