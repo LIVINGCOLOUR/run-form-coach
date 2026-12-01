@@ -151,7 +151,7 @@ it('腰の皮膚の格子の点：皮膚と固い点の差と、なぞったず�
   say()
   say(`| 上下＼左右（cm） | ${Y.map((y) => `${y > 0 ? '左' : y < 0 ? '右' : ''}${Math.abs(y)}`).join(' | ')} |`)
   say(`|---|${Y.map(() => '---').join('|')}|`)
-  for (const z of Z) say(`| ${z > 0 ? '上' : z < 0 ? '下' : ''}${Math.abs(z)} | ${Y.map((y) => fx(med(persons.map((p) => p.g.meta.points.find((x) => x.dy === y && x.dz === z)!.behindMm)), 0)).join(' | ')} |`)
+  for (const z of Z) say(`| ${z > 0 ? '上' : z < 0 ? '下' : ''}${Math.abs(z)} | ${Y.map((y) => fx(med(persons.map((p) => p.g.meta.points.find((x) => x.dy === y && x.dz === z)!.outMm)), 0)).join(' | ')} |`)
   say()
 
   // ---- 1. 皮膚と固い点 ----

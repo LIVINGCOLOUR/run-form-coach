@@ -1,4 +1,5 @@
 # 腰の皮膚の格子の点も書き出す（腰スマホの付け方のずれの仮想実験。計画は sim/plan-blender-mount.md の 3.1）。
+# 後ろ（腰の後ろ、PSIS の真ん中）と前（お腹、へその下。job の gridSide が front）のどちらか
 # sim/blender/body.py をそのまま動かして体と走りを作ってから（書き出しも .blend も body.py と同じ）、
 # 腰の後ろ〜横の皮膚に格子の点を置き、1コマずつ、皮膚の点（面の上の点。面の頂点の重みつきの平均）と、骨盤に固く付けた点を書き出す。
 # body.py を書き換えないのは、書き換えると body.py の指紋が変わって、②③④ の Blender の書き出しが全部作り直しになるため。
@@ -41,19 +42,45 @@ cr = co_rest
 # 目に見える面（頂点が全部目に見えるもの）で、立った形の体の表面の木を作る
 polys = [list(pl.vertices) for pl in human.data.polygons if all(visible[v] for v in pl.vertices)]
 tree = BVHTree.FromPolygons([_V(v) for v in cr.tolist()], polys)
+# 後ろ（既定）：もとの点は腰の後ろの点（直立の左右の PSIS の真ん中）。前（job の gridSide が front）：もとの点は、左右の ASIS の真ん中（job の asisRest）の
+# 真上 frontUp（m）の高さ・体の真ん中の、お腹の皮膚の上（へその下のウエストポーチ。2026-12-01 本人「スマホはウエストポーチに入れて、へその下あたり」）
+SIDE = job.get("gridSide", "back")
+asis_to_skin = None
+if SIDE == "front":
+    ref = h_r + np.array(job["asisRest"], dtype=float)
+    origin = ref + np.array([0.0, 0.0, float(job["frontUp"])])
+    # 左右の ASIS の印が、体の皮膚からどれだけ離れているか（mm。正は体の外、負は体の中）。体の前の厚みは人に合わせていないので、その確かめ
+    asis_to_skin = {}
+    for side_ in ("R", "L"):
+        pnt = h_r + np.array(job["asisRestRL"][side_], dtype=float)
+        loc, nrm_, _, d_ = tree.find_nearest(_V(pnt.tolist()))
+        asis_to_skin[side_] = float(d_ * 1000 * (1 if np.dot(np.array(nrm_), pnt - np.array(loc)) >= 0 else -1))
+else:
+    ref = psis_rest
+    origin = psis_rest
 grid = []
 for dz in GRID_Z:
     for dy in GRID_Y:
-        y0 = psis_rest[1] + dy / 100
-        z0 = psis_rest[2] + dz / 100
-        # 体の後ろ 30cm から前へ向けて線を飛ばし、最初に当たった面（背中の面）の点を格子の点にする
-        hit, nrm, fi, dist = tree.ray_cast(_V((psis_rest[0] - 0.3, y0, z0)), _V((1, 0, 0)))
-        if hit is None or hit.x > psis_rest[0] + 0.10:
-            raise RuntimeError(f"格子の点 dy {dy} dz {dz} の線が、腰の後ろの面に当たりません")
+        y0 = origin[1] + dy / 100
+        z0 = origin[2] + dz / 100
+        if SIDE == "front":
+            # 体の前 40cm から後ろへ向けて線を飛ばし、最初に当たった面（お腹の面）の点
+            hit, nrm, fi, dist = tree.ray_cast(_V((ref[0] + 0.4, y0, z0)), _V((-1, 0, 0)))
+            if hit is None or hit.x < ref[0] - 0.15:
+                raise RuntimeError(f"格子の点 dy {dy} dz {dz} の線が、お腹の面に当たりません")
+            out_mm = float((hit.x - ref[0]) * 1000)
+        else:
+            # 体の後ろ 30cm から前へ向けて線を飛ばし、最初に当たった面（背中の面）の点を格子の点にする
+            hit, nrm, fi, dist = tree.ray_cast(_V((psis_rest[0] - 0.3, y0, z0)), _V((1, 0, 0)))
+            if hit is None or hit.x > psis_rest[0] + 0.10:
+                raise RuntimeError(f"格子の点 dy {dy} dz {dz} の線が、腰の後ろの面に当たりません")
+            out_mm = float((psis_rest[0] - hit.x) * 1000)
         vs = polys[fi]
         w = poly_3d_calc([_V(cr[v].tolist()) for v in vs], hit)
-        grid.append({"dy": dy, "dz": dz, "verts": [int(v) for v in vs], "weights": [float(x) for x in w],
-                     "behindMm": float((psis_rest[0] - hit.x) * 1000), "normal": list(nrm), "rest": list(hit)})
+        g = {"dy": dy, "dz": dz, "verts": [int(v) for v in vs], "weights": [float(x) for x in w], "outMm": out_mm, "normal": list(nrm), "rest": list(hit)}
+        if SIDE != "front":
+            g["behindMm"] = out_mm
+        grid.append(g)
 # 骨盤に固く付けた点：立った形の皮膚の面の点を、骨盤の骨の立った形の座標で持ち、1コマずつ骨盤の骨で運ぶ（体の世界は骨の空間と同じ：body.py で確かめている）
 pel_rest = rest["pelvis"]
 inv_rest = np.linalg.inv(pel_rest)
@@ -74,6 +101,6 @@ for f in range(N):
 for m in mask:
     m.show_viewport = True
 gout.astype("<f8").tofile(_OUT + ".grid.bin")
-json.dump({"cols": gcols, "frames": N, "gridY": GRID_Y, "gridZ": GRID_Z, "psisRest": psis_rest.tolist(),
+json.dump({"cols": gcols, "frames": N, "side": SIDE, "gridY": GRID_Y, "gridZ": GRID_Z, "psisRest": psis_rest.tolist(), "origin": origin.tolist(), "ref": ref.tolist(), "asisToSkinMm": asis_to_skin,
            "pelvisRestRot": pel_rest[:3, :3].tolist(), "points": grid}, open(_OUT + ".grid.json", "w"), ensure_ascii=False)
 print("GRID_OK", len(grid))

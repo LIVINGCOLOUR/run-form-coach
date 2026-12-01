@@ -157,6 +157,10 @@ export interface BodyData {
   job: BodyJob
   run: PelvisRun // phone-data.ts の骨盤（欠けを埋めた印と向き）。腰スマホの「印から」の道と同じもの
   psisRigid: V3[] // 腰の後ろ（直立の左右の PSIS の真ん中）を、骨盤の印の集まりで運んだ点（剛体。Blender の骨盤の骨につけた点と同じになるはず）
+  // 骨盤の前（直立の左右の ASIS の真ん中）。立った形の座標で股関節の中心の真ん中から（m。psisRest と同じ形）。job には入れない
+  // （job に足すと、②③④ の Blender の書き出しの指紋が全部変わるため。前の格子を作る job だけに足す：gridOut の front）
+  asisRest: V3
+  asisRestRL: Record<Side, V3> // 左右の ASIS（同じ座標）。前の格子の確かめ（印が体の皮膚からどれだけ離れているか）に使う
 }
 
 export function bodyJob(dir: string, id: string, speed: string, opts: BodyOpts = {}): BodyData {
@@ -271,7 +275,7 @@ export function bodyJob(dir: string, id: string, speed: string, opts: BodyOpts =
   const shoes = opts.shoes === undefined ? (existsSync(SHOES_DEFAULT) ? SHOES_DEFAULT : null) : opts.shoes
   if (shoes) job.shoes = shoes
   if (opts.spine01 && opts.spine01 !== 'pelvis') job.spine01 = opts.spine01
-  return { job, run, psisRigid }
+  return { job, run, psisRigid, asisRest: restOf(am), asisRestRL: { R: restOf(sW('R.ASIS')), L: restOf(sW('L.ASIS')) } }
 }
 
 // ---- Blender が書き出したもの（sim/blender/body.py） ----
@@ -356,26 +360,30 @@ export function blenderOut(o: { bin: string; dir: string; work: string; job: Bod
 // body_grid.py は body.py をそのまま動かしてから格子の点を書き出す。body.py の中身が変わったら作り直すよう、job に body.py の指紋（bodyPy）を入れる。
 // 書き出しは dir に置く（②③④ の書き出しと同じ名前の頭にすると、blenderOut が指紋の違う古いものとして消してしまうので、別のフォルダにする）
 export interface GridPoint {
-  dy: number // 腰の後ろの点からの左右（cm、左が正）
+  dy: number // もとの点からの左右（cm、体の左が正）
   dz: number // 上下（cm、上が正）
   verts: number[] // 当たった面の頂点の番号
   weights: number[] // その面の中の場所（頂点の重み）
-  behindMm: number // 立った形で、腰の後ろの点より何 mm 後ろか（負なら前）
+  outMm: number // 立った形で、もとにした印の点（後ろは PSIS の真ん中、前は ASIS の真ん中）より体の外へ何 mm か（負なら体の内）
+  behindMm?: number // 後ろの格子だけ（outMm と同じ。前の書き出しの名前）
   normal: V3 // 立った形の面の向き
   rest: V3 // 立った形の点
 }
 export interface GridOut {
   body: BodyOut
   base: string // 書き出しの名前（拡張子なし）
-  meta: { gridY: number[]; gridZ: number[]; psisRest: V3; pelvisRestRot: Mat; points: GridPoint[] }
+  meta: { side: 'back' | 'front'; gridY: number[]; gridZ: number[]; psisRest: V3; origin: V3; pelvisRestRot: Mat; points: GridPoint[]; asisToSkinMm?: Record<Side, number> }
   pelvisW: Mat[] // 骨盤の骨の向き（世界）
   skin: (dy: number, dz: number) => V3[] // 皮膚の面の上の点（面の頂点の重みつきの平均）
   rigid: (dy: number, dz: number) => V3[] // 立った形の皮膚の面の点を、骨盤の骨に固く付けて運んだ点
 }
-export function gridOut(o: { bin: string; dir: string; work: string; job: BodyJob; tag: string; blend?: string | null }): GridOut {
+// side：back（腰の後ろ。もとの点は直立の左右の PSIS の真ん中）か front（お腹の前、へその下。もとの点は左右の ASIS の真ん中の真上 FRONT_UP の高さの、お腹の皮膚の上。asisRest が要る）
+export const FRONT_UP = 0.04 // m。へそは左右の ASIS を結ぶ線より 約9cm 上（検索結果の要約で、本文は確かめていない）。ポーチの真ん中はその間とみなした【仮】
+export function gridOut(o: { bin: string; dir: string; work: string; job: BodyJob; tag: string; blend?: string | null; side?: 'back' | 'front'; asisRest?: V3; asisRestRL?: Record<Side, V3> }): GridOut {
   const script = 'sim/blender/body_grid.py'
   const bodyPy = jobHash({} as BodyJob, readFileSync('sim/blender/body.py', 'utf8'))
-  const job = { ...o.job, bodyPy } as BodyJob
+  if (o.side === 'front' && !o.asisRest) throw new Error('前の格子には asisRest が要ります')
+  const job = (o.side === 'front' ? { ...o.job, bodyPy, gridSide: 'front', asisRest: o.asisRest, asisRestRL: o.asisRestRL, frontUp: FRONT_UP } : { ...o.job, bodyPy }) as unknown as BodyJob
   const hash = jobHash(job, readFileSync(script, 'utf8'))
   const base = join(o.dir, `${o.tag}-${hash}`)
   // 格子の書き出しがなければ（body.py の書き出しだけ残っていても）作り直す

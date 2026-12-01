@@ -1,5 +1,5 @@
 # 土台の目視の動画（計画書 sim/plan-blender-mount.md の 7.1 (a)）のコマを描く。sim/blender/body_grid.py が保存した .blend を開き、
-# 腰のスマホの箱（付け方の例いくつか）と、腰の皮膚の格子の点を足して、決めたコマを真横と後ろ斜めから PNG に描く。
+# 腰のスマホの箱（付け方の例いくつか）と、腰の皮膚の格子の点を足して、決めたコマを真横と、後ろ斜め（格子が後ろ）か前斜め（格子が前）から PNG に描く。
 # 箱と格子の点の場所は、1コマずつ皮膚の面の上の点（.grid.json の頂点の番号と重み）から出す（Blender の中で、書き出しと同じ数え方）
 #
 # 動かし方（ふつうは sim/blender-mount-grid.sim.ts から）：
@@ -129,26 +129,57 @@ def skin_points():
     return {(p["dy"], p["dz"]): np.array(p["weights"]) @ co[p["verts"]] for p in pts}
 
 
+FRONT = grid.get("side", "back") == "front"
+# 箱の向き：前（お腹）は、面に沿って傾ける（plan の tilt。ポーチの中のスマホらしく。2026-12-01 司令塔の推し）。
+# 後ろ（初めの版）は、骨盤の立った形でまっすぐ立つ向き
+TILT = bool(plan.get("tilt", FRONT))
+CLOSE = "front" if FRONT else "back"
 VIEWS = {
     # 真横（体の右から）。体全体
     "side": dict(tilt=math.radians(90), yaw=0.0, d=3.2, z=0.9),
-    # 後ろ斜め（右後ろ 60°、腰の高さ）。腰のまわりを大きく
-    "back": dict(tilt=math.radians(88), yaw=math.radians(-60), d=1.0, z=None),
+    # 後ろ斜め（右後ろ 60°）か、前（右へ 10° 寄った正面、少し上から。腕がお腹の前を通るので、上から見下ろして隠れにくくする）。腰・お腹のまわりを大きく
+    CLOSE: dict(tilt=math.radians(78), yaw=math.radians(-60), d=1.0, z=None) if not FRONT else dict(tilt=math.radians(78), yaw=math.radians(80), d=1.1, z=None),
 }
+STEP = 2  # 格子の間（cm）
+
+
+def surface_frame(sp, dy, dz, outward):
+    # その場所の皮膚の面に沿った向き：x＝面の外向き、y＝体の左に沿う向き、z＝上に沿う向き（となりの格子の点の差から）
+    def p(a, b):
+        return sp.get((a, b))
+    up = (p(dy, dz + STEP) if p(dy, dz + STEP) is not None else p(dy, dz)) - (p(dy, dz - STEP) if p(dy, dz - STEP) is not None else p(dy, dz))
+    left = (p(dy + STEP, dz) if p(dy + STEP, dz) is not None else p(dy, dz)) - (p(dy - STEP, dz) if p(dy - STEP, dz) is not None else p(dy, dz))
+    n = np.cross(left, up)
+    n /= np.linalg.norm(n)
+    if np.dot(n, outward) < 0:
+        n = -n
+    z = up - np.dot(up, n) * n
+    z /= np.linalg.norm(z)
+    y = np.cross(z, n)
+    return np.column_stack([n, y, z])
 for i, f in enumerate(plan["frames"]):
     scene.frame_set(f)
     sp = skin_points()
     Mp = np.array(rig.matrix_world) @ np.array(rig.pose.bones["pelvis"].matrix)
     Rp = Mp[:3, :3]
-    back = Rp @ np.array([-1.0, 0, 0])
+    # 体の外向き：立った形の体の前（+x）を、骨盤の骨の立った形の向きで骨の座標に直してから、いまの骨盤の向きで回す
+    # （骨盤の骨の x の向きは体の前ではない。初めの版はここを骨の x にしていて、後ろの箱を 0.6cm 出す向きがずれていた）
+    outward = Rp @ R_rest.T @ np.array([1.0 if FRONT else -1.0, 0, 0])
     for d, p in zip(dots, pts):
         d.location = tuple(sp[(p["dy"], p["dz"])])
     vi = plan["variant"][i]
     for k, b in enumerate(boxes):
         b.hide_render = k != vi
     for b, (name, where, Rv, _) in zip(boxes, VARIANTS):
-        c = np.mean([sp[w] for w in where], axis=0) + back * 0.006  # 箱の厚さの半分だけ、皮膚の外へ
-        R = Rp @ R_rest.T @ Rv  # 立った形で箱がまっすぐ立つよう、骨盤の骨の立った形の向きを戻してから回す
+        if TILT:
+            F = np.mean([surface_frame(sp, w[0], w[1], outward) for w in where], axis=0)
+            U, _, Vt = np.linalg.svd(F)
+            F = U @ Vt  # 平均した向きを、いちばん近い回転に戻す
+            c = np.mean([sp[w] for w in where], axis=0) + F[:, 0] * 0.006  # 箱の厚さの半分だけ、面の外へ
+            R = F @ Rv
+        else:
+            c = np.mean([sp[w] for w in where], axis=0) + outward * 0.006  # 箱の厚さの半分だけ、皮膚の外へ
+            R = Rp @ R_rest.T @ Rv  # 立った形で箱がまっすぐ立つよう、骨盤の骨の立った形の向きを戻してから回す
         M = np.eye(4)
         M[:3, :3] = R @ np.diag([0.01, 0.07, 0.14])
         M[:3, 3] = c
