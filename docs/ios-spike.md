@@ -80,6 +80,25 @@ xcrun devicectl list devices          # My AP が connected / available にな�
 | ウェブの画面の JS だけ止まる・遅くなる | 画面は Capacitor（ウェブ）のまま、計算（`PhoneRun`）は JavaScriptCore で動かし、声はネイティブ（AVAudioPlayer で今の声のファイル）で鳴らす。画面は前に出ているときだけ計算の値を表示する |
 | Core Motion か記録が止まる | 位置情報では起こしておけない。iOS 26 からの iPhone の HKWorkoutSession（SDK の見出しで `initWithHealthStore:configuration:error:` が `ios(26.0)`）を次の試しにする。iPhone の iOS の版を先に確かめる |
 
+## 結果（2026-12-02、本人の iPhone 12 mini・iOS 27.2.1）
+
+画面を消して、机の上に約53分置いた（歩いていない）。記録 `spike-20261202-132140.jsonl` はリポジトリに入れない（iPhone から Mac へは、ケーブルで `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier dev.runformcoach.bgspike --source Documents/<名前>` で取れる。AirDrop は要らない）。
+
+| 見たところ | 結果 | 判定 |
+|---|---|---|
+| 後ろに回っていた秒・ロック中の秒 | 3199・3198 | 通る |
+| 記録の切れ目（2秒より長い） | 0回 | 通る |
+| 後ろでの Core Motion の真ん中 | 100回/秒 | 通る |
+| 後ろでの JavaScriptCore の真ん中 | 100個/秒（`jsc.cadence` は止まっていたので「走っている間」は未確認） | 通る（走りは未確認） |
+| ウェブの画面の JS の「報告が来た秒」 | 1601／3199（約50%）、タイマーの進み 1611。2秒に1回まとめて動く。値は落とさず届いた（受けた数がJSC とほぼ同じ） | 通らない |
+| ウェブの画面の音（Web Audio） | 後ろに回った6秒後から `interrupted` のまま、前に戻しても戻らず。107回とも鳴らず | 通らない |
+| ネイティブの音（30秒ごとの高い音） | 107回、本人が聞こえた | 通る |
+
+- 決め方の表の2つ目に当たる：画面は Capacitor（ウェブ）、計算（`PhoneRun`）は JavaScriptCore、声はネイティブ。
+- 止まっている間も `jsc.cadence` に 73〜333 のゆれた値が出るが、`moving` が false なので声にはならない。
+- 53分ためても計算は落ちなかった（メモリは測っていない）。
+- まだ確かめていないこと：歩く・走る間にピッチが正しく出るか。ポーチの中で声が聞こえるか（今回は机の上）。
+
 ## 試しのアプリの中身
 
 | ファイル | 中身 |
