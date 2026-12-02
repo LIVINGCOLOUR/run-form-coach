@@ -8,11 +8,20 @@
 	<array>
 		<string>location</string>
 		<string>audio</string>
+		<string>bluetooth-central</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>画面を消したあとも走りを測り続けるのと、外で走る速さを測るために使います。場所そのものは記録しません。</string>
+	<string>外で走る速さを測るのと、画面を消したあとも走りを測り続けるために使います。走りの記録に残すのは速さと高さ（と、その確からしさ）だけで、緯度・経度は残しません。</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>体に付けたセンサー（自作の動きのセンサー）と心拍計につなぎ、走っている間の動きと心拍を受け取り、センサーを震わせて知らせるために使います。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>トレッドミルで走る姿を横から映して、骨格からフォームを見るために使います。映像は記録も送信もしません。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>スロー分析の動画をその場で撮るときに、動画の音を録るために使います。走っている間の声かけでは使いません。</string>
 	<key>NSMotionUsageDescription</key>
 	<string>腰に付けたスマホの動きで、走り方（ピッチなど）を測ります。</string>
+	<key>RFCShowLab</key>
+	<string>$(RFC_SHOW_LAB)</string>
 	<key>RFCApiOrigin</key>
 	<string>https://run-form-coach.vercel.app</string>
 	<key>UIFileSharingEnabled</key>

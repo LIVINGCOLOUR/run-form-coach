@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { loadProgress, loadSettings } from '../../../core/storage'
 import { preloadVoice, speak, stopVoice, voicePending } from '../../../core/voice'
 import { PHRASES } from '../../../core/phrases'
 import { keepAwake } from '../../../core/wake'
 import { queueUpload } from '../../../core/upload/uploads'
-import { sensors } from '../ble'
-import { heart } from '../heart'
+import { sensors, type NodeView } from '../ble'
+import { heart, type HeartView } from '../heart'
 import type { GpsStatus } from '../gps'
 import { SensorRunner, type SensorRunPhase } from '../runner'
 import { SensorRunLog } from '../runLog'
 import { SENSOR_RUN_NAME } from '../name'
 import { parseKmh } from '../../camera/belt'
 import { CHEST, HEAD_PLACE, HEART, SPEED_FIT } from '../params'
-import { loadMount } from '../mount'
+import { loadMount, type MountState } from '../mount'
 import { MountBadge } from '../MountPicker'
 import { fitSpeedA, saveSpeedFit } from '../speedFit'
+import { nativeSensorRun, setNativeBelt, startNativeSensorRun } from '../native/bridge'
+import type { SensorHud } from '../native/core'
 
 // センサーラン：カメラなし・腰にスマホなしで、体に付けたセンサーだけで走る（スマホは腰のポーチ。画面は見ない）。
 // 知らせは振動だけ（胸の猫背・頭が前に出る・接地が長い・左右差。ずれは短く3回、頭と接地は直ったら短く2回）。声は、立つ・待つの案内、センサーの途切れ（notice.ts）と、終わりの言葉だけ。
@@ -27,7 +29,8 @@ import { fitSpeedA, saveSpeedFit } from '../speedFit'
 //   外で走ることが多いので、カメラ版と違い前回の値は入れておかない（外の走りに前のベルトの速さを使わないため）
 
 // label：時間の横の短い印（立ち方の何番目か）。ほかの段階は、下の文で分かるので出さない
-const PHASE_TEXT: Record<SensorRunPhase, { label: string; text: string }> = {
+const PHASE_TEXT: Record<SensorRunPhase | 'connecting', { label: string; text: string }> = {
+  connecting: { label: '', text: 'つないであるセンサーを引き継いでいます' }, // アプリの中で、走りを始める前（native/core.ts）
   stand: { label: '立ち方 1/2', text: 'いつもの楽な立ち方で、3秒止まってください' },
   ready: { label: '', text: '走り出すと始まります' },
   run: { label: '', text: '見ています。崩れたら、その場所が震えます' },
@@ -42,7 +45,12 @@ const mmss = (sec: number) => {
   return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(s).padStart(2, '0')}`
 }
 
+// iPhone アプリの中では、アプリの側（native/）で動かす（画面を消しても続く）。Safari・Bluefy では今までどおり、この画面が自分で動かす
 export function SensorLive({ onDone }: { onDone: (logId?: string) => void }) {
+  return nativeSensorRun() ? <SensorLiveApp onDone={onDone} /> : <SensorLiveWeb onDone={onDone} />
+}
+
+function SensorLiveWeb({ onDone }: { onDone: (logId?: string) => void }) {
   const [phase, setPhase] = useState<SensorRunPhase>('stand')
   const [stage, setStage] = useState<'a' | 'b'>('a') // 2つの立ち方のどちらを測っているか
   const [gps, setGps] = useState<GpsStatus | null>(null) // 位置情報の様子（記録に残すだけ。Bluefy で取れるかを画面で確かめる）
@@ -117,11 +125,6 @@ export function SensorLive({ onDone }: { onDone: (logId?: string) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const on = nodes.filter((n) => n.status === 'connected')
-  const lost = nodes.filter((n) => n.name && n.status === 'lost')
-  // 付けているはずなのに、つながっていない場所（自動のつなぎ直しにしくじった・選ばなかった）。切れてつなぎ直している（lost・つないでいます）のとは分けて出す
-  const missing = nodes.filter((n) => n.name && (n.status === 'idle' || n.status === 'error'))
-  const p = phase === 'stand' && stage === 'b' ? { label: '立ち方 2/2', text: '胸を開いて、肩を後ろに引いて、顎を軽く引いて、3秒止まってください' } : PHASE_TEXT[phase]
   const startHold = () => {
     setHolding(true)
     holdTimer.current = setTimeout(() => finishRef.current(), HOLD_MS)
@@ -132,17 +135,125 @@ export function SensorLive({ onDone }: { onDone: (logId?: string) => void }) {
   }
 
   return (
+    <SensorLiveView
+      phase={phase}
+      stage={stage}
+      runSec={runSec}
+      gps={gps}
+      nodes={nodes}
+      hv={hv}
+      heartFresh={hv.bpm !== null && hv.t !== null && performance.now() / 1000 - hv.t <= HEART.stale}
+      mount={mount}
+      beltText={beltText}
+      setBeltText={setBeltText}
+      beltInvalid={beltInvalid}
+      holding={holding}
+      startHold={startHold}
+      endHold={endHold}
+      screenChip={<Chip ok={wake} label={wake ? '画面は消えません' : '画面が消えるかも'} />}
+      screenNote={
+        <>
+          画面を消さないでください（消えると、センサーの値の受け取りや振動が止まるおそれがあります）。
+          {wake ? '画面の明るさを下げておくと、電池が長くもちます。' : '設定の「画面表示と明るさ」→「自動ロック」を「なし」にし、明るさを下げてください。'}
+        </>
+      }
+      waistNote="腰のポーチに入れると、このスマホの向きも記録します（画面が消えている間は途切れます）。ポケットに入れるときは、画面を体の側に向けてください。"
+    />
+  )
+}
+
+// iPhone アプリの中：測る・震わせる・声・記録はアプリの側（SensorEngine.swift と native/core.ts）。ここは始める・終える・ベルトの速さと、届いた値を出すだけ
+function SensorLiveApp({ onDone }: { onDone: (logId?: string) => void }) {
+  const [hud, setHud] = useState<SensorHud | null>(null)
+  const [holding, setHolding] = useState(false)
+  const finishRef = useRef<() => void>(() => {})
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [beltText, setBeltText] = useState('')
+  const belt = parseKmh(beltText)
+  const beltInvalid = beltText.trim() !== '' && belt === undefined
+  const [mount] = useState(loadMount)
+  const webNodes = useSyncExternalStore(sensors.subscribe, sensors.snapshot)
+
+  useEffect(() => {
+    return startNativeSensorRun({ level: loadProgress().level, voice: loadSettings().voice, onHud: setHud, finishRef, onDone })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // ベルトの速さは、変わるたびにアプリの側へ（胸に使うのは走って40秒までの値、速さの合わせは終えるときの値。ウェブと同じ）
+  useEffect(() => {
+    setNativeBelt(belt)
+  }, [belt])
+
+  const startHold = () => {
+    setHolding(true)
+    holdTimer.current = setTimeout(() => finishRef.current(), HOLD_MS)
+  }
+  const endHold = () => {
+    setHolding(false)
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+  }
+  const hv: HeartView = hud?.heart ?? heart.snapshot()
+  return (
+    <SensorLiveView
+      phase={hud?.phase ?? 'connecting'}
+      stage={hud?.stage ?? 'a'}
+      runSec={hud?.runSec ?? 0}
+      gps={hud?.gps ?? null}
+      nodes={hud?.nodes ?? webNodes}
+      hv={hv}
+      heartFresh={!!hud?.heartFresh}
+      mount={mount}
+      beltText={beltText}
+      setBeltText={setBeltText}
+      beltInvalid={beltInvalid}
+      holding={holding}
+      startHold={startHold}
+      endHold={endHold}
+      screenChip={<Chip ok label="画面を消しても測ります" />}
+      screenNote={<>始めたら画面を消して、スマホを腰のポーチに入れてかまいません。センサーの値の受け取り・振動・声・記録は続きます。</>}
+      waistNote="腰のポーチに入れると、このスマホの向きも記録します（画面を消している間も続きます）。ポケットに入れるときは、画面を体の側に向けてください。"
+    />
+  )
+}
+
+// 走っている間の画面（ウェブとアプリで同じ）
+function SensorLiveView(p: {
+  phase: SensorRunPhase | 'connecting'
+  stage: 'a' | 'b'
+  runSec: number
+  gps: GpsStatus | null
+  nodes: readonly NodeView[]
+  hv: HeartView
+  heartFresh: boolean
+  mount: MountState
+  beltText: string
+  setBeltText: (s: string) => void
+  beltInvalid: boolean
+  holding: boolean
+  startHold: () => void
+  endHold: () => void
+  screenChip: ReactNode
+  screenNote: ReactNode
+  waistNote: string
+}) {
+  const { phase, stage, runSec, gps, nodes, hv, mount, beltText, setBeltText, beltInvalid, holding, startHold, endHold } = p
+  const on = nodes.filter((n) => n.status === 'connected')
+  const lost = nodes.filter((n) => n.name && n.status === 'lost')
+  // 付けているはずなのに、つながっていない場所（自動のつなぎ直しにしくじった・選ばなかった）。切れてつなぎ直している（lost・つないでいます）のとは分けて出す
+  const missing = nodes.filter((n) => n.name && (n.status === 'idle' || n.status === 'error'))
+  const shown = phase === 'stand' && stage === 'b' ? { label: '立ち方 2/2', text: '胸を開いて、肩を後ろに引いて、顎を軽く引いて、3秒止まってください' } : PHASE_TEXT[phase]
+
+  return (
     <main className="page" style={{ gap: 14 }}>
       <div className="row">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ width: 10, height: 10, borderRadius: 5, background: phase === 'run' ? 'var(--accent)' : 'var(--faint)' }} />
-          {p.label && <div style={{ fontSize: 15, fontWeight: 700 }} className="muted">{p.label}</div>}
+          {shown.label && <div style={{ fontSize: 15, fontWeight: 700 }} className="muted">{shown.label}</div>}
         </div>
         <div className="num" style={{ fontSize: 44 }}>{mmss(runSec)}</div>
       </div>
       <div style={{ fontSize: 13 }} className="muted">{SENSOR_RUN_NAME}（走っていた時間）</div>
 
-      <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.5 }}>{p.text}</div>
+      <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.5 }}>{shown.text}</div>
       {phase === 'stand' && <MountBadge mount={mount} head={on.some((n) => n.place === HEAD_PLACE)} chest={on.some((n) => n.place === CHEST)} />}
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -175,19 +286,18 @@ export function SensorLive({ onDone }: { onDone: (logId?: string) => void }) {
         <Chip ok={on.length > 0} label={`センサー ${on.length}個`} />
         {missing.length > 0 && <Chip ok={false} label={`つながっていない：${missing.map((n) => n.place).join('・')}`} />}
         {lost.length > 0 && <Chip ok={false} label={`切れた：${lost.map((n) => n.place).join('・')}（つなぎ直しています）`} />}
-        <Chip ok={wake} label={wake ? '画面は消えません' : '画面が消えるかも'} />
+        {p.screenChip}
         {/* 心拍計：つないだことがある（名前がある）か、いまつながっているときだけ出す */}
         {(hv.name || hv.status === 'connected') && (
           <Chip
             ok={hv.status === 'connected'}
-            label={hv.status === 'connected' ? (hv.bpm !== null && hv.t !== null && performance.now() / 1000 - hv.t <= HEART.stale ? `心拍 ${hv.bpm}` : '心拍：待っています') : hv.status === 'lost' ? '心拍計：切れた（つなぎ直しています）' : '心拍計：つながっていません'}
+            label={hv.status === 'connected' ? (p.heartFresh ? `心拍 ${hv.bpm}` : '心拍：待っています') : hv.status === 'lost' ? '心拍計：切れた（つなぎ直しています）' : '心拍計：つながっていません'}
           />
         )}
         <Chip ok={gps === 'on'} label={gps === 'on' ? 'GPS：記録しています' : gps === 'none' ? 'GPS：このブラウザでは使えません' : gps === 'denied' ? 'GPS：許可されていません' : 'GPS：待っています'} />
       </div>
       <div className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>
-        画面を消さないでください（消えると、センサーの値の受け取りや振動が止まるおそれがあります）。
-        {wake ? '画面の明るさを下げておくと、電池が長くもちます。' : '設定の「画面表示と明るさ」→「自動ロック」を「なし」にし、明るさを下げてください。'}
+        {p.screenNote}
       </div>
       <details>
         <summary className="muted" style={{ fontSize: 12 }}>くわしく</summary>
@@ -197,7 +307,7 @@ export function SensorLive({ onDone }: { onDone: (logId?: string) => void }) {
             センサーは付けるたびに角度が変わるので、決まった線ではなく、この2つの違いを今日の猫背の物差しにします（違いが小さいと、もう一度お願いします）。
           </div>
           <div>ベルトの速さは、走り出して40秒までに入れたものを胸の基準に使います。足首で見積もる速さは、入れた走りのあと、次の走りから合います。</div>
-          <div>腰のポーチに入れると、このスマホの向きも記録します（画面が消えている間は途切れます）。ポケットに入れるときは、画面を体の側に向けてください。</div>
+          <div>{p.waistNote}</div>
         </div>
       </details>
 

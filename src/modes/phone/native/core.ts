@@ -14,14 +14,15 @@ import { demoDrill, demoRun } from '../simulate'
 // 声とメトロノームはネイティブで鳴らす。ウェブの走る画面（screens/PhoneLive.tsx）と同じ順で同じものを呼ぶ。
 // ios/RunFormCoach/js/vite.config.mjs が1つの JS（グローバルの RFC）に束ねる。ネイティブとのやりとりは JSON の文字列（単純にするため）
 //
-// 時計：t は端末の起動からの秒（Core Motion の timestamp と同じ時計）。ウェブの performance.now() の秒の代わり。
+// 時計：t はアプリを開いてからの秒（ネイティブの AppClock.swift が、Core Motion の timestamp も同じ時計に直して渡す）。ウェブの performance.now() の秒の代わり。
+// 端末の起動からの秒をそのまま記録に入れない（記録のふつうの時刻と並べると、端末を起動した時刻が分かるため。Apple の決まり 35F9.1）。
 // 模擬データ（sim。/lab/ の「模擬データで試す」）は、ウェブと同じく sim 倍の速さの時計で、ここで値を流し込む
 
 export interface NativeStart {
   where: PhoneWhere
   kind?: PhoneKind
   sim?: number // 模擬データの速さ（倍）。あれば動きのセンサーは使わない
-  up: number // 始めた時刻（起動からの秒）
+  up: number // 始めた時刻（アプリを開いてからの秒）
   epochMs: number // 同じ瞬間のふつうの時刻
   userAgent: string
   intervalMs?: number | null // 頼んだ値の間隔（ms）
@@ -61,7 +62,7 @@ const CAPTION_SEC = 6
 export class NativeRun {
   readonly run: PhoneRun
   readonly loop: PhoneLoop
-  readonly t0: number // 始めた時刻（模擬データのときは模擬の時計の始まり。起動からの秒と同じ値）
+  readonly t0: number // 始めた時刻（模擬データのときは模擬の時計の始まり。アプリを開いてからの秒と同じ値）
   private readonly sim: number | null
   private data: PhoneMeasure[] = [] // 模擬データ（t は始めからの秒）
   private di = 0
@@ -85,7 +86,7 @@ export class NativeRun {
     if (intro) this.say(intro, this.t0, true)
   }
 
-  // 起動からの秒を、この走りの時計にする（模擬データのときは sim 倍）
+  // アプリを開いてからの秒を、この走りの時計にする（模擬データのときは sim 倍）
   now(up: number): number {
     return this.sim ? this.t0 + (up - this.t0) * this.sim : up
   }
@@ -123,7 +124,7 @@ export class NativeRun {
     }
   }
 
-  // 位置を1つ受け取る（外だけ）。t は受け取った時刻（起動からの秒）
+  // 位置を1つ受け取る（外だけ）。t は受け取った時刻（アプリを開いてからの秒）
   gps(t: number, lat: number, lon: number, accuracy: number, speed: number | null, altitude: number | null, altitudeAccuracy: number | null) {
     if (this.finished || this.sim) return
     this.run.gps({ t, lat, lon, accuracy, speed: speed !== null && speed >= 0 ? speed : null, altitude, altitudeAccuracy })

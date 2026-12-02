@@ -16,7 +16,7 @@ import { ShareBar } from '../ui/ShareBar'
 import type { PhoneSession } from '../modes/phone/session'
 import { requestMotionPermission } from '../modes/phone/sensor'
 import { startPhone } from '../modes/phone/screens/startPhone'
-import { nativeHost } from '../modes/phone/native/bridge'
+import { appInfo, nativeHost } from '../modes/phone/native/bridge'
 import { flushUploads } from '../core/upload/uploads'
 import { UploadPanel } from '../ui/Upload'
 import { ContactLink } from '../ui/Contact'
@@ -66,14 +66,24 @@ const saveMode = (m: RunMode) => {
   }
 }
 
-// iPhone アプリ（ios/RunFormCoach）の中では、腰スマホだけを出す（カメラ版・センサーはアプリではまだ使えない。docs/ios-app.md）
-const NATIVE_NOTE = 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたら声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません'
+// iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中では、画面を消しても測り続ける走り方の説明を差し替える（ほかはウェブと同じ）
+const NATIVE_NOTE: Partial<Record<RunMode, string>> = {
+  sensor:
+    'センサーだけで外を走ります（マラソンにも）。スマホは腰のポーチに入れ、画面は消してかまいません。崩れたら、その場所が震えます。始めたら、声の案内に従って2つの立ち方で3秒ずつ止まってください',
+  waist: 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたら声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません（アプリでは、腰スマホの走りにセンサーはまだ使いません。センサーはセンサーランで）',
+}
 
 export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const native = !!nativeHost()
-  const [mode, setMode] = useState<RunMode>(() => (native ? 'waist' : loadMode()))
+  // アプリの中では、センサーにつなぐ口（ネイティブの Bluetooth。sensor/native/）があるときだけ、センサーランとセンサーの枠を出す
+  const sensorOk = !native || sensors.supported
+  const modes = sensorOk ? MODES : MODES.filter((m) => m.key !== 'sensor')
+  const [mode, setMode] = useState<RunMode>(() => {
+    const m = loadMode()
+    return modes.some((x) => x.key === m) ? m : 'waist'
+  })
   const chooseMode = (m: RunMode) => {
     setMode(m)
     saveMode(m)
@@ -158,17 +168,15 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {!native && (
-          <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-            {MODES.map((m) => (
-              <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
-                {m.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: `repeat(${modes.length}, 1fr)` }}>
+          {modes.map((m) => (
+            <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
         <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-          {native ? NATIVE_NOTE : MODES.find((m) => m.key === mode)!.note}
+          {(native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
         </div>
       </div>
 
@@ -325,8 +333,11 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
             if (mode === 'waist') return void startPhone(go, 'outdoor')
             if (mode === 'sensor') {
               // 腰のポーチに入れたこのスマホの向きも記録する（sensor/waist.ts）。iPhone は押した流れの中でしか、動きのセンサーの許可が出ない
-              void requestMotionPermission()
-              void keepScreenOn()
+              // アプリの中では、動き・位置はアプリの側が受け取り、画面は消えてよい（sensor/native/）ので、ここでは求めない
+              if (!native) {
+                void requestMotionPermission()
+                void keepScreenOn()
+              }
               return go({ name: 'sensorRun' })
             }
             startGravity()
@@ -342,7 +353,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-        {!native && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
+        {sensorOk && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
         {/* 心拍計（センサーランだけ。記録するだけ） */}
         {mode === 'sensor' && <HeartPanel />}
         <div style={{ fontSize: 12 }} className="muted">
@@ -350,7 +361,9 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
           <a href="/theory/" style={{ color: 'var(--muted)', fontSize: 12 }}>
             フォームの見方
           </a>
-          {native && (
+          {/* テスト用のページ：ウェブでは URL で開く（ホームには出さない）。アプリには URL の欄がないので、開発用に作ったアプリ（build.sh）だけここに出す。
+              App Store に出すアプリには出さない（テストの機能をふつうのアプリに出さない決まり。WebHost.swift の RFCShowLab） */}
+          {native && appInfo()?.lab && (
             <>
               {' · '}
               <a href="/lab/" style={{ color: 'var(--muted)', fontSize: 12 }}>

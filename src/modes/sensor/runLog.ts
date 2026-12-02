@@ -1,4 +1,4 @@
-import { LOG_CHUNK, LogSaver, logPieces, partCount } from '../../core/logChunks'
+import { LOG_CHUNK, LogSaver, logPieces, partCount, type ChunkSink } from '../../core/logChunks'
 import { deleteLog, loadLogStamps, logChunkReader, persistStorage, SENSOR_LOGS, writeLogChunk } from '../../core/storage'
 import type { RunLog } from '../../core/types'
 import type { UploadPayload } from '../../core/upload/queue'
@@ -16,13 +16,15 @@ export class SensorRunLog {
   private runner: SensorRunner | null = null
 
   // clock：同じ瞬間の performance.now()（ms）と Date.now()（ms）。t は performance.now() の秒
-  constructor(clock: { perfMs: number; epochMs: number }, withMode?: 'phone') {
+  // sink：書き出す先（なければ端末の IndexedDB。iPhone アプリで画面を消して走るときは、アプリの中のファイル＝native/core.ts）
+  constructor(clock: { perfMs: number; epochMs: number }, withMode?: 'phone', sink?: ChunkSink) {
     this.log = { id: `sensor-log-${clock.epochMs}`, startedAt: clock.epochMs, mode: 'sensor', clock, width: 0, height: 0, columns: [], points: [], phases: [], rows: [], events: [] }
     if (withMode) this.log.with = withMode
-    this.saver = new LogSaver(this.log, { write: (meta, chunk) => writeLogChunk(meta, chunk, SENSOR_LOGS) }, SENSOR_LOG_PATHS)
-    void persistStorage().then((st) => {
-      if (st) this.log.storage = st
-    })
+    this.saver = new LogSaver(this.log, sink ?? { write: (meta, chunk) => writeLogChunk(meta, chunk, SENSOR_LOGS) }, SENSOR_LOG_PATHS)
+    if (!sink)
+      void persistStorage().then((st) => {
+        if (st) this.log.storage = st
+      })
   }
 
   event = (t: number, text: string) => {

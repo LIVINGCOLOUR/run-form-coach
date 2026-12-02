@@ -68,7 +68,8 @@ export default function App() {
         .then(() => reload())
       void nativeActive()
         .then((a) => {
-          if (a) setScreen({ name: 'phone', where: a.where, kind: a.kind ?? undefined, sim: a.sim ?? undefined })
+          // センサーラン（mode: 'sensor'）は、センサーランの走る画面に戻る（アプリの側の走りにつなぐ。sensor/native/bridge.ts）
+          if (a) setScreen(a.mode === 'sensor' ? { name: 'sensorRun' } : { name: 'phone', where: a.where, kind: a.kind ?? undefined, sim: a.sim ?? undefined })
         })
         .catch(() => {})
     }

@@ -224,6 +224,13 @@
 - 胸・頭・足首などのセンサーをつなぐと、カメラの判定と声はそのままで、センサーが振動で知らせ、値を記録に残す（`docs/sensor-mode.md`）。
 - 記録の送り方は `CLAUDE.md` の「手順」。
 
+## iPhone アプリの中で（`ios/RunFormCoach/`、くわしくは `docs/ios-app.md`）
+
+- ウェブと同じ画面・同じ計算をアプリの中のウェブの画面で動かす。骨格の推定（mediapipe・モデル）はアプリに入れてあり、電波がなくても読み込める。
+- アプリのページ（`rfcapp://localhost/`）は安全な場所（secure context）として扱われ、カメラ（getUserMedia）を使える（シミュレータで `isSecureContext` が true・`mediaDevices.getUserMedia` があるのを確かめた）。カメラと傾きセンサーの許可は、アプリが自分のページにだけ出す（iPhone の許可の画面は初めの1回）。
+- 画面が消えないようにするのは、アプリの側（`navigator.wakeLock` をアプリの `isIdleTimerDisabled` に置き換える）。カメラは画面を消すと止まるので、画面は点けたまま。
+- 「スロー動画」「動画で試す」はテスト用のページ `/lab/` から（開発用に作ったアプリだけ。App Store に出すアプリには `/lab/` を入れない）。
+
 ## Android で使うとき
 
 使わない（2026-11-06 の本人の決め）。テスト用の Android（Huawei P20 lite）では骨格が毎秒2.4〜2.6コマしか取れず、走り出しの判定が約67秒遅れた。遅い機種には合わせない。くわしくは `docs/validation-plan.md` の「Android は使わない」。

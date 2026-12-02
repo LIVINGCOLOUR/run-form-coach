@@ -1,10 +1,11 @@
 #!/bin/bash
-# iPhone アプリ（腰スマホのモード）を作って入れる。手順は docs/ios-app.md
+# iPhone アプリ（腰スマホ・トレッドミル・センサーラン）を作って入れる。手順は docs/ios-app.md
 #   ./ios/RunFormCoach/build.sh sim      シミュレータで作って入れる（動きのセンサーはない。模擬データで試す）
 #   ./ios/RunFormCoach/build.sh device   ケーブルでつないだ iPhone に作って入れる（無料の個人チーム。7日で切れる）
 #   ./ios/RunFormCoach/build.sh web      ウェブの束（web/）だけ作り直す
-# 1. ウェブのアプリを作り（npm run build）、カメラ版の重いもの（mediapipe・models）と紹介動画（promo）を除いて web/ に写す
-# 2. 腰スマホの計算（src/modes/phone/native/core.ts）を JavaScriptCore 用の1つの JS（web/phone-core.js）にする
+# 1. ウェブのアプリを作り（npm run build）、紹介動画（promo）を除いて web/ に写す（カメラ版の骨格の推定 mediapipe・models は入れる。電波のない所でも使えるように）
+# 2. 腰スマホ・センサーランの計算を JavaScriptCore 用の1つの JS（web/phone-core.js・web/sensor-core.js。前置きは js/jsc-prelude.js）に、
+#    navigator.bluetooth の代わりをウェブの画面用の1つの JS（web/bt-shim.js）にする（js/vite.config.mjs）
 # 3. Xcode で作って入れる。作ったものは $OUT（既定は /tmp の下）。チームの ID は鍵束の開発用の証明書から読み、表示もファイルへの書き込みもしない
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,9 +16,10 @@ MODE=${1:-sim}
 
 (cd "$ROOT" && npm run build --silent)
 mkdir -p web
-rsync -a --delete --exclude mediapipe --exclude models --exclude promo --exclude phone-core.js "$ROOT/dist/" web/
-(cd "$ROOT" && npx vite build --config ios/RunFormCoach/js/vite.config.mjs --logLevel warn)
-[ -f web/index.html ] && [ -f web/lab/index.html ] && [ -f web/phone-core.js ] && [ -d web/voices/female ] || { echo "web/ に必要なものがそろっていません"; exit 1; }
+rsync -a --delete --exclude promo --exclude phone-core.js --exclude bt-shim.js --exclude sensor-core.js --exclude jsc-prelude.js "$ROOT/dist/" web/
+for E in phone bt sensor; do (cd "$ROOT" && RFC_ENTRY=$E npx vite build --config ios/RunFormCoach/js/vite.config.mjs --logLevel warn); done
+cp js/jsc-prelude.js web/jsc-prelude.js
+[ -f web/index.html ] && [ -f web/lab/index.html ] && [ -f web/phone-core.js ] && [ -f web/bt-shim.js ] && [ -f web/sensor-core.js ] && [ -d web/voices/female ] && [ -f web/models/pose_landmarker_full.task ] && [ -f web/mediapipe/vision_wasm_internal.wasm ] || { echo "web/ に必要なものがそろっていません"; exit 1; }
 echo "web/ $(du -sh web | cut -f1)"
 [ "$MODE" = web ] && exit 0
 
@@ -25,7 +27,7 @@ if [ "$MODE" = sim ]; then
   SIM=${SIM:-$(xcrun simctl list devices booted | awk -F'[()]' '/Booted/{print $2; exit}')}
   [ -n "$SIM" ] || { echo "起動しているシミュレータがありません（xcrun simctl boot <id>）"; exit 1; }
   xcodebuild -project RunFormCoach.xcodeproj -scheme RunFormCoach -configuration Debug \
-    -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath "$OUT" -quiet build
+    -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath "$OUT" RFC_SHOW_LAB=${RFC_SHOW_LAB:-YES} -quiet build
   xcrun simctl install "$SIM" "$OUT/Build/Products/Debug-iphonesimulator/RunFormCoach.app"
   echo "入れました。起動：xcrun simctl launch $SIM $BUNDLE_ID"
   exit 0
@@ -38,7 +40,7 @@ if [ "$MODE" = device ]; then
   [ -n "$TEAM" ] || { echo "開発用の証明書が見つかりません。Xcode の Settings → Accounts で Apple ID を入れてください"; exit 1; }
   xcodebuild -project RunFormCoach.xcodeproj -scheme RunFormCoach -configuration Release \
     -destination "id=$DEV" -derivedDataPath "$OUT" -allowProvisioningUpdates \
-    DEVELOPMENT_TEAM="$TEAM" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" -quiet build
+    DEVELOPMENT_TEAM="$TEAM" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" RFC_SHOW_LAB=${RFC_SHOW_LAB:-YES} -quiet build
   xcrun devicectl device install app --device "$DEV" "$OUT/Build/Products/Release-iphoneos/RunFormCoach.app"
   echo "入れました。初めてのときは iPhone の 設定 → 一般 → VPNとデバイス管理 で開発元を信頼してから開いてください"
   exit 0

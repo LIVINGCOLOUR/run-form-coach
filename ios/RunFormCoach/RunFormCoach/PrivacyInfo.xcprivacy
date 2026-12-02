@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  プライバシーマニフェスト（App Store に出すのに要る）。
+  ・追跡はしない。追跡のための通信先もない
+  ・理由を書く決まりのある API：
+      UserDefaults（CA92.1：このアプリの中だけで読み書きする。前に開いていたページ・確かめ用の設定）
+      ProcessInfo.systemUptime（35F9.1：アプリの中の出来事どうしの間の時間を測る。記録に入れるのはアプリを開いてからの秒だけ＝AppClock.swift）
+  ・集めるデータの種類（NSPrivacyCollectedDataTypes）は、記録を送るかどうかの決め（本人の決め待ち。docs/ios-appstore.md）のあとで書く
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

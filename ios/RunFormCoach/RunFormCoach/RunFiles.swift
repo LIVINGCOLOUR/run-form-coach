@@ -1,7 +1,7 @@
-// 走りの記録を、アプリの中のファイルに残す（Application Support/native-runs/<記録の id>/）。
+// 走りの記録を、アプリの中のファイルに残す（Application Support/native-runs/<記録の id>/。腰スマホ RunEngine とセンサーラン SensorEngine）。
 //   meta.json：記録の頭（60秒ごとに書き直す。走り終わりに recording が false になる）
 //   chunk-<n>.json：60秒ごとのかたまり（src/core/logChunks.ts の LogChunk）
-//   session.json：結果（走り終わったときだけ。短すぎた走りは null）
+//   session.json：結果（腰スマホの走り終わったときだけ。短すぎた走りは null。センサーランにはない）
 // ウェブの画面（src/modes/phone/native/bridge.ts）が読み、ウェブの入れ物（IndexedDB）に入れて Mac へ送ったら消す。
 // アプリが落ちても、書いたところまでは残り、次に開いたときにウェブの画面が入れる
 import Foundation
@@ -14,9 +14,9 @@ enum RunFiles {
     return u
   }()
 
-  // 記録の id は phone-log-<数字> だけを受け付ける（ウェブの画面から来た名前でほかの場所を読まないように）
+  // 記録の id は phone-log-<数字>（腰スマホ）と sensor-log-<数字>（センサーラン）だけを受け付ける（ウェブの画面から来た名前でほかの場所を読まないように）
   static func safe(_ id: String) -> Bool {
-    id.range(of: "^phone-log-[0-9]{1,20}$", options: .regularExpression) != nil
+    id.range(of: "^(phone|sensor)-log-[0-9]{1,20}$", options: .regularExpression) != nil
   }
 
   static func safeFile(_ name: String) -> Bool {

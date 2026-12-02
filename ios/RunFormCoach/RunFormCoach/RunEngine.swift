@@ -103,7 +103,14 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     self.ctx = ctx
   }
 
-  private var now: Double { ProcessInfo.processInfo.systemUptime }
+  // シミュレータの確かめ用の作り物の値（Debug で作ったアプリで、起動の引数 -fakeMotion YES のときだけ）
+  #if DEBUG
+  private static let fakeMotion = UserDefaults.standard.bool(forKey: "fakeMotion")
+  #else
+  private static let fakeMotion = false
+  #endif
+
+  private var now: Double { AppClock.now } // アプリを開いてからの秒（AppClock.swift。端末の起動からの秒は記録に入れない）
 
   // アプリの様子の変わり目を、走りの記録の events に残す
   func note(_ text: String) {
@@ -154,15 +161,19 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     gpsError = nil
     check?(["ev": "start", "logId": id, "where": where_, "sim": sim ?? NSNull()])
 
-    // 位置情報：アプリを後ろで起こしておくため（と、外の走りの速さ）。「使用中のみ許可」で、画面を消しても続く（試しのアプリで確かめた）
-    loc.desiredAccuracy = kCLLocationAccuracyBest
-    loc.activityType = .fitness
-    loc.pausesLocationUpdatesAutomatically = false
-    if loc.authorizationStatus == .notDetermined { loc.requestWhenInUseAuthorization() }
-    if loc.authorizationStatus == .denied || loc.authorizationStatus == .restricted { gpsError = 1 }
-    loc.allowsBackgroundLocationUpdates = true
-    loc.showsBackgroundLocationIndicator = true
-    loc.startUpdatingLocation()
+    // 位置情報：外の走りの速さと、画面を消しても続けるため。「使用中のみ許可」で、画面を消しても続く（試しのアプリで確かめた）。
+    // トレッドミル（/lab/ の腰スマホ）では速さに使わず、画面を消しても続けるためだけに使うので、テスト用に作ったアプリ（RFCShowLab）だけ。
+    // 出すアプリでは外の走りだけ（後ろで動く機能を本来の目的＝運動の記録だけに使う。App Store の 2.5.4。docs/ios-appstore.md）
+    if where_ == "outdoor" || WebHost.showLab {
+      loc.desiredAccuracy = kCLLocationAccuracyBest
+      loc.activityType = .fitness
+      loc.pausesLocationUpdatesAutomatically = false
+      if loc.authorizationStatus == .notDetermined { loc.requestWhenInUseAuthorization() }
+      if loc.authorizationStatus == .denied || loc.authorizationStatus == .restricted { gpsError = 1 }
+      loc.allowsBackgroundLocationUpdates = true
+      loc.showsBackgroundLocationIndicator = true
+      loc.startUpdatingLocation()
+    }
 
     // 動きのセンサー（模擬データのときは使わない。計算の側が流し込む）
     if sim == nil {
@@ -173,10 +184,10 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
         oq.underlyingQueue = motionQ
         motion.startDeviceMotionUpdates(to: oq) { [weak self] m, _ in
           guard let self, let m else { return }
-          self.add(t: m.timestamp, x: m.userAcceleration.x + m.gravity.x, y: m.userAcceleration.y + m.gravity.y, z: m.userAcceleration.z + m.gravity.z,
+          self.add(t: AppClock.since(m.timestamp), x: m.userAcceleration.x + m.gravity.x, y: m.userAcceleration.y + m.gravity.y, z: m.userAcceleration.z + m.gravity.z,
                    gx: m.rotationRate.x, gy: m.rotationRate.y, gz: m.rotationRate.z)
         }
-      } else if UserDefaults.standard.bool(forKey: "fakeMotion") {
+      } else if Self.fakeMotion {
         // シミュレータの確かめ用：作り物の値（3Hz の上下＝ピッチ180。試しのアプリと同じ）
         let t = DispatchSource.makeTimerSource(queue: motionQ)
         t.schedule(deadline: .now(), repeating: .milliseconds(10))

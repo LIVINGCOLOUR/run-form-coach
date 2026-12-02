@@ -1,4 +1,4 @@
-// ランフォームコーチの iPhone アプリ（腰スマホのモード）。作り方と確かめ方は docs/ios-app.md
+// ランフォームコーチの iPhone アプリ（腰スマホ・トレッドミル・センサーラン）。作り方と確かめ方は docs/ios-app.md
 //   画面：今のウェブのアプリをアプリの中で開く（WebHost）
 //   計算：腰スマホの PhoneRun を JavaScriptCore で動かす（RunEngine）
 //   声・メトロノーム：ネイティブの音（Sound）
@@ -9,6 +9,10 @@ import WebKit
 @main
 struct RunFormCoachApp: App {
   @StateObject private var host = WebHost()
+
+  init() {
+    _ = AppClock.base // 記録の時計の 0 を、アプリを開いたときにする（AppClock.swift）
+  }
 
   var body: some Scene {
     WindowGroup {

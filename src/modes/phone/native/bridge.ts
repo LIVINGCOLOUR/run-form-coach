@@ -1,4 +1,6 @@
-import { PHONE_LOGS, writeLogChunk } from '../../../core/storage'
+import { PHONE_LOGS, SENSOR_LOGS, writeLogChunk } from '../../../core/storage'
+import type { RunLog } from '../../../core/types'
+import { sensorLogPayload } from '../../sensor/runLog'
 import { loadSettings } from '../../../core/storage'
 import { queueUpload } from '../../../core/upload/uploads'
 import type { LogChunk } from '../../../core/logChunks'
@@ -26,6 +28,21 @@ export function nativeHost(): Handler | null {
   return w.webkit?.messageHandlers?.rfc ?? null
 }
 
+// アプリの側が、ページを開く前に入れておく値（WebHost.swift の WKUserScript。window.__rfcApp）
+//   lab：テスト用のページ /lab/ への入り口をホームに出すか（開発用に作ったアプリだけ true。App Store に出すアプリは false）
+export interface AppInfo {
+  lab: boolean
+}
+export function appInfo(): AppInfo | null {
+  if (typeof window === 'undefined') return null
+  return (window as unknown as { __rfcApp?: AppInfo }).__rfcApp ?? null
+}
+
+// アプリの側への頼み（センサーランの sensor/native/bridge.ts も使う）
+export async function nativeCall<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  return call<T>(cmd, args)
+}
+
 async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   const h = nativeHost()
   if (!h) throw new Error('アプリの中ではありません')
@@ -35,6 +52,9 @@ async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise
 // アプリの側から届く知らせ（window.__rfcNative.on(種類, 中身)）
 type Listener = (payload: unknown) => void
 const listeners = new Map<string, Set<Listener>>()
+export function onNative(type: string, f: Listener): () => void {
+  return on(type, f)
+}
 function on(type: string, f: Listener): () => void {
   let s = listeners.get(type)
   if (!s) listeners.set(type, (s = new Set()))
@@ -50,7 +70,7 @@ if (typeof window !== 'undefined' && nativeHost()) {
     },
     // アプリの側の確かめ用（起動の引数 -selfcheck）：ウェブの入れ物に入った記録を、Mac へ送るのと同じ中身（{ log, session } の JSON）で返す
     logText: async (logId: string): Promise<string | null> => {
-      const p = await phoneLogPayload(logId)
+      const p = logId.startsWith('sensor-log-') ? await sensorLogPayload(logId) : await phoneLogPayload(logId)
       if (!p || !('pieces' in p)) return null
       let text = ''
       for await (const x of p.pieces(0)) text += x
@@ -61,6 +81,7 @@ if (typeof window !== 'undefined' && nativeHost()) {
 
 // アプリの側で走っている走り（ウェブの画面が開き直されたとき、走る画面に戻るため）
 export interface NativeActive {
+  mode?: 'sensor' // センサーランのとき（SensorEngine.swift）。なければ腰スマホ
   where: PhoneWhere
   kind?: PhoneKind
   sim?: number
@@ -122,6 +143,21 @@ async function doImport(): Promise<Map<string, string | undefined>> {
     try {
       const metaText = await call<string | null>('read', { logId: r.logId, file: 'meta' })
       if (!metaText) continue
+      // センサーラン（SensorEngine.swift）：記録だけ（結果の session はない）。入れ物は SENSOR_LOGS
+      if (r.logId.startsWith('sensor-log-')) {
+        const meta = JSON.parse(metaText) as RunLog
+        meta.recording = false
+        const n = meta.chunks?.n ?? 0
+        for (let k = 0; k < n; k++) {
+          const c = await call<string | null>('read', { logId: r.logId, file: `chunk-${k}` })
+          if (c) await writeLogChunk(meta, JSON.parse(c) as LogChunk, SENSOR_LOGS)
+        }
+        await writeLogChunk(meta, null, SENSOR_LOGS)
+        queueUpload('sensor', meta.id, meta.startedAt)
+        await call('imported', { logId: r.logId })
+        done.set(r.logId, undefined)
+        continue
+      }
       const meta = JSON.parse(metaText) as PhoneLog
       // アプリが落ちて、終わりを書けなかった走り：書けたところまでを、走り終わった記録として入れる
       meta.recording = false

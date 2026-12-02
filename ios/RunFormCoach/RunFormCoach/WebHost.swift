@@ -8,37 +8,97 @@ import SwiftUI
 import UIKit
 import WebKit
 
-final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
   let webView: WKWebView
   let engine: RunEngine
+  let sensorEngine: SensorEngine // センサーラン（画面を消しても続ける）
   private let scheme: AppScheme
   private let selfcheck: SelfCheck?
 
   static let webRoot = Bundle.main.resourceURL!.appendingPathComponent("web", isDirectory: true)
+  // テスト用のページ /lab/ をアプリの中で開けるようにするか（Info.plist の RFCShowLab。build.sh で作ったアプリだけ YES、App Store に出すアプリは NO）
+  static let showLab: Bool = {
+    let v = Bundle.main.object(forInfoDictionaryKey: "RFCShowLab")
+    return (v as? Bool) ?? ((v as? String)?.uppercased() == "YES")
+  }()
 
   override init() {
     let d = UserDefaults.standard
+    // 確かめ用の起動の引数（-selfcheck・-replay・-autostart・-page など）は、Debug で作ったアプリ（シミュレータ）だけで読む。出すアプリには入れない
+    #if DEBUG
     selfcheck = d.bool(forKey: "selfcheck") ? SelfCheck() : nil
+    #else
+    selfcheck = nil
+    #endif
     let origin = (Bundle.main.object(forInfoDictionaryKey: "RFCApiOrigin") as? String) ?? "https://run-form-coach.vercel.app"
     scheme = AppScheme(webRoot: Self.webRoot, apiOrigin: origin)
+    // シミュレータでは、記録を送る口（/api/…）を止めておく（/lab/ を開くと、本物の送り先へ記録を送るため。docs/ios-app.md の罠）。
+    // 中継を確かめるとき（-checkProxy YES）か、-allowApi YES のときだけ通す
+    #if targetEnvironment(simulator)
+    scheme.blockApi = !(d.bool(forKey: "checkProxy") || d.bool(forKey: "allowApi"))
+    #endif
+    scheme.checkFiles = selfcheck != nil
     engine = RunEngine(webRoot: Self.webRoot)
+    sensorEngine = SensorEngine(webRoot: Self.webRoot, sound: engine.sound)
     let cfg = WKWebViewConfiguration()
     cfg.setURLSchemeHandler(scheme, forURLScheme: AppScheme.name)
     cfg.applicationNameForUserAgent = "RunFormCoachApp/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")"
     cfg.allowsInlineMediaPlayback = true
     cfg.websiteDataStore = .default()
+    // ページを開く前に入れておく値（src/modes/phone/native/bridge.ts の appInfo）
+    let info = "window.__rfcApp = { lab: \(Self.showLab ? "true" : "false") };"
+    cfg.userContentController.addUserScript(WKUserScript(source: info, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    cfg.userContentController.addUserScript(WKUserScript(source: Self.wakeLockShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。ble.ts・heart.ts より先に入れる
+    if let bt = try? String(contentsOf: Self.webRoot.appendingPathComponent("bt-shim.js"), encoding: .utf8) {
+      cfg.userContentController.addUserScript(WKUserScript(source: bt, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+    // 動画（カメラ・スロー分析）は、押さなくても音なしで流せるように
+    cfg.mediaTypesRequiringUserActionForPlayback = []
     webView = WKWebView(frame: .zero, configuration: cfg)
     super.init()
     cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "rfc")
     webView.navigationDelegate = self
+    webView.uiDelegate = self
     webView.isOpaque = false
     webView.backgroundColor = UIColor(red: 10 / 255, green: 12 / 255, blue: 14 / 255, alpha: 1)
     webView.scrollView.backgroundColor = webView.backgroundColor
-    if #available(iOS 16.4, *) { webView.isInspectable = true }
+    #if DEBUG
+    if #available(iOS 16.4, *) { webView.isInspectable = true } // Mac の Safari から中を見る（Debug だけ）
+    #endif
     engine.check = selfcheck.map { c in { e in c.write(e) } }
+    sensorEngine.check = engine.check
+    sensorEngine.push = { [weak self] type, json in self?.push(type, json) }
     engine.push = { [weak self] type, json in self?.push(type, json) }
 
-    // 確かめ用（シミュレータ）：-replay <ファイル>（書類のフォルダの中の名前でもよい）、-autostart <種類> -autoWhere <場所> -autoSim <倍>、-autostopSec <秒>
+    // センサー・心拍計（BLEHub）：ウェブの画面への知らせは、値を 16ms ずつまとめて渡す。画面を消している間は値を渡さない
+    // （ウェブの画面の JS は2秒に1回しか動かず、その間の受け手はいない。画面を消して走るセンサーランは JavaScriptCore の側が受ける）
+    let ble = BLEHub.shared
+    ble.add(BLEClient(name: "web", batch: 0.016) { [weak self] json in
+      DispatchQueue.main.async { self?.webView.evaluateJavaScript("window.__rfcBt && window.__rfcBt.recv(\(json))", completionHandler: nil) }
+    })
+    ble.presentPicker = { [weak self] picker in self?.present(picker) }
+    if let c = selfcheck { ble.note = { c.write(["ev": "ble", "text": $0]) } }
+    let nc = NotificationCenter.default
+    nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in ble.setPaused("web", true) }
+    nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in ble.setPaused("web", false) }
+
+    #if DEBUG
+    debugLaunch(d)
+    #endif
+
+    // 開くページ：前に開いていたページ（ふつうのアプリ / か、テスト用のページ /lab/）。Debug では起動の引数 -page で決めてもよい
+    #if DEBUG
+    let page = d.string(forKey: "page") ?? d.string(forKey: "lastPage") ?? "/"
+    #else
+    let page = d.string(forKey: "lastPage") ?? "/"
+    #endif
+    webView.load(URLRequest(url: URL(string: "\(AppScheme.name)://localhost\(page == "/lab/" && Self.showLab ? "/lab/" : "/")")!))
+  }
+
+  #if DEBUG
+  // 確かめ用（シミュレータ）：-replay <ファイル>（書類のフォルダの中の名前でもよい）、-autostart <種類> -autoWhere <場所> -autoSim <倍>、-autostopSec <秒>
+  private func debugLaunch(_ d: UserDefaults) {
     if let path = d.string(forKey: "replay") {
       let u = path.hasPrefix("/") ? URL(fileURLWithPath: path) : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(path)
       if let text = try? String(contentsOf: u, encoding: .utf8) {
@@ -49,13 +109,21 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       }
     }
     if let a = d.string(forKey: "autostart") {
-      // 起動の引数で JSON を渡すと設定の値として読まれてしまうので、短い名前で受ける：run（ふつう）・lab（答えつきの記録）・labonly（付け方だけ）・test・practice
+      // 起動の引数で JSON を渡すと設定の値として読まれてしまうので、短い名前で受ける：run（ふつう）・lab（答えつきの記録）・labonly（付け方だけ）・test・practice・sensor（センサーラン）
       let kinds: [String: Any] = [
         "lab": ["kind": "drill", "drill": ["version": "lab", "extra": false]],
         "labonly": ["kind": "drill", "drill": ["version": "lab", "extra": false, "mount": "only"]],
         "test": ["kind": "test"],
         "practice": ["kind": "practice", "plan": ["n": 1, "base": NSNull()]],
       ]
+      if a == "sensor" {
+        // センサーラン（シミュレータには Bluetooth がないので、センサーなし。腰のスマホの値は -fakeMotion YES で作り物）
+        let r = sensorEngine.start(["userAgent": "RunFormCoachApp-autostart", "storage": "{}"])
+        selfcheck?.write(["ev": "autostart", "kind": a, "result": r])
+        let n = d.integer(forKey: "autostopSec")
+        if n > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(n)) { [weak self] in self?.sensorEngine.stop() } }
+        return
+      }
       var o: [String: Any] = ["where": d.string(forKey: "autoWhere") ?? "treadmill", "userAgent": "RunFormCoachApp-autostart"]
       if let k = kinds[a] { o["kind"] = k }
       let sim = d.double(forKey: "autoSim")
@@ -65,45 +133,161 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       let n = d.integer(forKey: "autostopSec")
       if n > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(n)) { [weak self] in self?.engine.stop() } }
     }
-
-    // 開くページ：前に開いていたページ（ふつうのアプリ / か、テスト用のページ /lab/）。起動の引数 -page で決めてもよい
-    let page = d.string(forKey: "page") ?? d.string(forKey: "lastPage") ?? "/"
-    webView.load(URLRequest(url: URL(string: "\(AppScheme.name)://localhost\(page == "/lab/" ? "/lab/" : "/")")!))
   }
+  #endif
 
   private func push(_ type: String, _ json: String) {
     let js = "window.__rfcNative && window.__rfcNative.on(\"\(type)\", \(json))"
     webView.evaluateJavaScript(js, completionHandler: nil)
-    if type == "finished" { selfcheck?.write(["ev": "push", "type": type, "payload": json]) }
+    if type == "finished" || type == "sensorFinished" { selfcheck?.write(["ev": "push", "type": type, "payload": json]) }
   }
 
   // MARK: ウェブの画面からの頼み
 
   func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
     guard let b = message.body as? [String: Any], let cmd = b["cmd"] as? String else { return replyHandler(nil, "bad message") }
-    selfcheck?.write(["ev": "web", "cmd": cmd, "args": b.filter { $0.key != "cmd" && $0.key != "userAgent" }])
+    if cmd != "bt" { selfcheck?.write(["ev": "web", "cmd": cmd, "args": b.filter { !["cmd", "userAgent", "storage"].contains($0.key) }]) }
     switch cmd {
     case "start":
       replyHandler(engine.start(b), nil)
     case "stop":
       engine.stop()
       replyHandler(true, nil)
+    case "sensorStart":
+      replyHandler(sensorEngine.start(b), nil)
+    case "sensorStop":
+      sensorEngine.stop()
+      replyHandler(true, nil)
+    case "sensorBelt":
+      sensorEngine.setBelt(b["kmh"] as? Double)
+      replyHandler(true, nil)
     case "active":
-      replyHandler(engine.activeInfo ?? NSNull(), nil)
+      // 走っている走り（腰スマホか、センサーラン mode: 'sensor'）。ウェブの画面が開き直されたとき、走る画面に戻るため
+      replyHandler(engine.activeInfo ?? sensorEngine.activeInfo ?? NSNull(), nil)
     case "runs":
-      replyHandler(engine.runs(), nil)
+      let cur = [engine.activeInfo?["logId"], sensorEngine.activeInfo?["logId"]].compactMap { $0 as? String }
+      replyHandler(RunFiles.list().map { ["logId": $0, "active": cur.contains($0)] }, nil)
     case "read":
       let id = b["logId"] as? String ?? ""
       let file = b["file"] as? String ?? ""
       replyHandler(RunFiles.read(id, file) ?? NSNull(), nil)
+    case "bt":
+      BLEHub.shared.handle("web", b)
+      replyHandler(true, nil)
+    case "awake":
+      // 画面が消えないようにする（navigator.wakeLock の代わり。カメラ版・センサーランの走る画面）
+      UIApplication.shared.isIdleTimerDisabled = (b["on"] as? Bool) ?? false
+      replyHandler(true, nil)
     case "imported":
       let id = b["logId"] as? String ?? ""
-      engine.imported(id)
+      if (sensorEngine.activeInfo?["logId"] as? String) != id { engine.imported(id) }
       replyHandler(true, nil)
       if let c = selfcheck { c.afterImport(id, webView: webView) }
     default:
       replyHandler(nil, "unknown cmd \(cmd)")
     }
+  }
+
+  // App Store に出すアプリでは、テスト用のページ /lab/ を開かない（テストの機能をふつうのアプリに出さない決まり）
+  // 外のリンク（/theory/ の論文の doi.org・連絡先など）は、アプリの中で開かず Safari などで開く（アプリの画面がブラウザのようにならないように）
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    guard let u = action.request.url else { return decisionHandler(.allow) }
+    if u.scheme == AppScheme.name {
+      if !Self.showLab, u.path.hasPrefix("/lab") { return decisionHandler(.cancel) }
+      return decisionHandler(.allow)
+    }
+    if ["about", "blob", "data"].contains(u.scheme ?? "") { return decisionHandler(.allow) }
+    if action.targetFrame?.isMainFrame != false { UIApplication.shared.open(u) }
+    decisionHandler(.cancel)
+  }
+
+  // target="_blank"・window.open：同じく外で開く
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    if let u = action.request.url, u.scheme != AppScheme.name { UIApplication.shared.open(u) }
+    return nil
+  }
+
+  // MARK: alert・confirm・prompt（アプリの中のウェブの画面は、受け手がないと何も出さずに閉じたことになる）
+
+  private var presenter: UIViewController? {
+    let win = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+    var vc = win?.rootViewController
+    while let p = vc?.presentedViewController { vc = p }
+    return vc
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    guard let vc = presenter else { return completionHandler() }
+    let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+    vc.present(a, animated: true)
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    guard let vc = presenter else { return completionHandler(false) }
+    let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    a.addAction(UIAlertAction(title: "キャンセル", style: .cancel) { _ in completionHandler(false) })
+    a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+    vc.present(a, animated: true)
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+    guard let vc = presenter else { return completionHandler(nil) }
+    let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+    a.addTextField { $0.text = defaultText }
+    a.addAction(UIAlertAction(title: "キャンセル", style: .cancel) { _ in completionHandler(nil) })
+    a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(a.textFields?.first?.text ?? "") })
+    vc.present(a, animated: true)
+  }
+
+  // MARK: カメラと動きのセンサーの許可（自分のページ rfcapp://localhost だけ。iPhone の許可の画面は、それとは別に初めの1回出る）
+
+  private static func ours(_ o: WKSecurityOrigin) -> Bool { o.protocol == AppScheme.name && o.host == "localhost" }
+
+  func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    // カメラだけ（声は録らない。detector.ts の openCamera は audio: false）
+    decisionHandler(Self.ours(origin) && type == .camera ? .grant : .deny)
+  }
+
+  func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    // カメラ版の iPhone の傾き（camera/gravity.ts）
+    decisionHandler(Self.ours(origin) ? .grant : .deny)
+  }
+
+  // navigator.wakeLock の差し替え（ウェブのコード core/wake.ts・camera/screens/Live.tsx をそのまま使うため）。
+  // アプリの中のウェブの画面にも navigator.wakeLock はあるが、効くかを確かめていないので、確かな isIdleTimerDisabled（アプリの側）に置き換える
+  static let wakeLockShim = """
+  (function () {
+    if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.rfc)) return;
+    var held = 0;
+    var send = function (on) { try { window.webkit.messageHandlers.rfc.postMessage({ cmd: 'awake', on: on }); } catch (e) {} };
+    var request = function (type) {
+      held++; send(true);
+      var s = { type: type || 'screen', released: false, onrelease: null,
+        addEventListener: function () {}, removeEventListener: function () {},
+        release: function () { if (!s.released) { s.released = true; held = Math.max(0, held - 1); if (!held) send(false); } return Promise.resolve(); } };
+      return Promise.resolve(s);
+    };
+    try { Object.defineProperty(navigator, 'wakeLock', { value: { request: request, __rfcApp: true }, configurable: true }); } catch (e) {}
+  })();
+  """
+
+  // 選ぶ画面（BLEPicker）を出す。前の選ぶ画面が閉じている途中なら、閉じ終わってから
+  private func present(_ picker: BLEPicker, tries: Int = 0) {
+    guard let vc = presenter else { return picker.close() }
+    if vc.isBeingDismissed || vc.presentingViewController?.isBeingDismissed == true || vc is UINavigationController && (vc as! UINavigationController).topViewController is BLEPicker {
+      if tries < 10 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.present(picker, tries: tries + 1) } }
+      return
+    }
+    let nav = UINavigationController(rootViewController: picker)
+    nav.modalPresentationStyle = .pageSheet
+    vc.present(nav, animated: true)
+  }
+
+  // ページを開き直した：前のページがつないでいたセンサーを手放す（ブラウザでページを開き直すと切れるのと同じ。
+  // 新しいページの ble.ts が覚えている機器につなぎ直す。画面を消して走っているセンサーランがつないでいるものは切らない）
+  func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    BLEHub.shared.release("web")
   }
 
   // 開いたページを覚える（次に開いたとき同じページで開く）
@@ -126,6 +310,8 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
   private let webRoot: URL
   private let apiOrigin: String
   private var stopped = Set<ObjectIdentifier>()
+  var blockApi = false // シミュレータ：/api/… を通さない（WebHost の init）
+  var checkFiles = false // 確かめ用：/__check/<名前> で書類のフォルダのファイルを返す（-selfcheck のときだけ）
 
   init(webRoot: URL, apiOrigin: String) {
     self.webRoot = webRoot.standardizedFileURL
@@ -134,7 +320,8 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
 
   func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
     guard let url = task.request.url else { return fail(task, 400) }
-    if url.path.hasPrefix("/api/") { return proxy(task, url) }
+    if url.path.hasPrefix("/api/") { return blockApi ? fail(task, 503) : proxy(task, url) }
+    if checkFiles, url.path.hasPrefix("/__check/") { return checkFile(task, url) }
     var rel = url.path
     if rel.hasSuffix("/") { rel += "index.html" }
     var file = webRoot.appendingPathComponent(String(rel.drop(while: { $0 == "/" }))).standardizedFileURL
@@ -152,6 +339,18 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
 
   func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
     stopped.insert(ObjectIdentifier(task))
+  }
+
+  // 確かめ用：書類のフォルダのファイル（名前だけ。フォルダの外は読まない）
+  private func checkFile(_ task: WKURLSchemeTask, _ url: URL) {
+    let name = url.lastPathComponent
+    guard name.range(of: "^[A-Za-z0-9._-]{1,80}$", options: .regularExpression) != nil else { return fail(task, 403) }
+    let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+    guard let data = try? Data(contentsOf: f) else { return fail(task, 404) }
+    let res = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": Self.mime(f.pathExtension), "Content-Length": String(data.count)])!
+    task.didReceive(res)
+    task.didReceive(data)
+    task.didFinish()
   }
 
   private func fail(_ task: WKURLSchemeTask, _ code: Int) {
@@ -270,6 +469,72 @@ final class SelfCheck {
   // -checkProxy YES：記録を送る口（/api/upload）への中継を、何も書き込まない頼みで確かめる。
   // テスト期間の鍵で、中身が空の頼みを送る。中身が届けば 400 bad type、届かなければ 400 bad body
   func pageLoaded(_ webView: WKWebView) {
+    let d = UserDefaults.standard
+    // -probe YES：アプリの中のウェブの画面で、カメラなどの口があるか（本物のカメラは開かない）
+    if d.bool(forKey: "probe") {
+      let js = """
+      const c = document.createElement('canvas');
+      return JSON.stringify({ path: location.pathname, secure: window.isSecureContext, gum: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+        wakeLock: !!navigator.wakeLock, wakeShim: !!(navigator.wakeLock && navigator.wakeLock.__rfcApp), dme: typeof DeviceMotionEvent,
+        dmePerm: typeof (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission), bt: !!navigator.bluetooth, btShim: !!(navigator.bluetooth && navigator.bluetooth.__rfcApp),
+        wasm: typeof WebAssembly, webgl2: !!c.getContext('webgl2'), rvfc: 'requestVideoFrameCallback' in HTMLVideoElement.prototype, app: window.__rfcApp || null })
+      """
+      webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] r in
+        switch r {
+        case let .success(v): self?.write(["ev": "probe", "result": "\(v)"])
+        case let .failure(e): self?.write(["ev": "probe", "error": e.localizedDescription])
+        }
+      }
+    }
+    // -panelCheck YES：confirm() がネイティブの確かめの画面で出るか（画面を撮って見る）
+    if d.bool(forKey: "panelCheck") {
+      webView.evaluateJavaScript("setTimeout(function(){ window.__panel = confirm('確かめ：この画面が出れば confirm が動いています') }, 500)", completionHandler: nil)
+    }
+    // -fileCheck YES：/lab/ の「Mac から前の記録を取り込む」のファイルの入れ口（1つ目の input[type=file]）を押して、iPhone の選ぶ画面が出るか（画面を撮って見る）
+    if d.bool(forKey: "fileCheck"), webView.url?.path.hasPrefix("/lab") == true {
+      webView.evaluateJavaScript("setTimeout(function(){ var i = document.querySelector('input[type=file]:not([accept])'); if (i) i.click() }, 800)", completionHandler: nil)
+    }
+    // -btCheck YES：navigator.bluetooth の代わりが、ネイティブ（BLEHub）まで届いて返事が戻るか（シミュレータには Bluetooth がないので、断られ方を見る）
+    if d.bool(forKey: "btCheck") {
+      let js = """
+      const r = { shim: !!(navigator.bluetooth && navigator.bluetooth.__rfcApp) };
+      try { r.devices = (await navigator.bluetooth.getDevices()).length } catch (e) { r.devErr = e.name + ': ' + e.message }
+      try { await navigator.bluetooth.requestDevice({ filters: [{ services: ['0000ffe0-0000-1000-8000-00805f9b34fb'] }] }); r.req = 'ok' } catch (e) { r.reqErr = e.name + ': ' + e.message }
+      return JSON.stringify(r)
+      """
+      webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] r in
+        switch r {
+        case let .success(v): self?.write(["ev": "btCheck", "result": "\(v)"])
+        case let .failure(e): self?.write(["ev": "btCheck", "error": e.localizedDescription])
+        }
+      }
+    }
+    // -slowCheck <書類のフォルダの動画> / -videoCheck <動画>：/lab/ の「スロー動画」「動画で試す」の入れ口（1つ目・2つ目の動画の入れ口）に、その動画を入れる。
+    // 骨格の推定（mediapipe とモデル）がアプリの中で動くかを、カメラなしで確かめる。結果は画面の文字を秒ごとに書く
+    for (key, nth) in [("slowCheck", 0), ("videoCheck", 1)] {
+      guard let name = d.string(forKey: key), webView.url?.path.hasPrefix("/lab") == true else { continue }
+      let js = """
+      const b = await (await fetch('/__check/' + name)).blob();
+      const f = new File([b], name, { type: 'video/mp4' });
+      const input = document.querySelectorAll('input[type=file][accept^="video"]')[nth];
+      if (!input) return 'no input';
+      const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'set ' + b.size;
+      """
+      webView.callAsyncJavaScript(js, arguments: ["name": name, "nth": nth], in: nil, in: .page) { [weak self] r in
+        switch r {
+        case let .success(v): self?.write(["ev": key, "result": "\(v)"])
+        case let .failure(e): self?.write(["ev": key, "error": e.localizedDescription])
+        }
+      }
+      let secs = d.integer(forKey: "checkSec") > 0 ? d.integer(forKey: "checkSec") : 60
+      for k in stride(from: 5, through: secs, by: 5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(k)) { [weak self, weak webView] in
+          webView?.evaluateJavaScript("document.body.innerText.slice(0, 600)") { v, _ in self?.write(["ev": "\(key):text", "sec": k, "text": "\(v ?? "")"]) }
+        }
+      }
+    }
     guard UserDefaults.standard.bool(forKey: "checkProxy"), !proxyChecked else { return }
     proxyChecked = true
     let js = "const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': 'application/json', 'x-upload-key': 'run' }, body: '{}' }); return r.status + ' ' + (await r.text())"

@@ -59,6 +59,8 @@ final class Sound: NSObject, AVAudioPlayerDelegate {
 
   // 声を話している間か（言い終えて1秒まで）
   var busy: Bool { now < busyUntil }
+  // 話している・待たせている言葉がある（core/voice.ts の voicePending と同じ。センサーランの立ち方は、言い終えてから測る）
+  var pending: Bool { busy || !queue.isEmpty }
 
   func activate() -> String? {
     do {

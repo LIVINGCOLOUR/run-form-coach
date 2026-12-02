@@ -1,100 +1,137 @@
-# iPhone アプリ（腰スマホのモード）
+# iPhone アプリ
 
-腰スマホのモードを iPhone アプリにしたもの（`ios/RunFormCoach/`）。ウエストポーチに入れて画面を消しても、測る・声をかける・記録するが続くように作った。
-作り方は、試しのアプリ（`docs/ios-spike.md`。本人の iPhone 12 mini で画面を消して53分、Core Motion・JavaScriptCore・ネイティブの音が続いた）の結果で決めた。
-
-対象は腰スマホのモードだけ（ふつうの走り・ピッチを上げる練習・フォームのテスト、`/lab/` の答えつきの記録〔付け方の区間「続ける」「付け方だけ」も〕・崩しの撮影・模擬データで試す）。
-カメラ版とセンサー（Web Bluetooth）は、アプリの中ではまだ使えない（アプリのホームには腰スマホだけを出す）。
+ウェブのアプリ（腰スマホ・トレッドミル〔カメラ版〕・センサーラン・結果・スロー分析・フォームの見方 /theory/・テスト用のページ /lab/）を、そのまま iPhone アプリにしたもの（`ios/RunFormCoach/`）。App Store に出す前提で作っている（出すまでに要ることは `docs/ios-appstore.md`）。
+腰スマホとセンサーランは、画面を消してウエストポーチに入れても、測る・声・振動・記録が続く。
+作り方は、試しのアプリ（`docs/ios-spike.md`。本人の iPhone 12 mini で画面を消して53分、Core Motion・JavaScriptCore・ネイティブの音が続き、ウェブの画面の JS は2秒に1回に落ち、Web Audio は鳴らなかった）の結果で決めた。
 
 ## 中身
 
 | 役 | どこで動くか | ファイル |
 |---|---|---|
-| 画面 | 今のウェブのアプリ（`npm run build` の束から、カメラ版の重いもの mediapipe・models と紹介動画 promo を除いたもの）を、アプリの中のウェブの画面で開く。電波のない外でも開ける。`rfcapp://localhost/…` から読み込む | `RunFormCoach/WebHost.swift`（`AppScheme`） |
-| 計算 | 腰スマホの `PhoneRun` と見回り（`src/modes/phone/loop.ts`）を、ウェブの画面の外の JS（JavaScriptCore）で動かす。`src/modes/phone/native/core.ts` を1つの JS（`web/phone-core.js`）に束ねたもの | `RunFormCoach/RunEngine.swift`、`js/vite.config.mjs` |
-| 値 | Core Motion を 100Hz で頼み、0.1秒ごとに計算へ渡す（加速度は g × −9.80665、角速度は rad/s。試しのアプリと同じ）。位置情報の速さも渡す（外のとき） | `RunEngine.swift` |
-| 声 | 計算が出した言葉を、音声ファイル（`public/voices/female/<id>.m4a`。id は `src/core/phrases.ts` の `phraseId` を計算の側で引く）でネイティブに鳴らす。ファイルがない言葉は端末の読み上げ。重ねない・1秒あける・待たせるのは3つまで（`src/core/voice.ts` と同じ決まり） | `RunFormCoach/Sound.swift` |
-| メトロノーム | ネイティブで拍の音を作って鳴らす（音の高さ・長さ・大きさは `src/core/params.ts` の `METRONOME` を計算の側から受け取る）。声の間は止め、数え残しは声のあとに続ける | `Sound.swift` |
-| 起こしておく | バックグラウンドの位置情報（自動で止めない・フィットネス・青い印を出す）と音。トレッドミルでも位置情報は使う（起こしておくため。速さには使わない） | `RunEngine.swift`、`Info.plist` |
-| 記録 | 60秒ごとに、記録のかたまりと記録の頭をアプリの中のファイルに書く（`Application Support/native-runs/<記録の id>/`）。落ちても、そこまでは残る | `RunFormCoach/RunFiles.swift` |
-| 送る | 走り終わったら、ウェブの画面がファイルを読み、ウェブと同じ入れ物（IndexedDB）に入れ、同じしくみ（`src/core/upload/`）で Mac へ送る。`/api/upload` はアプリが公開先（`Info.plist` の `RFCApiOrigin`）へ中継する。落ちた走りは、次に開いたときに入れる | `src/modes/phone/native/bridge.ts` |
+| 画面 | 今のウェブのアプリ（`npm run build` の束から、紹介動画 promo を除いたもの。カメラ版の mediapipe・モデルも入れる）を、アプリの中のウェブの画面で開く。電波のない外でも開ける。`rfcapp://localhost/…` から読み込む | `RunFormCoach/WebHost.swift`（`AppScheme`） |
+| 腰スマホの計算 | `PhoneRun` と見回り（`src/modes/phone/loop.ts`）を、ウェブの画面の外の JS（JavaScriptCore）で動かす（`web/phone-core.js`。`src/modes/phone/native/core.ts`） | `RunFormCoach/RunEngine.swift` |
+| センサーランの計算 | `SensorRunner`・`SensorRunLog`・`ble.ts`・`heart.ts` をそのまま JavaScriptCore で動かす（`web/sensor-core.js`。`src/modes/sensor/native/core.ts`）。走りごとに新しい JS の場所を作り、ブラウザにある時計・localStorage・base64 などは前置き（`js/jsc-prelude.js`）で入れる | `RunFormCoach/SensorEngine.swift` |
+| センサー・心拍計 | ネイティブの CoreBluetooth。ウェブの画面と JavaScriptCore には `navigator.bluetooth` の代わり（`src/modes/sensor/native/btShim.ts`。ウェブの画面には `web/bt-shim.js` をページを開く前に入れる）を入れ、`ble.ts`・`heart.ts` は変えずに動く。くわしくは `docs/sensor-mode.md` の「iPhone アプリの中で」 | `RunFormCoach/BLEHub.swift` |
+| カメラ（トレッドミル） | ウェブの画面の中で、ウェブと同じ（`docs/camera-mode.md` の「iPhone アプリの中で」）。カメラ・傾きセンサーの許可は自分のページにだけ出す。画面が消えないようにするのはアプリの側 | `WebHost.swift`（`WKUIDelegate`・`wakeLockShim`） |
+| 値 | Core Motion を 100Hz で頼み、0.1秒ごとに計算へ渡す（加速度は g × −9.80665、角速度は rad/s）。位置情報は速さ・高さ・誤差だけ（腰スマホの計算は緯度・経度も受けるが記録に書かない） | `RunEngine.swift`・`SensorEngine.swift` |
+| 時計 | 記録の時刻はアプリを開いてからの秒（ウェブの performance.now() と同じ考え）。端末の起動からの秒は記録に入れない（ふつうの時刻と並べると端末を起動した時刻が分かり、Apple の決まり 35F9.1 で端末の外に出せないため） | `RunFormCoach/AppClock.swift` |
+| 声 | 計算が出した言葉を、音声ファイル（`public/voices/female/<id>.m4a`）でネイティブに鳴らす。ファイルがない言葉は端末の読み上げ。重ねない・1秒あける・待たせるのは3つまで（`src/core/voice.ts` と同じ決まり） | `RunFormCoach/Sound.swift` |
+| メトロノーム | ネイティブで拍の音を作って鳴らす（腰スマホ。`METRONOME` を計算の側から受け取る） | `Sound.swift` |
+| 起こしておく | バックグラウンドの位置情報（外の走り）・音・Bluetooth（センサーラン） | `Info.plist` の `UIBackgroundModes` |
+| 記録 | 60秒ごとに、記録のかたまりと記録の頭をアプリの中のファイルに書く（`Application Support/native-runs/<記録の id>/`。腰スマホ `phone-log-…`・センサーラン `sensor-log-…`）。落ちても、そこまでは残る | `RunFormCoach/RunFiles.swift` |
+| 送る | 走り終わったら、ウェブの画面がファイルを読み、ウェブと同じ入れ物（IndexedDB の `PHONE_LOGS`・`SENSOR_LOGS`）に入れ、同じしくみ（`src/core/upload/`）で Mac へ送る。`/api/upload` はアプリが公開先（`Info.plist` の `RFCApiOrigin`）へ中継する。落ちた走りは、次に開いたときに入れる | `src/modes/phone/native/bridge.ts` |
 
-- ウェブの画面は、始める・終える（長押し）を頼み、1/4秒ごとに届く画面の値を出すだけ。画面を消している間は値を渡さない（ウェブの画面の JS は2秒に1回しか動かないため）。
-- アプリの中かどうかは `window.webkit.messageHandlers.rfc` があるかで見分ける（`nativeHost()`）。Safari では今までどおり、走る画面が自分で測って声を出す。
-- ウェブの走る画面の「1/4秒ごとの見回り」と画面の値は `src/modes/phone/loop.ts` に分け、ウェブとアプリの計算の両方で同じものを使う。
+- アプリの中かどうかは `window.webkit.messageHandlers.rfc` があるかで見分ける（`nativeHost()`）。Safari・Bluefy では今までどおりで、走る画面が自分で測って声を出す。
+- ホームはウェブと同じ（3つの走り方・センサーの枠・心拍計の枠）。違うのは、腰スマホとセンサーランの説明（画面を消してよい）だけ。センサーにつなぐ口（`navigator.bluetooth` の代わり）がないときは、センサーランとセンサーの枠を出さない。
+- アプリの中の腰スマホのモードでは、センサーをつないでいても使わない（腰スマホの計算だけをアプリの側で動かしているため）。
+- 走る画面（腰スマホの `PhoneLive`、センサーランの `SensorLiveApp`）は、始める・終える（長押し）を頼み、1/4秒ごとに届く画面の値を出すだけ。画面を消している間は値を渡さない（ウェブの画面の JS は2秒に1回しか動かないため）。ウェブの画面が開き直されたら、走っている走りの画面に戻る（`active`）。
 - 記録の events には、アプリの印 `host:ios-app` と、アプリの様子の変わり目（`app:background`・`app:active`・`app:locked`・`app:unlocked`・`audio:interrupted:began|ended`・`location:auth:…`・`web:terminated`）が入る。画面を消している間に測れていたかを、記録で確かめられる。
 - 記録の `device.userAgent` には `RunFormCoachApp/<版>` が入る。
+- 外のリンク（/theory/ の論文など）は、アプリの中で開かず Safari で開く。`alert`・`confirm`・`prompt` はネイティブの確かめの画面で出す。
 - 送る鍵の決まりはウェブと同じ：`/lab/` で開いたときはテスト期間の既定の鍵、ふつうのアプリ（`/`）は手で鍵を入れたときだけ。`/lab/` を開くと、端末に残っている直近14日の記録（`/` で走ったものも）を送る。
-- アプリは前に開いていたページ（`/` か `/lab/`）で開く。ホームの下の「テスト用のページ」から `/lab/` へ、`/lab/` の「アプリ」から `/` へ。
 - 音はほかのアプリの音楽と混ぜる（`mixWithOthers`）。ウェブ（Safari の `playback`）は音楽を止める見込みなので、ここは違う。
+
+### テスト用のページ /lab/ と、確かめ用のもの
+
+- `/lab/` は、`RFC_SHOW_LAB=YES` で作ったアプリ（`build.sh` の `sim`・`device`。既定で YES）だけに入れる。ホームの下に「テスト用のページ」を出し、`/lab/` の「アプリ」から `/` へ戻る。アプリは前に開いていたページ（`/` か `/lab/`）で開く。
+- App Store に出すアプリ（`RFC_SHOW_LAB=NO`。Xcode のプロジェクトの既定）は、`Info.plist` の `RFCShowLab` が NO になり、ホームに入り口を出さず、`/lab` へ行くのも止め、作るときに `web/lab/` を束から除く（ビルドの段「/lab/ を出すアプリから除く」）。テストの機能をふつうのアプリに出さない決まり（`CLAUDE.md`）と、隠れた機能を禁じる審査の決まりのため。
+- 確かめ用の起動の引数（`-selfcheck`・`-replay`・`-autostart`・`-page`・`-fakeMotion` など）と、Mac の Safari から中を見る `isInspectable` は、Debug で作ったアプリ（シミュレータ）だけ。`device` は Release で作るので入らない。
+- トレッドミルの腰スマホ（`/lab/` だけ）で位置情報を「画面を消しても続けるためだけ」に使うのは、`/lab/` のあるアプリだけ。出すアプリでは、外の走り（腰スマホ・センサーラン）だけで位置情報を使う。
+- `PrivacyInfo.xcprivacy`：追跡なし、理由を書く決まりのある API は UserDefaults（CA92.1）と systemUptime（35F9.1）。集めるデータの種類は、記録を送るかの決め（本人の決め待ち）のあとで書く。
+- アイコンは、ホームの左上の印（二重の丸と上下の線、`--accent` の色・`--bg` の地）を 1024 の四角にしたもの（`Assets.xcassets/AppIcon.appiconset`）。
 
 ## 作る・入れる
 
 ```
-./ios/RunFormCoach/build.sh sim      # シミュレータ（起動しているもの）に入れる
-./ios/RunFormCoach/build.sh device   # ケーブルでつないだ iPhone に入れる
+./ios/RunFormCoach/build.sh sim      # シミュレータ（起動しているもの）に入れる（Debug）
+./ios/RunFormCoach/build.sh device   # ケーブルでつないだ iPhone に入れる（Release。/lab/ あり）
 ./ios/RunFormCoach/build.sh web      # アプリに入れるウェブの束（ios/RunFormCoach/web/）だけ作り直す
+RFC_SHOW_LAB=NO ./ios/RunFormCoach/build.sh device   # /lab/ なし（出すアプリと同じ形）で入れる
 ```
 
-- どれも先に `npm run build` を流し、`web/` を作り直す（`web/` は作ったものなのでリポジトリに入れない）。
+- どれも先に `npm run build` を流し、`web/` を作り直す（`web/` は作ったものなのでリポジトリに入れない）。計算の JS（`phone-core.js`・`sensor-core.js`）と `bt-shim.js` は `js/vite.config.mjs` で作り、`jsc-prelude.js` は写す。
 - iPhone は無料の個人チームで署名する（チームの ID は鍵束から読み、表示しない）。アプリの ID は `dev.runformcoach.app`。入れたアプリは7日で開けなくなるので、またつないで `device` で入れ直す。
-- 初めてのときは iPhone の「設定 → 一般 → VPNとデバイス管理」で開発元を信頼する（試しのアプリで信頼していれば、同じ開発元なので要らない見込み。未確認）。
-- 開いて最初に走るとき、位置情報を聞かれる。「Appの使用中は許可」を押す（画面を消しても動き続けるのに要る）。動きの許可も聞かれたら許可する（Core Motion の動きの値は許可なしで取れる見込みで、聞かれないかもしれない。未確認）。
+- 初めてのときは iPhone の「設定 → 一般 → VPNとデバイス管理」で開発元を信頼する。
+- 許可：位置情報（走り始めたとき。「Appの使用中は許可」）・Bluetooth（センサーをつなぐとき）・カメラ（トレッドミル）・動き（聞かれたら許可）。
 
-### シミュレータで確かめる（動きのセンサーがないので、模擬データか記録の流し直し）
+### シミュレータで確かめる（動きのセンサー・カメラ・Bluetooth はない）
 
 起動の引数で、ウェブの画面を触らずに走りを始め、確かめの記録を書類のフォルダに書く。
 
 ```
 SIM=<シミュレータの id>
 xcrun simctl privacy $SIM grant location dev.runformcoach.app
-# 模擬の走り（10倍）。45秒で終える
+# 腰スマホ：模擬の走り（10倍）。45秒で終える
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart run -autoSim 10 -autostopSec 45
-# 答えつきの記録（そのままの速さ）
+# 腰スマホ：答えつきの記録（そのままの速さ）
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart lab -autoSim 1 -autostopSec 85
-# 記録した腰スマホの書き出しを流し直す（ファイルはアプリの書類のフォルダに replay.json として置く）
+# 腰スマホ：記録した書き出しを流し直す（ファイルはアプリの書類のフォルダに replay.json として置く）
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -replay replay.json -autostart run -autoSim 20 -autostopSec 108
+# センサーラン（センサーなし。腰のスマホの値は作り物）。75秒で終える
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart sensor -fakeMotion YES -autostopSec 75
+# ウェブの画面の口（secure context・getUserMedia・wakeLock・navigator.bluetooth の代わり）を見る／Bluetooth の頼みが BLEHub まで届くか
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -probe YES -btCheck YES
+# スロー分析（骨格の推定）：書類のフォルダの動画を /lab/ の「スロー動画」に入れる（-videoCheck は「動画で試す」）
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -slowCheck clip.mp4 -checkSec 90
+# confirm の画面・/lab/ のファイルの入れ口の選ぶ画面が出るか（画面を撮って見る）
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -panelCheck YES
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCheck YES
 ```
 
-- 書類のフォルダ（`xcrun simctl get_app_container $SIM dev.runformcoach.app data` の `Documents/`）に、`app-check.jsonl`（鳴らした声・メトロノーム・ウェブの画面とのやりとり）と、
-  `check-<記録の id>.json`（ウェブの入れ物に入った記録を、Mac へ送るのと同じ形で書き出したもの）ができる。
-- `-checkProxy YES`：`/api/upload` への中継を、何も書き込まない頼み（テスト期間の鍵・中身は `{}`）で確かめる。`400 {"error":"bad type"}` なら中身まで届いている。
-- `-autostart` の種類：`run`・`lab`・`labonly`（付け方だけ）・`test`・`practice`。`-autoWhere outdoor|treadmill`。
-- 罠：`-page /lab/` で確かめると、走り終わりと開いたときに、記録が本物の送り先（Vercel Blob）へ送られる（テスト期間の鍵）。2026-12-02 の確かめで、模擬の記録が2本送られた（`rfc-phone-20261202-1933_phone-log-1796207613226`・`rfc-phone-20261202-1935_phone-log-1796207700166`。`device.sim` が 10・20）。シミュレータでは `-page /` を使う。
+- 書類のフォルダ（`xcrun simctl get_app_container $SIM dev.runformcoach.app data` の `Documents/`）に、`app-check.jsonl`（鳴らした声・ウェブの画面とのやりとり・確かめの結果）と、
+  `check-<記録の id>.json`（ウェブの入れ物に入った記録を、Mac へ送るのと同じ形で書き出したもの）ができる。`/__check/<名前>` で書類のフォルダのファイルをページから読める（`-selfcheck` のときだけ）。
+- シミュレータでは `/api/…`（記録を送る口）を止めてある（503）。`-checkProxy YES` か `-allowApi YES` のときだけ通す。罠：止めている間に `/lab/` で入った記録は送る順番待ちに残るので、通したときにまとめて本物の送り先（Vercel Blob）へ送られる。シミュレータで通すのは、順番待ちが空のときだけ。
+  （2026-12-02 に、止める前の `-page /lab/` の確かめで、模擬の記録が2本送られた：`rfc-phone-20261202-1933_phone-log-1796207613226`・`rfc-phone-20261202-1935_phone-log-1796207700166`。`device.sim` が 10・20）
 - 罠：起動の引数に JSON（`{…}`）を渡すと、設定の値として読まれて文字列にならない。だから短い名前で渡す。
 - シミュレータの結果で「画面を消しても動く」とは言わない（後ろに回ったときのふるまいが実機と違う）。
 
-## 本人が最初の走りで確かめること（外・ウエストポーチ・画面を消す）
+## 本人が実機で確かめること
 
-1. アプリを開き、ふつうのアプリなら「はじめる」、`/lab/` なら走りたいものを押す。位置情報を聞かれたら「Appの使用中は許可」。
-2. 画面に「画面を消しても測ります」、センサーの回数（100回/秒前後）、外なら GPS が出るのを見る。
-3. 画面を消してポーチに入れ、外を走る。確かめること：
-   - 声が聞こえるか（走り出しの「始めます」、`/lab/` なら区間の指示）。音楽をかけながらでも聞こえるか（任意）
-   - ピッチが落ちたとき、ピッチの声とメトロノームが鳴るか（ふつうの走り。3分の基準ができてから）
-4. 取り出してロックを外すと、走る画面にピッチが出ているか。長押しで終え、結果の画面が出るか。
-5. Mac で `npm run logs`。記録が届いているか（ふつうのアプリで走ったときは、送る鍵を手で入れた端末だけ。`/lab/` を開けば直近14日の分を送る）。届いた記録で：
-   - events の `app:background` から `app:active` の間に、生の値（rows）が 100回/秒前後で途切れずにあるか
-   - `seconds` の cadence が走っている間に出ているか、声（events の言葉）が出た時刻
-6. 7日たつと開けなくなる。そのときはケーブルでつないで `./ios/RunFormCoach/build.sh device`。
+### 腰スマホ（外・ウエストポーチ・画面を消す）
+
+1. アプリを開き、「腰スマホ」で「はじめる」。位置情報を聞かれたら「Appの使用中は許可」。
+2. 画面に「画面を消しても測ります」、センサーの回数（100回/秒前後）、GPS が出るのを見る。
+3. 画面を消してポーチに入れ、外を走る。声（走り出しの「始めます」）が聞こえるか。ピッチが落ちたとき、ピッチの声とメトロノームが鳴るか（3分の基準ができてから）。
+4. 取り出してロックを外し、ピッチが出ているか。長押しで終え、結果の画面が出るか。
+5. Mac で `npm run logs`。events の `app:background` から `app:active` の間に、生の値が 100回/秒前後で途切れずにあるか。
+
+### トレッドミル（カメラ）
+
+1. 「トレッドミル」で「はじめる」。カメラの許可を聞かれたら許可する（初めの1回）。傾きセンサーの許可が出たら許可。
+2. 映像と骨格の線が出るか、画面が消えないか（自動ロックより長く置く）、声が聞こえるか、2つの立ち方から走り出しまで進むか。
+3. 終えて結果の画面が出るか。
+
+### センサー（つなぐ・震える）
+
+1. ホームの「センサーをつなぐ」→「まとめてつなぐ」。Bluetooth の許可を聞かれたら許可。アプリの選ぶ画面にセンサー（名前が AdaDFU のものも）が出るか。選んで、正しい場所の枠につながるか（型番で決まる）。
+2. 2回目からは、選ばずにつながるか（アプリを開き直して「まとめてつなぐ」）。
+3. 心拍計（Charge 6 は「Broadcast HR」を押してから）が選ぶ画面に出て、つながるか。
+4. 「試す」などで震えるか（振動の書き込み）。
+
+### センサーラン（外・ウエストポーチ・画面を消す）
+
+1. センサーをつないでから「センサーラン」で「はじめる」。画面の「センサー ◯個」が、つないだ数と合うか（引き継ぎ）。
+2. 画面を消してポーチに入れ、2つの立ち方の案内の声が聞こえるか。走り出して「始めます」、崩したときに震えるか。
+3. 長押しで終え、結果の画面が出るか。`npm run logs` で記録が届くか。events の `app:background` の間に、センサーの値（`sensors.blocks`）と腰のスマホの値（`sensors.waistRaw`）が途切れずにあるか、`sensor:gap` が出ていないか。
+
+- 7日たつと開けなくなる。そのときはケーブルでつないで `./ios/RunFormCoach/build.sh device`。
 
 ## 確かめたこと・まだのこと（2026-12-02）
 
 確かめたこと（シミュレータ iPhone 18 Pro・iOS 27.2 と、Mac の上のテスト）：
 
-- 計算の束（`phone-core.js`）は、DOM のない JS の場所で読み込めて動く（`node` の何もない場所で `start`・`step`・`chunk`・`finish`）。
-- ウェブの走る画面と同じ順で `PhoneRun` を動かしたものと、アプリの計算の60秒ごとのかたまりをつなぎ直したものが、生の値・1秒ごとの値・events まで同じ（`src/modes/phone/native/core.test.ts`。同じ計算どうしなので、計算の正しさではなく、包み方で値を落としていないことの確かめ）。
-- シミュレータで、模擬の走り：声（始めます・ピッチの声）が音声ファイルで鳴らす命令が通り（`AVAudioPlayer.play()` が true。音そのものは聞いていない）、メトロノームの on/off、走り終わりに記録がウェブの入れ物に入り、結果の画面が出た。入った記録の形（キー・列）は、ウェブで取った記録と同じ（GPS はトレッドミル扱いなのでない、など走り方による違いだけ）。
-- シミュレータで、答えつきの記録をそのままの速さで85秒：準備・ジャンプ・じっと立つ・走り始めるの指示が、決まった時刻に音声ファイルで流れた。
-- 本人の 11-09 の腰の iPhone の記録（121,406 コマ、31分）をアプリの計算に流し直した：生の値は1つも変わらずに記録に入り、基準のピッチは 170.71 歩/分（同じ値を Mac で直接流すと 170.72）。
-- `/api/upload` の中継で、頼みの中身まで公開先に届いた（`400 bad type`）。そのうえ、上の罠のとおり模擬の記録が2本、実際に Blob に送れた（`npm run logs -- --list` に出た）。
-- 実機（iPhone 12 mini）に入れるところまで（`devicectl` で入った）。
+- 腰スマホ：計算の束が DOM のない JS の場所で動く。ウェブの走る画面と同じ順で `PhoneRun` を動かしたものと、アプリの計算のかたまりをつなぎ直したものが同じ（`src/modes/phone/native/core.test.ts`。包み方で値を落としていないことの確かめ）。模擬の走り・答えつきの記録・本人の 11-09 の記録の流し直し（基準のピッチ 170.71、Mac で直接 170.72）。記録の時計を「アプリを開いてからの秒」に変えたあとも、模擬の走りの記録がウェブの入れ物に入った（`clock.perfMs` が小さい値になる）。
+- ホーム：3つの走り方・センサーの枠・テスト用のページの入り口が出る（画面を撮って見た）。
+- カメラ：アプリのページで `isSecureContext` が true、`navigator.mediaDevices.getUserMedia` がある（本物のカメラは開いていない）。`/lab/` の「スロー動画」に横から撮ったトレッドミルの動画（10秒）を入れ、アプリの中で骨格の推定が動き、接地 22回・ピッチ 171歩/分が出た（同じ動画の前の目安は 169.4。測り方が違うので、合っているとまでは言えない）。「動画で試す」は流れて終わり、エラーは出なかった（10秒では結果が作られずホームに戻った。理由は確かめていない）。
+- Bluetooth：`navigator.bluetooth` の代わりが入り、`getDevices`・`requestDevice` の頼みが BLEHub まで届いて返事が戻る（シミュレータには Bluetooth がないので「この端末は Bluetooth を使えません」で断られる）。作り物の相手（`src/modes/sensor/native/fakeBle.ts`。BLEHub の決まりを写したもの）で、`ble.ts` の「つなぐ」「まとめてつなぐ」・値の受け取り・振動の書き込み・切れたあとのつなぎ直し、`heart.ts` の心拍計が通る（`btShim.test.ts`）。
+- センサーラン：作り物の相手で、胸を引き継ぎ・値と腰のスマホと位置を記録・60秒ごとにファイルへ・終わりの言葉・変わった localStorage を返す（`native/core.test.ts`）。作った `sensor-core.js` を前置きと一緒に node の何もない場所で動かし、同じ流れが通った（これで `btoa` が JavaScriptCore にないのが見つかり、前置きに足した）。シミュレータで、センサーなしのセンサーランを 75秒（JavaScriptCore の時計・待ち・位置・腰の値・声の案内・60秒の書き出し・終わり・ウェブの入れ物に入って結果の画面）。
+- `confirm` がネイティブの画面で出る、`/lab/` のファイルの入れ口で iPhone の選ぶ画面（写真ライブラリ・写真またはビデオを撮る・ファイルを選択）が出る（画面を撮って見た。選んで入れるところまでは押していない）。
+- 出すアプリの形（`RFC_SHOW_LAB=NO`・Release）で作ると、`web/lab/` が束になく、`RFCShowLab` が NO。
 
-まだ確かめていないこと：
+まだ確かめていないこと（実機でしか分からない）：
 
-- 実機で開けるか・走れるか（入れただけで、開いていない）。画面を消して外を走って、測る・声・メトロノーム・記録が続くか（本人の走りでしか分からない）。
-- 歩く・走る間にピッチが正しく出るか（試しのアプリでも机の上だけだった）。ポーチの中で声とメトロノームが聞こえるか。
-- Core Motion の加速度の符号が Safari と同じか（見る役は3つの軸がそろって逆でも同じ値になる）。
-- 実機で `/api/upload` の中継と Blob への送りが通るか（シミュレータでは通った）。
-- 電話などで音が止められたあと、声が戻るか（戻すようにしてあるが、試していない）。
-- 長い走り（1時間より長い）でのメモリと電池。記録の生の値は60秒ごとにファイルへ出すので溜まらないが、1秒ごとのまとめ（`coach.samples`）は走りの間ずっと持つ。
-- `/lab/` の「記録を書き出す」（共有の画面）がアプリの中で動くか。`/lab/` のセンサー・心拍計の欄は、アプリの中では使えない（Web Bluetooth がない）。
+- 本物のセンサー・心拍計につながるか、選ぶ画面に出るか（センサーがサービス 0xFFE0 を広告に入れているかは、Bluefy で絞れていたことからの見込み）、震えるか、6個同時に通知が届くか。
+- センサーランで画面を消して、Bluetooth の値・振動・声・記録が続くか（`bluetooth-central` と位置情報で起きている見込み）。
+- カメラが実機で開くか、骨格が毎秒何コマ取れるか、傾きセンサーが届くか、画面が消えないか。
+- 腰スマホを実機で画面を消して走ること（前からのまま）。Core Motion の加速度の符号が Safari と同じか。
+- 長い走り（1時間より長い）でのメモリと電池。
