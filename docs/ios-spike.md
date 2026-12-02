@@ -83,7 +83,7 @@ xcrun devicectl list devices          # My AP が connected / available にな�
 
 ## 結果（2026-12-02、本人の iPhone 12 mini・iOS 27.2.1）
 
-画面を消して、机の上に約53分置いた（歩いていない）。記録 `spike-20261202-132140.jsonl` はリポジトリに入れない（iPhone から Mac へは、ケーブルで `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier dev.runformcoach.bgspike --source Documents/<名前>` で取れる。AirDrop は要らない）。
+画面を消して、机の上に約53分置いた（歩いていない）。記録 `spike-20261202-132140.jsonl` はリポジトリに入れず `~/Developer/research-data/ios-spike/` に置いた。試しのアプリは 2026-12-02 に本人の iPhone から消した（iPhone から Mac へは、ケーブルで `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier dev.runformcoach.bgspike --source Documents/<名前>` で取れる。AirDrop は要らない）。
 
 | 見たところ | 結果 | 判定 |
 |---|---|---|
