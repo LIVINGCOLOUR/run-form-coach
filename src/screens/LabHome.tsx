@@ -5,6 +5,7 @@ import { exportLog } from '../core/exportLog'
 import { unlockVoice } from '../core/voice'
 import { flushUploads } from '../core/upload/uploads'
 import { UploadKeyButton, UploadPanel } from '../ui/Upload'
+import { HistoryImport } from '../ui/HistoryImport'
 import type { PhoneSession, PhoneWhere } from '../modes/phone/session'
 import { nextPractice } from '../modes/phone/practice'
 import { prevFormTest } from '../modes/phone/formtest'
@@ -36,7 +37,7 @@ type LabMount = 'none' | 'with' | 'only'
 const MOUNT_LABEL: Record<LabMount, string> = { none: 'なし', with: '続ける', only: '付け方だけ' }
 const linkStyle = { background: 'none', border: 0, padding: 0, color: 'var(--muted)', textDecoration: 'underline', fontSize: 12 } as const
 
-export function LabHome({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
+export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void; reload?: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const slowRef = useRef<HTMLInputElement>(null)
   // 開いたら、送れていない記録を送ってみる
@@ -212,6 +213,8 @@ export function LabHome({ sessions, phoneSessions = [], go }: { sessions: Sessio
       <details className="dev">
         <summary>開発用</summary>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10, paddingTop: 10 }}>
+          {/* iPhone アプリの中は Safari と入れ物が別なので、それまでの結果が出ない。Mac に届いている記録から作ったファイルで入れる（core/history.ts）。取り込んだ記録は送らない */}
+          <HistoryImport onDone={reload} />
           <button onClick={() => exportPhoneLog().then((ok) => ok || alert('まだ腰スマホの記録がありません'))} style={linkStyle}>
             腰スマホの直近の記録を書き出す
           </button>

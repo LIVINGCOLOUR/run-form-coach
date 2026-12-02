@@ -19,7 +19,7 @@ export const PHONE_SESSIONS = 'phoneSessions'
 export const PHONE_LOGS = 'phoneLogs'
 // センサーラン（カメラなし）と、腰スマホといっしょに使ったセンサーの記録（形は RunLog。src/modes/sensor/runLog.ts）
 export const SENSOR_LOGS = 'sensorLogs'
-export { LOGS as CAMERA_LOGS }
+export { LOGS as CAMERA_LOGS, STORE as CAMERA_SESSIONS }
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -161,6 +161,33 @@ export async function putRecord<T extends { id: string; startedAt: number }>(sto
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)
   })
+}
+
+// 入れ物にある id（中身は読まない）
+export async function storeKeys(store: string): Promise<string[]> {
+  const db = await open()
+  return (await request(db.transaction(store).objectStore(store).getAllKeys())) as string[]
+}
+
+// 入れ物にまだない id のものだけを入れる（同じ id があれば上書きしない）。入れた数を返す。Mac から取り込んだ前の記録（core/history.ts）
+export async function addMissing(store: string, records: { id: string }[]): Promise<number> {
+  const db = await open()
+  const tx = db.transaction(store, 'readwrite')
+  const st = tx.objectStore(store)
+  let n = 0
+  // 読んだあとの put は、読んだ知らせの中で続けて出す（Promise を待つと、古いブラウザでは取引が閉じてしまうことがある）
+  const req = st.getAllKeys()
+  req.onsuccess = () => {
+    const have = new Set(req.result as string[])
+    for (const r of records) {
+      if (have.has(r.id)) continue
+      have.add(r.id)
+      st.put(r)
+      n++
+    }
+  }
+  await done(tx)
+  return n
 }
 
 // 入り口ごとの入れ物の中身すべて（新しい順）

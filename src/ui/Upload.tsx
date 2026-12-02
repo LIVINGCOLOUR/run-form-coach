@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { findUpload, flushUploads, queueUpload, setUploadKey, subscribeUploads, uploadView } from '../core/upload/uploads'
+import { findUpload, flushUploads, isImported, queueUpload, setUploadKey, subscribeUploads, uploadView } from '../core/upload/uploads'
 import type { UploadEntry } from '../core/upload/queue'
 
 // 走った記録を Mac へ送るしくみ（テスト期間用）の画面の部品。送る鍵はテスト期間の既定があり、入れなくても送る。
@@ -81,6 +81,8 @@ const ENTRY_TEXT = (e: UploadEntry, sending: boolean, pct: number) =>
 export function UploadState({ kind, logId, startedAt }: { kind: string; logId: string; startedAt: number }) {
   const v = useUploads()
   if (!v.hasKey) return null
+  // Mac から取り込んだ前の記録（core/history.ts）は、もう Mac にあるので送らない
+  if (isImported(kind, logId)) return <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>Mac から取り込んだ前の記録です（送りません）</div>
   const e = findUpload(kind, logId)
   if (!e) {
     return (

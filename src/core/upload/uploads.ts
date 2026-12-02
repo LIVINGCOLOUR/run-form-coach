@@ -34,7 +34,21 @@ export const registerUploadSource = (kind: string, load: UploadSource['load'], l
   sources.set(kind, { load, list, remove })
 }
 
-// 端末に残っている記録（入り口ごとの一覧をまとめたもの）。読めない入り口は飛ばす
+// Mac から取り込んだ前の記録（core/history.ts）の印。`${kind}:${logId}` の一覧（localStorage）。
+// 取り込んだ記録は、もう Mac にあるものなので送らない：開いたときに順番待ちへ入れない・「この記録を送る」も出さない・
+// 端末に残す数（KEEP_RUNS）にも数えず、消しもしない。端末にもとの記録があるもの（ここで走ったもの）には付けない（history.ts）
+const IMPORTED_KEY = 'rfc.imported'
+const importedSet = () => new Set(read<string[]>(IMPORTED_KEY, []))
+export const isImported = (kind: string, logId: string) => importedSet().has(entryId(kind, logId))
+export function markImported(ids: string[]) {
+  if (!ids.length) return
+  write(IMPORTED_KEY, [...new Set([...read<string[]>(IMPORTED_KEY, []), ...ids])])
+  changed()
+}
+// 取り込んだ記録を除く（開いたときに入れる一覧・残す数を数える一覧から）
+export const withoutImported = (logs: LocalLog[], imported: Set<string>) => logs.filter((l) => !imported.has(entryId(l.kind, l.logId)))
+
+// 端末に残っている記録（入り口ごとの一覧をまとめたもの）。読めない入り口は飛ばす。Mac から取り込んだ記録は入れない
 async function localLogs(): Promise<LocalLog[]> {
   const logs: LocalLog[] = []
   for (const [kind, s] of sources) {
@@ -45,7 +59,7 @@ async function localLogs(): Promise<LocalLog[]> {
       /* 記録を読めない入り口は飛ばす */
     }
   }
-  return logs
+  return withoutImported(logs, importedSet())
 }
 
 // KEEP_RUNS より古く、Mac へ送れた記録を端末から消す。消し方を持たない入り口の記録は消さない
@@ -130,7 +144,7 @@ export const findUpload = (kind: string, logId: string) => view.list.find((e) =>
 
 // 走り終わったら呼ぶ。鍵がなければ何もしない。入れたらすぐ送ってみる
 export function queueUpload(kind: string, logId: string, startedAt: number) {
-  if (!getUploadKey()) return
+  if (!getUploadKey() || isImported(kind, logId)) return
   setList(addEntry(getList(), kind, logId, startedAt))
   void flushUploads()
 }
@@ -145,6 +159,8 @@ export function flushUploads(force = false): Promise<void> {
       getList,
       setList,
       load: async (e) => {
+        // Mac から取り込んだ記録は送らない（順番待ちに入らないはずだが、念のため。送れないものとして片付ける）
+        if (isImported(e.kind, e.logId)) return undefined
         const load = sources.get(e.kind)?.load
         // 取り出し方が分からないだけのときは「消えた」にしない
         if (!load) throw new Error(`記録の取り出し方がありません（${e.kind}）`)

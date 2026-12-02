@@ -76,7 +76,7 @@ export default function App() {
 
   const find = (id: string) => sessions.find((s) => s.id === id)
   // ホーム：テスト用のページ（/lab/）ではテスト用のホーム。走っている間・結果の画面は同じものを使う
-  const home = () => (IN_LAB ? <LabHome sessions={sessions} phoneSessions={phoneSessions} go={setScreen} /> : <Home sessions={sessions} phoneSessions={phoneSessions} go={setScreen} />)
+  const home = () => (IN_LAB ? <LabHome sessions={sessions} phoneSessions={phoneSessions} go={setScreen} reload={() => void reload()} /> : <Home sessions={sessions} phoneSessions={phoneSessions} go={setScreen} />)
 
   switch (screen.name) {
     case 'home':
