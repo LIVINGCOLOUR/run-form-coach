@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { CoachState } from '../../../core/engine'
-import { RUNNING } from '../../../core/params'
-import { PHRASES } from '../../../core/phrases'
 import { metronome } from '../../../core/metronome'
 import { loadSettings } from '../../../core/storage'
 import { preloadVoice, speak, stopVoice } from '../../../core/voice'
@@ -12,7 +9,8 @@ import { FORM_TEST, PRACTICE } from '../params'
 import { practiceOnShare } from '../practice'
 import { prevFormTest } from '../formtest'
 import type { SpeedGate } from '../speed'
-import type { DrillPhase } from '../drill'
+import { PhoneLoop, type Hud } from '../loop'
+import { nativeHost, startNativeRun } from '../native/bridge'
 import { demoDrill, demoRun } from '../simulate'
 import { phoneLogSaver, savePhoneSession } from '../storage'
 import { LOG_CHUNK } from '../../../core/logChunks'
@@ -35,33 +33,9 @@ import { IN_LAB } from '../../../core/lab'
 //   答えつきの記録（drill の version 'lab'。テスト用のページ /lab/）は、答えつきの区間のあと指示なしの走り（自由走。free.ts）に入り、
 //   本人が終えるまで続ける。
 // 終えるボタンは、どの走りも長押し（腰のポーチの中で触れて終わらないように。センサーランと同じ）
+// iPhone アプリ（ios/RunFormCoach。native/bridge.ts）の中で開いたときは、測る・声・メトロノーム・記録はアプリの側（JavaScriptCore と
+// ネイティブの音）で動かし、この画面は値を出すのと、始める・終えるだけ（画面を消しても止まらないように。docs/ios-app.md）
 const HOLD_MS = 1500
-
-interface Hud {
-  state: CoachState
-  elapsed: number
-  quiet: boolean
-  caption: string
-  cadence: number | null // 直近の1秒のピッチ
-  refCadence: number | null
-  refLater: boolean // 基準を5〜12分の平均に置き換えた
-  tone: boolean // メトロノームを鳴らしている
-  tempo: number | null // 鳴らしているテンポ
-  practiceBase: number | null // 練習：自分のピッチ
-  bounceCm: number | null
-  brakingMs: number | null
-  cadences: (number | null)[]
-  mount: MountIssue | null
-  hz: number // 1秒に届いたセンサーの値の数
-  gyro: boolean
-  wake: boolean
-  noData: boolean // 値がしばらく届いていない
-  speed: number | null // GPS のならした速さ（m/s）
-  refSpeed: number | null
-  gate: SpeedGate | null // 速さで判定を止めている理由
-  gpsError: number | null // 位置が取れない理由（1=許可されていない、2=取れない、3=時間切れ）
-  drill: { phase: DrillPhase; remaining: number; next: DrillPhase | null; n: number; of: number; lab: boolean } | null // 崩しの撮影・答えつきの記録：いまの段
-}
 
 const GATE_TEXT: Record<SpeedGate, string> = {
   slow: 'ペースが走り始めより落ちているので、判定を止めています',
@@ -92,6 +66,8 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
   const finishRef = useRef<() => void>(() => {})
   // 答えつきの記録（/lab/）
   const lab = kind?.kind === 'drill' && kind.drill.version === 'lab'
+  // iPhone アプリの中で開いている（画面を消しても測る）
+  const native = !!nativeHost()
   const [holding, setHolding] = useState(false)
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startHold = () => {
@@ -111,13 +87,14 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
   })
 
   useEffect(() => {
+    // iPhone アプリの中：測る・声・記録はアプリの側。この画面は値を受け取って出すだけ
+    if (native) return startNativeRun({ where, kind, sim, onHud: setHud, finishRef, onDone })
     let disposed = false
     let finished = false
     const perf0 = performance.now()
     const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind)
     let caption = ''
     let captionAt = -1e9
-    let lastWait = perf0 / 1000
     let arrivals: number[] = [] // 値が届いた時刻（直近1秒）
     let wake = false
     // 長い走り（マラソンで7時間まで）でも記録を手元に溜めこまない：LOG_CHUNK.every 秒ごとに端末へ書き出す（アプリが落ちても、そこまでは残る）
@@ -234,68 +211,29 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
         if (intro && !disposed && !finished) say(intro, now(), true)
       })
 
-    // 値が途切れたことに気づくためのタイマーと、画面の更新
+    // 値が途切れたことに気づくためのタイマーと、画面の更新（見回りの中身は loop.ts。アプリの中の計算と同じもの）
+    const loop = new PhoneLoop(run, perf0 / 1000)
     const timer = setInterval(() => {
       if (disposed || finished) return
       const t = now()
-      handle(run.tick(t), t)
-      const coach = run.coach
-      // 崩しの撮影：誘導の言葉と区間の印。最後まで進んだら終える（終わりの言葉は guide が出す）
-      const drill = run.drill
-      if (drill) {
-        handle(run.guide(t), t)
-        // 答えつきの記録は自由走に入ると終わりがない（本人が長押しで終える）。done になるのは崩しの撮影と、答えつきの記録の付け方の区間（最後まで進んだとき）
-        if (drill.at(t).done) {
-          finish()
-          return
-        }
-      }
-      // テスト：決まった長さを走ったら終える
-      if (run.kind === 'test' && coach.state === 'running' && coach.active >= FORM_TEST.seconds) {
-        say(PHRASES.testDone, t, true)
+      const s = loop.step(t)
+      handle(s.events, t)
+      if (s.say) say(s.say, t, true)
+      if (s.finish) {
         finish()
         return
       }
-      // 走り出すのを待っている間は、黙ったままにしない（値が届いているときだけ）
-      if (!drill && coach.state === 'waiting' && run.analyzer.connected(t) && t - lastWait > RUNNING.waitRepeat) {
-        lastWait = t
-        say(PHRASES.waitRun, t, true)
-      }
       arrivals = arrivals.filter((x) => t - x <= 1)
-      const ss = coach.samples
-      const last = ss[ss.length - 1]
-      setHud({
-        state: coach.state,
-        elapsed: coach.active,
-        quiet: coach.quiet,
-        caption: t - captionAt < 6 ? caption : '',
-        cadence: last?.cadence ?? (run.analyzer.moving ? run.analyzer.last?.cadence ?? null : null),
-        refCadence: run.analyzer.ref?.cadence ?? null,
-        refLater: run.analyzer.refLater,
-        tone: metronome.playing,
-        tempo: metronome.playing ? metronome.bpm : null,
-        practiceBase: run.practice?.base ?? null,
-        bounceCm: last?.bounceCm ?? null,
-        brakingMs: last?.brakingMs ?? null,
-        cadences: ss.slice(-600).map((s) => s.cadence),
-        mount: run.analyzer.mount.issue,
-        hz: arrivals.length, // 模擬データのときは、模擬の時刻の1秒あたり
-        gyro: run.log.device.gyro,
-        wake,
-        noData: t - perf0 / 1000 > 3 && !run.analyzer.connected(t),
-        speed: run.speedNow(t),
-        refSpeed: run.analyzer.refSpeed,
-        gate: run.analyzer.gate,
-        gpsError,
-        drill: drill
-          ? (() => {
-              const a = drill.at(t)
-              const runs = drill.phases.filter((p) => p.kind === 'run')
-              const n = runs.filter((p) => p.start <= a.phase.start).length
-              return { phase: a.phase, remaining: a.remaining, next: a.next, n, of: runs.length, lab: drill.options.version === 'lab' }
-            })()
-          : null,
-      })
+      setHud(
+        loop.hud(t, {
+          caption: t - captionAt < 6 ? caption : '',
+          tone: metronome.playing,
+          tempo: metronome.playing ? metronome.bpm : null,
+          hz: arrivals.length, // 模擬データのときは、模擬の時刻の1秒あたり
+          wake,
+          gpsError,
+        }),
+      )
     }, 250)
 
     return () => {
@@ -391,25 +329,27 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
       )}
       {where === 'outdoor' && !sim && !kind && hud.gpsError === 1 && (
         <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>
-          位置情報が許可されていないので、速さが分からず、ピッチの判定（声とメトロノーム）を止めています。記録は取ります。設定の「プライバシーとセキュリティ」→「位置情報サービス」→「Safari の Web サイト」で許可してください。{IN_LAB && 'トレッドミルなら、上の「どこで走る？」で「トレッドミル」を選んでから始めてください。'}
+          位置情報が許可されていないので、速さが分からず、ピッチの判定（声とメトロノーム）を止めています。記録は取ります。設定の「プライバシーとセキュリティ」→「位置情報サービス」→{native ? '「ランフォームコーチ」' : '「Safari の Web サイト」'}で許可してください。{IN_LAB && 'トレッドミルなら、上の「どこで走る？」で「トレッドミル」を選んでから始めてください。'}
         </div>
       )}
       {hud.mount && <div style={{ padding: '10px 14px', borderRadius: 14, background: 'var(--warn)', color: '#0A0C0E', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{MOUNT_TEXT[hud.mount]}</div>}
       {hud.noData && (
         <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>
-          動きのセンサーの値が届いていません。許可しなかったときは、Safari をいったん閉じて開き直し、もう一度ホームから始めてください。
+          {native
+            ? '動きのセンサーの値が届いていません。アプリをいったん閉じて開き直し、もう一度ホームから始めてください。'
+            : '動きのセンサーの値が届いていません。許可しなかったときは、Safari をいったん閉じて開き直し、もう一度ホームから始めてください。'}
         </div>
       )}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Chip ok={hud.hz >= 30} label={`センサー ${hud.hz}回/秒`} />
         <Chip ok={hud.gyro} label={hud.gyro ? 'ジャイロ あり' : 'ジャイロ なし'} />
-        <Chip ok={hud.wake} label={hud.wake ? '画面は消えません' : '画面が消えるかも'} />
+        {native ? <Chip ok label="画面を消しても測ります" /> : <Chip ok={hud.wake} label={hud.wake ? '画面は消えません' : '画面が消えるかも'} />}
         {where === 'outdoor' && !sim && <Chip ok={hud.speed !== null} label={hud.speed !== null ? `GPS ${pace(hud.speed)}/km${hud.refSpeed !== null ? `（基準 ${pace(hud.refSpeed)}）` : ''}` : 'GPS なし'} />}
-        {lab && !sim && <Chip ok={nodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${nodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
-        {lab && !sim && hv.status === 'connected' && <Chip ok label={`心拍 ${hv.bpm ?? '—'}`} />}
+        {lab && !sim && !native && <Chip ok={nodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${nodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
+        {lab && !sim && !native && hv.status === 'connected' && <Chip ok label={`心拍 ${hv.bpm ?? '—'}`} />}
       </div>
-      {!hud.wake && <div style={{ fontSize: 12 }} className="muted">画面が消えると測れません。設定の「画面表示と明るさ」→「自動ロック」を「なし」にしてください。</div>}
+      {!hud.wake && !native && <div style={{ fontSize: 12 }} className="muted">画面が消えると測れません。設定の「画面表示と明るさ」→「自動ロック」を「なし」にしてください。</div>}
 
       <div style={{ flexGrow: 1 }} />
 

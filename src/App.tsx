@@ -19,6 +19,7 @@ import { rebuildOldStrides } from './modes/camera/rebuild'
 import { registerUploadSource, startUploads } from './core/upload/uploads'
 import type { PhoneKind, PhoneSession, PhoneWhere } from './modes/phone/session'
 import type { LocationPermission } from './modes/phone/sensor'
+import { importNativeRuns, nativeActive, nativeHost } from './modes/phone/native/bridge'
 
 export type Screen = { name: 'home' } | { name: 'live'; video?: File } | { name: 'result'; id: string } | { name: 'posture'; id: string } | { name: 'slow'; video: File }
   // スマホ版（腰）。where：外（GPS の速さで判定を止める）かトレッドミル（実機テスト。速さは一定とみなす）。
@@ -60,6 +61,17 @@ export default function App() {
   useEffect(() => {
     reload()
     startUploads()
+    // iPhone アプリの中：アプリの側に残っている走りの記録を入れる（落ちた走りも）。走っている途中で画面が開き直されたら、走る画面に戻る
+    if (nativeHost()) {
+      void importNativeRuns()
+        .catch(() => {})
+        .then(() => reload())
+      void nativeActive()
+        .then((a) => {
+          if (a) setScreen({ name: 'phone', where: a.where, kind: a.kind ?? undefined, sim: a.sim ?? undefined })
+        })
+        .catch(() => {})
+    }
   }, [reload])
 
   const find = (id: string) => sessions.find((s) => s.id === id)

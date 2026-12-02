@@ -2,15 +2,15 @@ import { shareFile } from '../../core/exportLog'
 import { allRecords, deleteLog, loadLog, loadLogStamps, logChunkReader, PHONE_LOGS, PHONE_SESSIONS, putRecord, writeLogChunk } from '../../core/storage'
 import { LogSaver, logPieces, partCount } from '../../core/logChunks'
 import type { UploadPayload } from '../../core/upload/queue'
-import type { PhoneLog } from './log'
+import { PHONE_LOG_PATHS, type PhoneLog } from './log'
 import type { PhoneSession, PhoneWhere } from './session'
 
 // スマホ版の結果と調整用の記録。端末の中だけ（IndexedDB）。
 // 調整用の記録は、走っている間 60秒ごとに端末へ少しずつ書き出す（core/logChunks.ts。カメラ版と同じしくみ。生の値に上限を置かず、7時間でも残す）。
 // 何本残すかは core/upload/uploads.ts の KEEP_RUNS（Mac へ送れたものだけ消す）
 
-// 少しずつ書き出す配列（生の値・1秒ごとの値・GPS）
-export const PHONE_LOG_PATHS = ['rows', 'seconds', 'gps']
+// 少しずつ書き出す配列（生の値・1秒ごとの値・GPS）。iPhone アプリの中の計算（native/core.ts）も使うので log.ts に置いた
+export { PHONE_LOG_PATHS }
 
 export const savePhoneSession = (s: PhoneSession) => putRecord(PHONE_SESSIONS, s)
 export const loadPhoneSessions = () => allRecords<PhoneSession>(PHONE_SESSIONS)

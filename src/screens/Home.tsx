@@ -16,6 +16,7 @@ import { ShareBar } from '../ui/ShareBar'
 import type { PhoneSession } from '../modes/phone/session'
 import { requestMotionPermission } from '../modes/phone/sensor'
 import { startPhone } from '../modes/phone/screens/startPhone'
+import { nativeHost } from '../modes/phone/native/bridge'
 import { flushUploads } from '../core/upload/uploads'
 import { UploadPanel } from '../ui/Upload'
 import { ContactLink } from '../ui/Contact'
@@ -65,11 +66,14 @@ const saveMode = (m: RunMode) => {
   }
 }
 
+// iPhone アプリ（ios/RunFormCoach）の中では、腰スマホだけを出す（カメラ版・センサーはアプリではまだ使えない。docs/ios-app.md）
+const NATIVE_NOTE = 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたら声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません'
 
 export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [progress, setProgress] = useState<Progress>(loadProgress)
-  const [mode, setMode] = useState<RunMode>(loadMode)
+  const native = !!nativeHost()
+  const [mode, setMode] = useState<RunMode>(() => (native ? 'waist' : loadMode()))
   const chooseMode = (m: RunMode) => {
     setMode(m)
     saveMode(m)
@@ -151,15 +155,17 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-          {MODES.map((m) => (
-            <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
-              {m.label}
-            </button>
-          ))}
-        </div>
+        {!native && (
+          <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            {MODES.map((m) => (
+              <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-          {MODES.find((m) => m.key === mode)!.note}
+          {native ? NATIVE_NOTE : MODES.find((m) => m.key === mode)!.note}
         </div>
       </div>
 
@@ -330,7 +336,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-        <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />
+        {!native && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
         {/* 心拍計（センサーランだけ。記録するだけ） */}
         {mode === 'sensor' && <HeartPanel />}
         <div style={{ fontSize: 12 }} className="muted">
@@ -338,6 +344,14 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
           <a href="/theory/" style={{ color: 'var(--muted)', fontSize: 12 }}>
             フォームの見方
           </a>
+          {native && (
+            <>
+              {' · '}
+              <a href="/lab/" style={{ color: 'var(--muted)', fontSize: 12 }}>
+                テスト用のページ
+              </a>
+            </>
+          )}
         </div>
         <UploadPanel />
         <ContactLink />

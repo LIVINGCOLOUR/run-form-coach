@@ -14,6 +14,7 @@
 | | センサーの機器（ファームウェア・作り方）と、振動の知らせ方・部品 | `hardware/sensor/CLAUDE.md`、`hardware/sensor/docs/haptic.md` |
 | | スマホ版（腰）の仕様と、いまの作り | `docs/phone-spec.md`、`src/modes/phone/CLAUDE.md` |
 | | iPhone アプリ化の試し（画面を消しても動くか。`ios/BackgroundSpike/`） | `docs/ios-spike.md` |
+| | iPhone アプリ（腰スマホのモード。画面を消しても測る・声。`ios/RunFormCoach/`）の作り・入れ方・最初の走りで確かめること | `docs/ios-app.md` |
 | | 判定のロジックの全体（人向け） | `src/theory/`（公開先の /theory/。値は `params.ts` から出す） |
 | 根拠 | 実機の記録で確かめた結果（猫背と厳しさ・胸の震え・直立・速さごとのよい例） | `docs/validation-plan.md` の「確かめた結果」 |
 | | 仮想実験の結果 | `sim/result-*.md`（`sim/*.sim.ts` が書き出す。手で直さない） |

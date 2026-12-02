@@ -26,6 +26,8 @@ export const PHONE_SECOND_COLUMNS = [
 // 位置が届くたびの1行（外だけ）。位置そのもの（緯度・経度）は残さない（家の場所が分かるため）。速さは前の点からの距離で出し直せる
 export const PHONE_GPS_COLUMNS = ['t', 'wallMs', 'accuracy', 'speedDevice', 'stepM', 'raw', 'speed', 'used', 'altitude', 'altitudeAccuracy'] as const
 // state の列の数字（しくみの状態）。mount の列の数字（付け方の問題）
+// 走っている間に少しずつ端末へ書き出す配列（core/logChunks.ts のかたまり。生の値・1秒ごとの値・GPS）
+export const PHONE_LOG_PATHS = ['rows', 'seconds', 'gps']
 export const PHONE_STATES: readonly CoachState[] = ['waiting', 'running', 'paused', 'ended']
 export const PHONE_MOUNTS = [null, 'notWaist', 'loose', 'shifted'] as const
 
