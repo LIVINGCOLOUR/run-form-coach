@@ -103,6 +103,9 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
     const good = goodFor(run)
     return { correct: correctFrames(frames, good), today: frames, good }
   }, [run])
+  // 腰スマホのときの見本（カメラの走りの値は使わない）
+  const demo = useMemo(() => demoStride({ lean: 7, head: 0, drop: 0 }), [])
+  const shownToday = mode === 'waist' ? undefined : today
   // 前回の走りが今日なら「今日のフォーム」、前の日なら「前回のフォーム」
   const todayRun = !!run && new Date(run.startedAt).toDateString() === new Date().toDateString()
   const runLabel = todayRun ? '今日のフォーム' : '前回のフォーム'
@@ -169,12 +172,13 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         </div>
       </div>
 
-      {mode === 'treadmill' && (
+      {/* 腰スマホのときも走り姿を出す（見本だけ。前回の走りと今日の意識はカメラ版の値なので出さない） */}
+      {(mode === 'treadmill' || mode === 'waist') && (
         <>
           <div className="stage" style={{ height: 236 }}>
             <Mannequin
-              frames={correct}
-              ghost={today}
+              frames={mode === 'waist' ? demo : correct}
+              ghost={shownToday}
               upperColor="#6B7480"
               width={358}
               height={236}
@@ -184,18 +188,18 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
             <div style={{ position: 'absolute', left: 14, top: 12, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#C9CFD5' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ width: 16, height: 8, borderRadius: 4, background: '#6B7480' }} />
-                {today ? '正しいフォーム' : '見本'}
+                {shownToday ? '正しいフォーム' : '見本'}
               </div>
-              {today && (
+              {shownToday && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ width: 16, borderTop: '2px dashed var(--accent)' }} />
                   {runLabel}
                 </div>
               )}
-              {good && <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>{good.kmh !== undefined ? `時速${kmh1(good.kmh)}kmのよい例` : '時速12kmのよい例（速さが分からないとき）'}</div>}
-              {!today && <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>研究にもとづく目安</div>}
+              {shownToday && good && <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>{good.kmh !== undefined ? `時速${kmh1(good.kmh)}kmのよい例` : '時速12kmのよい例（速さが分からないとき）'}</div>}
+              {!shownToday && <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>研究にもとづく目安</div>}
             </div>
-            {nextShown && next && (
+            {mode === 'treadmill' && nextShown && next && (
               <div style={{ position: 'absolute', right: 14, top: 64, textAlign: 'right' }}>
                 <div style={{ fontSize: 11 }} className="muted">{next.kind === 'good' ? `${next.group === 'head' ? '首の角度' : ITEM_LABEL[next.group]}（よい例へ）` : ITEM_LABEL[next.item]}</div>
                 <div className="num" style={{ fontSize: 30 }}>
@@ -207,11 +211,13 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
             )}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 4px' }}>
-            <div style={{ fontSize: 12 }} className="muted">今日の意識</div>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{focus.title}</div>
-            <div style={{ fontSize: 12 }} className="muted">{focus.reason}</div>
-          </div>
+          {mode === 'treadmill' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 4px' }}>
+              <div style={{ fontSize: 12 }} className="muted">今日の意識</div>
+              <div style={{ fontSize: 22, fontWeight: 900 }}>{focus.title}</div>
+              <div style={{ fontSize: 12 }} className="muted">{focus.reason}</div>
+            </div>
+          )}
         </>
       )}
 
