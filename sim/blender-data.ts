@@ -379,11 +379,14 @@ export interface GridOut {
 }
 // side：back（腰の後ろ。もとの点は直立の左右の PSIS の真ん中）か front（お腹の前、へその下。もとの点は左右の ASIS の真ん中の真上 FRONT_UP の高さの、お腹の皮膚の上。asisRest が要る）
 export const FRONT_UP = 0.04 // m。へそは左右の ASIS を結ぶ線より 約9cm 上（検索結果の要約で、本文は確かめていない）。ポーチの真ん中はその間とみなした【仮】
-export function gridOut(o: { bin: string; dir: string; work: string; job: BodyJob; tag: string; blend?: string | null; side?: 'back' | 'front'; asisRest?: V3; asisRestRL?: Record<Side, V3> }): GridOut {
-  const script = 'sim/blender/body_grid.py'
+// script：既定は body_grid.py。よい上体の体（sim/blender/body_ideal.py。body.py と body_grid.py を中で動かす）も同じ形で書き出すので、そのときは
+// body_grid.py の指紋（gridPy）も job に入れる（body_grid.py が変わったら作り直す）
+export function gridOut(o: { bin: string; dir: string; work: string; job: BodyJob; tag: string; blend?: string | null; side?: 'back' | 'front'; asisRest?: V3; asisRestRL?: Record<Side, V3>; script?: string }): GridOut {
+  const script = o.script ?? 'sim/blender/body_grid.py'
   const bodyPy = jobHash({} as BodyJob, readFileSync('sim/blender/body.py', 'utf8'))
   if (o.side === 'front' && !o.asisRest) throw new Error('前の格子には asisRest が要ります')
-  const job = (o.side === 'front' ? { ...o.job, bodyPy, gridSide: 'front', asisRest: o.asisRest, asisRestRL: o.asisRestRL, frontUp: FRONT_UP } : { ...o.job, bodyPy }) as unknown as BodyJob
+  const extra = o.script ? { gridPy: jobHash({} as BodyJob, readFileSync('sim/blender/body_grid.py', 'utf8')) } : {}
+  const job = (o.side === 'front' ? { ...o.job, bodyPy, ...extra, gridSide: 'front', asisRest: o.asisRest, asisRestRL: o.asisRestRL, frontUp: FRONT_UP } : { ...o.job, bodyPy, ...extra }) as unknown as BodyJob
   const hash = jobHash(job, readFileSync(script, 'utf8'))
   const base = join(o.dir, `${o.tag}-${hash}`)
   // 格子の書き出しがなければ（body.py の書き出しだけ残っていても）作り直す
