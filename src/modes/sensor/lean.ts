@@ -264,6 +264,12 @@ export class LeanDetector {
     return this.lp ? norm(this.lp) : null
   }
 
+  // t の時点で、値が届いているか（最後の値が stale 秒より古くない）。立った姿勢を覚える前でも、届いていれば true
+  // （session.ts：胸のセンサーがない・値が来ていない間は、体を曲げたかを足首の歩で代わりに見る）
+  live(t: number): boolean {
+    return t - this.lastSample <= this.p.stale
+  }
+
   // 立った姿勢からの、いまの傾き（度）。覚える前や、値が来ていないときは null
   tilt(): number | null {
     const u = this.dir()

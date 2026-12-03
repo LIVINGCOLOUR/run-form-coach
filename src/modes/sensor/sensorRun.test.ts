@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MotionGate, windowStats } from './gate'
-import { HEAD, POSE, RUN_GATE, SENSOR_NOTICE, SENSOR_RUN_SAY, SENSOR_STALL, SLOTS, STILL } from './params'
+import { HEAD, NO_CHEST, POSE, RUN_GATE, SENSOR_NOTICE, SENSOR_RUN_SAY, SENSOR_STALL, SLOTS, STILL } from './params'
 import type { Packet, Vec3 } from './parse'
 import { sensors } from './ble'
 import { SensorRunner } from './runner'
 import { expectedChest } from './expect'
+import type { ContactCoach } from './contactCoach'
 import { WaistPhone, WAIST_RAW_COLUMNS, type WaistRawLog } from './waist'
 import type { MotionLike } from '../phone/sensor'
 import { SENSOR_LOG_PATHS, sensorRunCounts } from './runLog'
@@ -18,7 +19,8 @@ const HZ = 100
 // 1件ぶんの値。kind：立つ（ほぼ揺れない）・歩く（0.25g の揺れ）・走る（1g の揺れ。浮いている間と着地）
 // slouch：いつもの楽な立ち方（胸が前へ 15°。止まっている）
 // runOpen：前へ傾かずに走る（頭：顎を引いた b のまま走る）
-type Kind = 'stand' | 'slouch' | 'walk' | 'run' | 'hunch' | 'runOpen'
+// down：走りの揺れのまま、前へ 55° 傾く（頭：かがんで下を向いた）
+type Kind = 'stand' | 'slouch' | 'walk' | 'run' | 'hunch' | 'runOpen' | 'down'
 const SLOUCH = 15
 function imu(kind: Kind, t: number, k: number): { a: Vec3; g: Vec3 } {
   const jitter = ((k * 7919) % 13) / 13 - 0.5 // 決まった小さな揺れ（乱数を使わない）
@@ -28,6 +30,7 @@ function imu(kind: Kind, t: number, k: number): { a: Vec3; g: Vec3 } {
     return { a: [Math.sin(r) + 0.002 * jitter, 0, Math.cos(r) + 0.004 * jitter], g: [2 * jitter, 1, 1] }
   }
   if (kind === 'hunch') return { a: [Math.sin((30 * Math.PI) / 180) * (1 + Math.sin(2 * Math.PI * 2.8 * t)), 0, Math.cos((30 * Math.PI) / 180) * (1 + Math.sin(2 * Math.PI * 2.8 * t))], g: [120 * Math.sin(2 * Math.PI * 2.8 * t), 30, 10] }
+  if (kind === 'down') return { a: [Math.sin((55 * Math.PI) / 180) * (1 + Math.sin(2 * Math.PI * 2.8 * t)), 0, Math.cos((55 * Math.PI) / 180) * (1 + Math.sin(2 * Math.PI * 2.8 * t))], g: [120 * Math.sin(2 * Math.PI * 2.8 * t), 30, 10] }
   const amp = kind === 'walk' ? 0.25 : 1.0
   const f = kind === 'walk' ? 1.9 : 2.8
   const m = 1 + amp * Math.sin(2 * Math.PI * f * t)
@@ -890,6 +893,124 @@ describe('途中でセンサーが止まったとき', () => {
     r.tick(t + 0.2)
     r.tick(t + 0.3)
     expect(events.filter((e) => e === 'sensor:ble 頭（RFC-IMU-1）: つなぎ直せない（1回目）number 2')).toHaveLength(1)
+    r.finish()
+  })
+})
+
+// 胸のセンサーなしで走るとき（params.ts の NO_CHEST。確かめは sim/result-no-chest-runs.md）：体を曲げた（立ち止まって物を拾う）を、胸の代わりに足首の歩で見る。
+// 2026-11-04 の物を拾った3回は、胸の値を抜いて流すと頭が1回ずつ震えた（最後の1歩から 2.2〜2.8秒）
+describe('胸のセンサーなしで走るとき（NO_CHEST：歩が止まったら頭を知らせない）', () => {
+  afterEach(() => {
+    for (const n of hub.nodes) if (n.status === 'connected') n.status = 'idle'
+    hub.refresh()
+  })
+  // 0.1秒ごとに、場所ごとの値を流す。steps：足首の1歩が 0.3秒ごとに決まったことにする（足首の見分けは通さず、決まった1歩を直接入れる。足首の値そのものは止まった形）
+  function sendMany(kinds: Partial<Record<string, Kind>>, from: number, sec: number, runner: SensorRunner, steps: boolean) {
+    const contact = (runner.session as unknown as { contact: ContactCoach }).contact
+    for (let k = 0; k < Math.round(sec * HZ); k += 10) {
+      const t = from + k / HZ
+      for (const [place, kind] of Object.entries(kinds)) {
+        const samples = Array.from({ length: 10 }, (_, j) => {
+          const v = imu(kind!, t + j / HZ, k + j)
+          return { seq: seq++ & 0xffff, t: Math.round((t + j / HZ) * 1000), g: v.g, a: v.a, raw: new Uint8Array(12) }
+        })
+        for (const fn of hub.listeners) fn(node(place), t + 0.09, { seq: samples[0].seq, range: 16, n: 10, samples })
+      }
+      if (steps && (k / 10) % 3 === 0) contact.addStep((k / 30) % 2 ? 'R' : 'L', t + 0.09, { ic: t, to: t + 0.26, ct: 0.26, stride: 0.72, df: 0.36, rom: 70, v: 9, impact: 4, peak: 450 })
+      runner.tick(t + 0.09)
+    }
+    return from + sec
+  }
+  // カメラ版の形（走っているか・立った姿勢は外から渡す）で、立つ → 45秒走って走る前傾を覚える、まで進める
+  function start(places: Partial<Record<string, Kind>>) {
+    connect(Object.keys(places))
+    const events: [number, string][] = []
+    let running = false
+    const r = new SensorRunner({ onEvent: (t, text) => events.push([t, text]), running: () => running })
+    let t = performance.now() / 1000
+    t = sendMany(Object.fromEntries(Object.keys(places).map((p) => [p, 'stand' as Kind])), t, 4, r, false)
+    r.stand(t, 3)
+    running = true
+    t = sendMany(places, t, 45, r, true)
+    return { r, events, t }
+  }
+  const flush = () => new Promise((ok) => setTimeout(ok, 0)) // 振動を送れたかを待ってから、知らせの events が入る
+  const headCues = (events: [number, string][], from: number, to: number) => events.filter(([at, e]) => e.startsWith('sensor:head ') && at > from && at <= to)
+
+  it('頭と足首：走り続けたまま頭が大きく下がれば、今までどおり知らせる（歩は止まっていない）', async () => {
+    const { r, events, t } = start({ 頭: 'run', 左足首: 'stand' })
+    sendMany({ 頭: 'down', 左足首: 'stand' }, t, 8, r, true)
+    await flush()
+    expect(headCues(events, t, t + 8).length).toBeGreaterThan(0)
+    expect(events.some(([, e]) => e.startsWith('sensor:noStep'))).toBe(false)
+    r.finish()
+  })
+
+  it('頭と足首：歩が止まって頭が大きく下がったら（物を拾う）、頭を知らせない。歩が戻って bendAfter 秒たてば、また知らせる', async () => {
+    const { r, events, t } = start({ 頭: 'run', 左足首: 'stand' })
+    // 立ち止まってかがむ 8秒（足首の値は届いているが、1歩は決まらない。「走っている」はまだ変わらない）
+    let u = sendMany({ 頭: 'down', 左足首: 'stand' }, t, 8, r, false)
+    await flush()
+    expect(headCues(events, t, u)).toHaveLength(0)
+    const stops = events.filter(([, e]) => e.startsWith('sensor:noStep '))
+    expect(stops).toHaveLength(1) // 止まり始めに1回だけ残す
+    expect(stops[0][0] - t).toBeGreaterThan(NO_CHEST.stepStop - 0.4)
+    expect(stops[0][0] - t).toBeLessThan(NO_CHEST.stepStop + 0.5)
+    // 走り直す：戻ってすぐは知らせない
+    const back = u
+    u = sendMany({ 頭: 'run', 左足首: 'stand' }, u, 8, r, true)
+    await flush()
+    expect(headCues(events, back, u)).toHaveLength(0)
+    // 走ったまま頭が前に出れば、知らせる
+    const again = u
+    u = sendMany({ 頭: 'down', 左足首: 'stand' }, u, 8, r, true)
+    await flush()
+    expect(headCues(events, again, u).length).toBeGreaterThan(0)
+    r.finish()
+  })
+
+  it('胸の値が来ている走りでは、歩が止まっても今までどおり（胸だけで体を曲げたかを見る。胸が立ったままなら、頭を知らせる）', async () => {
+    const { r, events, t } = start({ 胸: 'run', 頭: 'run', 左足首: 'stand' })
+    sendMany({ 胸: 'run', 頭: 'down', 左足首: 'stand' }, t, 8, r, false)
+    await flush()
+    expect(headCues(events, t, t + 8).length).toBeGreaterThan(0)
+    expect(events.some(([, e]) => e.startsWith('sensor:noStep'))).toBe(false)
+    r.finish()
+  })
+
+  it('足首の値が来ていない・まだ1歩も決まっていないときは、今までどおり頭を知らせる', async () => {
+    // 足首の値ごと止まった（切れた・固まった）
+    const a = start({ 頭: 'run', 左足首: 'stand' })
+    sendMany({ 頭: 'down' }, a.t, 8, a.r, false)
+    await flush()
+    expect(headCues(a.events, a.t, a.t + 8).length).toBeGreaterThan(0)
+    a.r.finish()
+    for (const n of hub.nodes) if (n.status === 'connected') n.status = 'idle'
+    hub.refresh()
+    // 足首はつながっているが、1歩が1つも決まっていない（走り出し）
+    connect(['頭', '左足首'])
+    const events: [number, string][] = []
+    let running = false
+    const r = new SensorRunner({ onEvent: (t, text) => events.push([t, text]), running: () => running })
+    let t = performance.now() / 1000
+    t = sendMany({ 頭: 'stand', 左足首: 'stand' }, t, 4, r, false)
+    r.stand(t, 3)
+    running = true
+    t = sendMany({ 頭: 'run', 左足首: 'stand' }, t, 45, r, false)
+    sendMany({ 頭: 'down', 左足首: 'stand' }, t, 8, r, false)
+    await flush()
+    expect(headCues(events, t, t + 8).length).toBeGreaterThan(0)
+    expect(events.some(([, e]) => e.startsWith('sensor:noStep'))).toBe(false)
+    r.finish()
+  })
+
+  it('1歩が stepRecent 秒より決まらないままなら、止めるのをやめる（足首のセンサーが1歩を見つけられなくなったときに、頭を黙らせ続けない）', async () => {
+    const { r, events, t } = start({ 頭: 'run', 左足首: 'stand' })
+    sendMany({ 頭: 'down', 左足首: 'stand' }, t, NO_CHEST.stepRecent + HEAD.bendAfter + 10, r, false)
+    await flush()
+    const cues = headCues(events, t, t + NO_CHEST.stepRecent + HEAD.bendAfter + 10)
+    expect(cues.length).toBeGreaterThan(0)
+    expect(cues[0][0] - t).toBeGreaterThan(NO_CHEST.stepRecent + HEAD.bendAfter - 0.5)
     r.finish()
   })
 })

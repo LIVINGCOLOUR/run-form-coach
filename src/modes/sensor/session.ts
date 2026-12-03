@@ -9,7 +9,7 @@ import { expectedChest, type ExpectLean } from './expect'
 import { angleDeg, HeadYield, LeanDetector, type CamValues } from './lean'
 import type { Vec3 } from './parse'
 import { SensorRecorder } from './log'
-import { ANKLES, CONTACT, CONTACT_LOG, HEAD, HUNCH, HUNCH_BY_LEVEL, SENSOR_LOG, SENSOR_STALL, SLOTS, type LeanParams } from './params'
+import { ANKLES, CONTACT, CONTACT_LOG, HEAD, HUNCH, HUNCH_BY_LEVEL, NO_CHEST, SENSOR_LOG, SENSOR_STALL, SLOTS, type LeanParams } from './params'
 import { WAIST_RAW_COLUMNS, type WaistPhone, type WaistRawLog } from './waist'
 import { WAIST_SKIP } from './waistSit'
 
@@ -104,6 +104,7 @@ export class SensorSession {
   // 胸の猫背を先に：胸が線を越えている・上がってきている間は、頭の知らせを待たせる（lean.ts の HeadYield）
   private headYield = new HeadYield()
   private strideNetOn = false // オーバーストライドの安全網（記録だけ）を越えている間
+  private noStepOn = false // 胸のセンサーなしで、足首の歩が止まったので頭を止めている間（NO_CHEST）
 
   // 胸の、その速さで正しい前傾（expect.ts）を決めるための速さ：ベルトの速さ（入れたとき）、足首のセンサーの見積もり（走っている間の tick ごと、直近 learn 秒）
   private belt: () => number | undefined
@@ -295,11 +296,17 @@ export class SensorSession {
     const v = this.contact.last?.v
     if (running && v !== undefined && Number.isFinite(v)) this.speeds.push({ t, v })
     while (this.speeds.length && t - this.speeds[0].t > HUNCH.learn) this.speeds.shift()
+    // 胸のセンサーがない・値が来ていない間は、体を曲げた（立ち止まって物を拾う・靴ひも）を、足首の歩で代わりに見る（params.ts の NO_CHEST）。
+    // 越え始めに1回だけ残す：sensor:noStep 2.3（最後の1歩からの秒）。胸の値が来ている走りでは、今までどおり胸だけで見る
+    const chestLive = !!this.parts.find((y) => y.key === 'chest')?.d.live(t)
+    const noStep = running && !chestLive && this.stepsStopped(t)
+    if (noStep && !this.noStepOn) this.onEvent(t, `sensor:noStep ${(t - this.contact.lastStepAt).toFixed(1)}`)
+    this.noStepOn = noStep
     for (const x of this.parts) {
       // 頭は、胸で体を曲げたと分かっていれば止める（胸を先に見る）。胸の猫背が線を越えている・上がってきている間は、頭の知らせを待たせる（HeadYield）
       const chest = this.parts.find((y) => y.key === 'chest')
       const head = x.key !== 'chest' && !!chest
-      const r = x.d.update(t, running, head && chest.d.bent(t), x.key === 'chest' ? cam : null, head ? () => this.headYield.defer(t, chest.d) : undefined)
+      const r = x.d.update(t, running, head && (chest.d.bent(t) || noStep), x.key === 'chest' ? cam : null, head ? () => this.headYield.defer(t, chest.d) : undefined)
       this.lastLean[x.key] = { tilt: r.tilt, ref: r.ref ?? null, bent: !!r.bent }
       // 体を曲げた（物を拾うなど）：走る姿勢ではないので知らせない。記録だけ
       if (r.bend !== undefined) {
@@ -359,6 +366,17 @@ export class SensorSession {
       log.waistRawCols ??= WAIST_RAW_COLUMNS
       ;(log.waistRaw ??= []).push(...raw)
     }
+  }
+
+  // 足首の値は届いているのに、1歩が NO_CHEST.stepStop 秒より決まっていない（立ち止まった・かがんだ）。stepRecent 秒より決まっていなければ、
+  // 足首のセンサーが1歩を見つけられなくなったのかもしれないので、止めない。まだ1歩も決まっていない（走り出し）・足首の値が来ていないときも false
+  private stepsStopped(t: number): boolean {
+    const since = t - this.contact.lastStepAt
+    if (!(since > NO_CHEST.stepStop && since <= NO_CHEST.stepRecent)) return false
+    return [this.ankle.L, this.ankle.R].some((i) => {
+      const last = i >= 0 ? this.lastPacket[i] : null
+      return last !== null && last !== undefined && t - last <= HUNCH.stale
+    })
   }
 
   // つながっているのに SENSOR_STALL.sec 秒より値が来ない（センサーが固まった）：sensor:stall <場所>（記録だけ。また来たら sensor:resume）

@@ -96,6 +96,12 @@ export class ContactCoach {
     this.steps.push({ side, t, s })
   }
 
+  // どちらかの足で、最後に1歩が決まった時刻（t の時計）。まだ1歩も決まっていなければ -Infinity
+  // （session.ts：胸のセンサーがないとき、歩が止まったら頭を知らせない）
+  get lastStepAt(): number {
+    return Math.max(this.lastStep.L, this.lastStep.R)
+  }
+
   // tick ごと。running：走っているか（カメラ版はカメラの「走っている」）。返すのは、いま知らせること（なければ空）
   tick(t: number, running: boolean): ContactCue[] {
     this.det.L.running = running
