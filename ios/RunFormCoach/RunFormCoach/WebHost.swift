@@ -3,7 +3,8 @@
 //   ・/api/… だけは公開先（Info.plist の RFCApiOrigin）へ中継する（記録を送るための書き込み用 URL をもらう。src/core/upload/send.ts）
 //   ・ウェブの画面からの頼み（window.webkit.messageHandlers.rfc。src/modes/phone/native/bridge.ts）：
 //       start・stop・active（走っている走り）・runs・read・imported（走りの記録のファイル）
-//   ・ウェブの画面への知らせ：window.__rfcNative.on('hud' | 'finished', 中身)
+//       say・voiceStop・metronome（声とメトロノーム。アプリの中では、トレッドミル〔カメラ版〕とホームの声の試しもネイティブで鳴らす。src/core/nativeSound.ts）
+//   ・ウェブの画面への知らせ：window.__rfcNative.on('hud' | 'finished' | 'sound', 中身)
 import SwiftUI
 import UIKit
 import WebKit
@@ -68,6 +69,18 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     #endif
     engine.check = selfcheck.map { c in { e in c.write(e) } }
     sensorEngine.check = engine.check
+    // 音（Sound.swift）：鳴らした記録・音の種類の切り替え（audio:duck など）は、いま走っている走りの記録へ。
+    // 腰スマホ・センサーランはアプリの側の記録（note）、トレッドミル（カメラ版）はウェブの画面の記録（知らせ 'sound' の ev）
+    let sound = engine.sound
+    sound.note = engine.check
+    sound.onEvent = { [weak self] text in
+      guard let self else { return }
+      if self.engine.activeInfo != nil { self.engine.note(text) }
+      else if self.sensorEngine.activeInfo != nil { self.sensorEngine.note(text) }
+      else { self.selfcheck?.write(["ev": "sound", "text": text]) }
+      self.pushSound(ev: text)
+    }
+    sound.onState = { [weak self] in self?.pushSound(ev: nil) }
     sensorEngine.push = { [weak self] type, json in self?.push(type, json) }
     engine.push = { [weak self] type, json in self?.push(type, json) }
 
@@ -136,6 +149,14 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
   }
   #endif
 
+  // 音の様子（話している・待っている・メトロノーム）か、音の種類の切り替え（ev だけ）を、ウェブの画面へ。
+  // 切り替えは声を鳴らす前に起きる（まだ話している印が立っていない）ので、様子は付けない（付けると、ウェブの画面が一瞬「話していない」とみなす）
+  private func pushSound(ev: String?) {
+    let st: [String: Any] = ev.map { ["ev": $0] } ?? engine.sound.state
+    guard let d = try? JSONSerialization.data(withJSONObject: st), let json = String(data: d, encoding: .utf8) else { return }
+    push("sound", json)
+  }
+
   private func push(_ type: String, _ json: String) {
     let js = "window.__rfcNative && window.__rfcNative.on(\"\(type)\", \(json))"
     webView.evaluateJavaScript(js, completionHandler: nil)
@@ -174,6 +195,32 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     case "bt":
       BLEHub.shared.handle("web", b)
       replyHandler(true, nil)
+    case "say":
+      // ウェブの画面の声（トレッドミル〔カメラ版〕・ホームの声の試し）。決まり（重ねない・1秒あける・3つまで待たせる）は Sound と同じ
+      let sound = engine.sound
+      if let n = b["seq"] as? Int { sound.webSeq = max(sound.webSeq, n) } // 番号は開いた時刻からなので、開き直しても増える
+      if let text = b["text"] as? String, !text.isEmpty {
+        let v = (b["voice"] as? String).flatMap { $0.range(of: "^[a-z]{1,12}$", options: .regularExpression) != nil ? $0 : nil }
+        // id は音声ファイルの名前に使うので、文字を限る（phrases.ts の id の形）
+        let id = (b["id"] as? String).flatMap { $0.range(of: "^[A-Za-z0-9_]{1,60}$", options: .regularExpression) != nil ? $0 : nil }
+        sound.say(text, id: id, voice: v)
+      }
+      replyHandler(sound.state, nil)
+    case "voiceStop":
+      let sound = engine.sound
+      if let n = b["seq"] as? Int { sound.webSeq = max(sound.webSeq, n) }
+      sound.stopVoice()
+      replyHandler(sound.state, nil)
+    case "metronome":
+      // トレッドミル（カメラ版）のピッチの知らせ。腰スマホ・センサーランは計算の側から直接鳴らす
+      let sound = engine.sound
+      if let n = b["seq"] as? Int { sound.webSeq = max(sound.webSeq, n) }
+      if (b["on"] as? Bool) == true, let bpm = b["bpm"] as? Double, let bars = b["bars"] as? Double, bpm > 0, bars > 0 {
+        sound.startMetronome(bpm: bpm, bars: bars)
+      } else {
+        sound.stopMetronome()
+      }
+      replyHandler(sound.state, nil)
     case "awake":
       // 画面が消えないようにする（navigator.wakeLock の代わり。カメラ版・センサーランの走る画面）
       UIApplication.shared.isIdleTimerDisabled = (b["on"] as? Bool) ?? false
@@ -493,6 +540,29 @@ final class SelfCheck {
     // -fileCheck YES：/lab/ の「Mac から前の記録を取り込む」のファイルの入れ口（1つ目の input[type=file]）を押して、iPhone の選ぶ画面が出るか（画面を撮って見る）
     if d.bool(forKey: "fileCheck"), webView.url?.path.hasPrefix("/lab") == true {
       webView.evaluateJavaScript("setTimeout(function(){ var i = document.querySelector('input[type=file]:not([accept])'); if (i) i.click() }, 800)", completionHandler: nil)
+    }
+    // -sayCheck YES：ウェブの画面からの声の頼み（src/core/nativeSound.ts と同じ形の say を2つ続けて）が、ネイティブの Sound で鳴り、
+    // 音の知らせ（'sound'：話している・待っている・audio:duck など）がウェブの画面に届くか。届いた知らせを12秒後に書く
+    if d.bool(forKey: "sayCheck") {
+      let js = """
+      await new Promise((r) => setTimeout(r, 1500)); // アプリの束（__rfcNative を作る）が読み込まれるのを待つ
+      window.__soundLog = [];
+      const h = window.__rfcNative; const o = h.on;
+      h.on = (t, p) => { if (t === 'sound') window.__soundLog.push(p); return o(t, p) };
+      const rfc = window.webkit.messageHandlers.rfc;
+      const r1 = await rfc.postMessage({ cmd: 'say', text: '始めます。いつもどおり走ってください。', id: 'start', voice: 'female', seq: 1 });
+      const r2 = await rfc.postMessage({ cmd: 'say', text: 'ファイルのない言葉です。', id: null, voice: 'female', seq: 2 });
+      return JSON.stringify([r1, r2]);
+      """
+      webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] r in
+        switch r {
+        case let .success(v): self?.write(["ev": "sayCheck", "replies": "\(v)"])
+        case let .failure(e): self?.write(["ev": "sayCheck", "error": e.localizedDescription])
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 14) { [weak self, weak webView] in
+        webView?.evaluateJavaScript("JSON.stringify(window.__soundLog)") { v, _ in self?.write(["ev": "sayCheck:sound", "pushes": "\(v ?? "")"]) }
+      }
     }
     // -btCheck YES：navigator.bluetooth の代わりが、ネイティブ（BLEHub）まで届いて返事が戻るか（シミュレータには Bluetooth がないので、断られ方を見る）
     if d.bool(forKey: "btCheck") {

@@ -1,5 +1,7 @@
 import { METRONOME } from './params'
 import { audioContext, voiceBusy } from './voice'
+import { nativeHost } from './appHost'
+import { AppMetronome } from './nativeSound'
 
 // メトロノーム：決まったテンポ（1拍＝1歩）で、短い音を決まった拍の数だけ鳴らす。声かけのしくみの「音の知らせ」（tone）に使う
 //   拍は、音の仕組み（Web Audio）の時刻で前もって予約する。タイマー（setInterval）は予約を見直すだけなので、
@@ -116,5 +118,13 @@ export class Metronome {
   }
 }
 
-// アプリで使うメトロノーム（声と同じ音の仕組み）
-export const metronome = new Metronome(audioContext, voiceBusy)
+// メトロノームの使い方（ウェブの Metronome と、iPhone アプリの中の AppMetronome で同じ）
+export interface MetronomeLike {
+  readonly playing: boolean
+  readonly bpm: number
+  start(bpm: number, bars: number): boolean
+  stop(): void
+}
+
+// アプリで使うメトロノーム（声と同じ音の仕組み）。iPhone アプリの中では、アプリの側の音で鳴らす（nativeSound.ts。ウェブの画面では鳴らさない）
+export const metronome: MetronomeLike = nativeHost() ? new AppMetronome() : new Metronome(audioContext, voiceBusy)

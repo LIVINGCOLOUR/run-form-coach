@@ -1,9 +1,12 @@
 import { PHRASES, phraseId, type PhraseId } from './phrases'
 import type { VoiceKind } from './voices'
+import { nativeHost } from './appHost'
+import { appSay, appStopVoice, appVoiceBusy, appVoicePending } from './nativeSound'
 
 // 声は Gemini TTS で前もって作った音声ファイルを鳴らす（遅れが出ず、通信も要らない）。
 // ファイルがない言葉だけ、スマホ標準の読み上げで代わりに話す。
 // iPhone では、最初のタップの流れで AudioContext を動かしておく必要がある
+// iPhone アプリの中（nativeHost()）では、ウェブの画面で音を一切鳴らさず、アプリの側の音に頼む（nativeSound.ts。ほかのアプリの音を止めないため）
 let ctx: AudioContext | null = null
 let kind: VoiceKind = 'female'
 const buffers = new Map<string, AudioBuffer>()
@@ -19,9 +22,9 @@ let timer: ReturnType<typeof setTimeout> | null = null
 // メトロノーム（metronome.ts）と同じ音の仕組みを使う。声の間は鳴らさないよう、話しているかも渡す
 export const audioContext = () => ctx
 // 声を話している間（言い終えて GAP_MS たつまで）か
-export const voiceBusy = () => performance.now() < busyUntil
+export const voiceBusy = () => (nativeHost() ? appVoiceBusy() : performance.now() < busyUntil)
 // 話している間か、まだ話す言葉が待っているか（直立の基準は、案内を言い終えてから測る）
-export const voicePending = () => voiceBusy() || queued.length > 0 || timer !== null
+export const voicePending = () => (nativeHost() ? appVoicePending() : voiceBusy() || queued.length > 0 || timer !== null)
 
 // 言葉を変えて音声を作り直したとき、スマホに残った古い音声を使わないよう、言葉の中身から作った印を付ける
 // （2026-11-06：胸を開く案内を直して公開したのに、iPhone では前の言葉のまま流れた）
@@ -33,6 +36,9 @@ const tag = (s: string) => {
 const url = (k: VoiceKind, id: PhraseId) => `${import.meta.env.BASE_URL}voices/${k}/${id}.m4a?v=${tag(PHRASES[id])}`
 
 export function unlockVoice() {
+  // アプリの中では何もしない：navigator.audioSession.type = 'playback'・AudioContext・audio 要素・読み上げを動かすと、
+  // ウェブの画面の側の混ぜない音の種類で、ほかのアプリの音（Brave の YouTube など）を止めるため（docs/ios-app.md の罠）
+  if (nativeHost()) return
   // iPhone の消音スイッチがオンでも鳴るようにする（Safari 16.4 以降の Audio Session）
   try {
     const nav = navigator as Navigator & { audioSession?: { type: string } }
@@ -87,6 +93,7 @@ async function load(k: VoiceKind, id: PhraseId): Promise<AudioBuffer | null> {
 // 走り出す前に、その声の全部の言葉を読み込んでおく
 export async function preloadVoice(k: VoiceKind) {
   kind = k
+  if (nativeHost()) return // アプリの中は、アプリに入れた音声ファイルをアプリの側が鳴らす
   await Promise.all((Object.keys(PHRASES) as PhraseId[]).map((id) => load(k, id)))
 }
 
@@ -100,6 +107,7 @@ function fallback(text: string) {
 }
 
 export function speak(text: string, k: VoiceKind = kind) {
+  if (nativeHost()) return appSay(text, phraseId(text) ?? null, k)
   const now = performance.now()
   if (now < busyUntil) {
     if (!queued.some((q) => q.text === text)) queued = [...queued, { text, k }].slice(-3)
@@ -164,6 +172,7 @@ function play(buf: AudioBuffer) {
 }
 
 export function stopVoice() {
+  if (nativeHost()) return appStopVoice()
   queued = []
   if (timer) clearTimeout(timer)
   timer = null

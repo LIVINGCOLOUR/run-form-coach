@@ -8,6 +8,7 @@ import type { PhoneLog } from '../log'
 import type { Hud } from '../loop'
 import type { PhoneKind, PhoneSession, PhoneWhere } from '../session'
 import { phoneLogPayload, savePhoneSession } from '../storage'
+import { nativeCall, nativeHooks, nativeHost, onNative } from '../../../core/appHost'
 
 // iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中で開いたときの、ウェブの画面とアプリの側のやりとり。
 // Safari では nativeHost() が null なので、ここは何もしない（ウェブのふるまいは変えない）。
@@ -17,16 +18,8 @@ import { phoneLogPayload, savePhoneSession } from '../storage'
 // 走り終わった記録は、アプリの側がファイルに残し、ウェブの画面がそれを読んで、ウェブと同じ入れ物（IndexedDB）に入れ、同じしくみで Mac へ送る
 // （core/upload。/lab/ はテスト期間の既定の鍵、ふつうのアプリは手で入れた鍵のときだけ）。アプリが落ちた走りも、次に開いたときに入れる
 
-interface Handler {
-  postMessage(x: unknown): Promise<unknown>
-}
-
-// アプリの中で開いているか。アプリの側の受け口（WKScriptMessageHandlerWithReply の 'rfc'）
-export function nativeHost(): Handler | null {
-  if (typeof window === 'undefined') return null
-  const w = window as unknown as { webkit?: { messageHandlers?: { rfc?: Handler } } }
-  return w.webkit?.messageHandlers?.rfc ?? null
-}
+// アプリの中で開いているか・アプリの側への頼み・アプリの側から届く知らせは、入り口に共通の core/appHost.ts
+export { nativeCall, nativeHost, onNative } from '../../../core/appHost'
 
 // アプリの側が、ページを開く前に入れておく値（WebHost.swift の WKUserScript。window.__rfcApp）
 //   lab：テスト用のページ /lab/ への入り口をホームに出すか（開発用に作ったアプリだけ true。App Store に出すアプリは false）
@@ -38,44 +31,18 @@ export function appInfo(): AppInfo | null {
   return (window as unknown as { __rfcApp?: AppInfo }).__rfcApp ?? null
 }
 
-// アプリの側への頼み（センサーランの sensor/native/bridge.ts も使う）
-export async function nativeCall<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
-  return call<T>(cmd, args)
-}
+const call = nativeCall
+const on = onNative
 
-async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
-  const h = nativeHost()
-  if (!h) throw new Error('アプリの中ではありません')
-  return (await h.postMessage({ cmd, ...args })) as T
-}
-
-// アプリの側から届く知らせ（window.__rfcNative.on(種類, 中身)）
-type Listener = (payload: unknown) => void
-const listeners = new Map<string, Set<Listener>>()
-export function onNative(type: string, f: Listener): () => void {
-  return on(type, f)
-}
-function on(type: string, f: Listener): () => void {
-  let s = listeners.get(type)
-  if (!s) listeners.set(type, (s = new Set()))
-  s.add(f)
-  return () => {
-    s.delete(f)
-  }
-}
-if (typeof window !== 'undefined' && nativeHost()) {
-  ;(window as unknown as { __rfcNative: unknown }).__rfcNative = {
-    on: (type: string, payload: unknown) => {
-      for (const f of listeners.get(type) ?? []) f(payload)
-    },
-    // アプリの側の確かめ用（起動の引数 -selfcheck）：ウェブの入れ物に入った記録を、Mac へ送るのと同じ中身（{ log, session } の JSON）で返す
-    logText: async (logId: string): Promise<string | null> => {
-      const p = logId.startsWith('sensor-log-') ? await sensorLogPayload(logId) : await phoneLogPayload(logId)
-      if (!p || !('pieces' in p)) return null
-      let text = ''
-      for await (const x of p.pieces(0)) text += x
-      return text
-    },
+// アプリの側の確かめ用（起動の引数 -selfcheck）：ウェブの入れ物に入った記録を、Mac へ送るのと同じ中身（{ log, session } の JSON）で返す
+const hooks = nativeHooks()
+if (hooks) {
+  hooks.logText = async (logId: string): Promise<string | null> => {
+    const p = logId.startsWith('sensor-log-') ? await sensorLogPayload(logId) : await phoneLogPayload(logId)
+    if (!p || !('pieces' in p)) return null
+    let text = ''
+    for await (const x of p.pieces(0)) text += x
+    return text
   }
 }
 

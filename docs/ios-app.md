@@ -15,8 +15,8 @@
 | カメラ（トレッドミル） | ウェブの画面の中で、ウェブと同じ（`docs/camera-mode.md` の「iPhone アプリの中で」）。カメラ・傾きセンサーの許可は自分のページにだけ出す。画面が消えないようにするのはアプリの側 | `WebHost.swift`（`WKUIDelegate`・`wakeLockShim`） |
 | 値 | Core Motion を 100Hz で頼み、0.1秒ごとに計算へ渡す（加速度は g × −9.80665、角速度は rad/s）。位置情報は速さ・高さ・誤差だけ（腰スマホの計算は緯度・経度も受けるが記録に書かない） | `RunEngine.swift`・`SensorEngine.swift` |
 | 時計 | 記録の時刻はアプリを開いてからの秒（ウェブの performance.now() と同じ考え）。端末の起動からの秒は記録に入れない（ふつうの時刻と並べると端末を起動した時刻が分かり、Apple の決まり 35F9.1 で端末の外に出せないため） | `RunFormCoach/AppClock.swift` |
-| 声 | 計算が出した言葉を、音声ファイル（`public/voices/female/<id>.m4a`）でネイティブに鳴らす。ファイルがない言葉は端末の読み上げ。重ねない・1秒あける・待たせるのは3つまで（`src/core/voice.ts` と同じ決まり） | `RunFormCoach/Sound.swift` |
-| メトロノーム | ネイティブで拍の音を作って鳴らす（腰スマホ。`METRONOME` を計算の側から受け取る） | `Sound.swift` |
+| 声 | 計算が出した言葉（腰スマホ・センサーラン）と、ウェブの画面が頼んだ言葉（トレッドミル〔カメラ版〕・ホームの声の試し。`src/core/nativeSound.ts` → `say`）を、音声ファイル（`public/voices/female/<id>.m4a`）でネイティブに鳴らす。ファイルがない言葉は端末の読み上げ。重ねない・1秒あける・待たせるのは3つまで（`src/core/voice.ts` と同じ決まり）。アプリの中のウェブの画面では音を鳴らさない（下の「音の種類」） | `RunFormCoach/Sound.swift` |
+| メトロノーム | ネイティブで拍の音を作って鳴らす（腰スマホは計算の側から、トレッドミルはウェブの画面から `metronome`。`METRONOME` は計算の側から受け取る） | `Sound.swift` |
 | 起こしておく | バックグラウンドの位置情報（外の走り）・音・Bluetooth（センサーラン） | `Info.plist` の `UIBackgroundModes` |
 | 記録 | 60秒ごとに、記録のかたまりと記録の頭をアプリの中のファイルに書く（`Application Support/native-runs/<記録の id>/`。腰スマホ `phone-log-…`・センサーラン `sensor-log-…`）。落ちても、そこまでは残る | `RunFormCoach/RunFiles.swift` |
 | 送る | 走り終わったら、ウェブの画面がファイルを読み、ウェブと同じ入れ物（IndexedDB の `PHONE_LOGS`・`SENSOR_LOGS`）に入れ、同じしくみ（`src/core/upload/`）で Mac へ送る。`/api/upload` はアプリが公開先（`Info.plist` の `RFCApiOrigin`）へ中継する。落ちた走りは、次に開いたときに入れる | `src/modes/phone/native/bridge.ts` |
@@ -29,7 +29,23 @@
 - 記録の `device.userAgent` には `RunFormCoachApp/<版>` が入る。
 - 外のリンク（/theory/ の論文など）は、アプリの中で開かず Safari で開く。`alert`・`confirm`・`prompt` はネイティブの確かめの画面で出す。
 - 送る鍵の決まりはウェブと同じ：`/lab/` で開いたときはテスト期間の既定の鍵、ふつうのアプリ（`/`）は手で鍵を入れたときだけ。`/lab/` を開くと、端末に残っている直近14日の記録（`/` で走ったものも）を送る。
-- 音はほかのアプリの音楽と混ぜる（`mixWithOthers`）。ウェブ（Safari の `playback`）は音楽を止める見込みなので、ここは違う。
+- 記録の events には、音の種類の切り替え（`audio:duck`・`audio:unduck`・`audio:mix`。それぞれ `other:1|0` は切り替える前にほかのアプリの音が鳴っていたか、しくじったときは `audio:duck:error <文>` など）も入る。腰スマホ・センサーランはアプリの側の記録、トレッドミルはウェブの画面の記録（`camera/screens/Live.tsx`）。
+
+### 音の種類（ほかのアプリの音を止めない）
+
+- ほかのアプリ（Brave の YouTube・音楽）の音は止めない。声を言っている間だけ下げ、言い終えて1秒（`Sound.gap`）で戻す。`Sound.swift` の順番：
+  1. ふだん（走りを始めたとき・メトロノーム）：`playback` ＋ `mixWithOthers` で動かす（混ぜるだけ。消音スイッチがオンでも鳴る）。
+  2. 声の前：メトロノームを止める → 一度止める → `playback` ＋ `mixWithOthers` ＋ `duckOthers` で動かす → 声を鳴らす。
+  3. 待たせた声が続くときは、下げたまま続けて言う（間で戻さない）。端末の読み上げは、終わりの知らせ（`AVSpeechSynthesizerDelegate`）が来るまで話している扱い（30秒まで）。
+  4. 言い終えて1秒、待たせた声がなければ：止める（`notifyOthersOnDeactivation`）→ `mixWithOthers` で動かし直す → メトロノームの続き。
+  - 下げるのは「動かしたときに始まり、止めるまで続く」（Xcode の SDK の `AVAudioSessionTypes.h` の DuckOthers の説明）ので、戻すには一度止める。
+  - 切り替えにしくじっても走りは止めず、声はそのまま鳴らし、記録に残す。後ろ（画面を消している）でも、混ぜる種類なら動かせる見込み（バックグラウンドの `audio`・位置情報・Bluetooth で起きている。実機で未確認）。
+- 罠：アプリの中のウェブの画面で音を鳴らすと、ほかのアプリの音を止める見込み（2026-12-03 本人の iPhone 12 mini・iOS 27.2.1：Brave で YouTube を流したまま腰スマホを始めると、声のときに止まった。
+  ネイティブの音は前から `mixWithOthers` だった）。原因の見込み（実機では未確認）：ホームの「はじめる」が、ウェブの `unlockVoice()`（`navigator.audioSession.type = 'playback'`・AudioContext・audio 要素・読み上げ）を動かしていた。
+  WebKit は `audioSession.type = 'playback'` を混ぜない `AVAudioSessionCategoryPlayback`（`mixWithOthers` なし）にし（WebKit の `MediaSessionManagerCocoa.mm`・`AudioSessionIOS.mm`）、WKWebView の音は別の入れ物で鳴るので、アプリの側の `mixWithOthers` は効かない（WebKit の bug 167788 など）。
+  だからアプリの中（`nativeHost()`）では、`unlockVoice`・`preloadVoice` は何もせず、`speak`・`stopVoice`・メトロノームはアプリの側に頼む（`src/core/nativeSound.ts`）。
+  話しているか（`voiceBusy`・`voicePending`）は、アプリの側からの知らせ `sound`（話している・待っている・メトロノーム）で決める（カメラ版の直立の基準は、言い終えてから測るため）。
+  ウェブの画面に音を足すときは、アプリの中でもネイティブに頼む形にする。
 
 ### テスト用のページ /lab/ と、確かめ用のもの
 
@@ -73,6 +89,8 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart 
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -probe YES -btCheck YES
 # スロー分析（骨格の推定）：書類のフォルダの動画を /lab/ の「スロー動画」に入れる（-videoCheck は「動画で試す」）
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -slowCheck clip.mp4 -checkSec 90
+# ウェブの画面からの声の頼み（say を2つ続けて。2つ目はファイルのない言葉＝端末の読み上げ）がネイティブで鳴り、audio:duck → audio:unduck と音の知らせ 'sound' がウェブの画面に届くか
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -sayCheck YES
 # confirm の画面・/lab/ のファイルの入れ口の選ぶ画面が出るか（画面を撮って見る）
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -panelCheck YES
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCheck YES
@@ -135,3 +153,4 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 - カメラが実機で開くか、骨格が毎秒何コマ取れるか、傾きセンサーが届くか、画面が消えないか。
 - 腰スマホを実機で画面を消して走ること（前からのまま）。Core Motion の加速度の符号が Safari と同じか。
 - 長い走り（1時間より長い）でのメモリと電池。
+- ほかのアプリの音（Brave の YouTube）が、声の間だけ下がって止まらないか（2026-12-03 に作り直した。シミュレータでは、声の前後に audio:duck・audio:unduck が出て、しくじりがないことだけ確かめた。ほかのアプリの音はシミュレータで鳴らせず、下がったか・止まらなかったかは見ていない）。記録の `audio:duck other:1` → `audio:mix other:1` なら、声のあともほかのアプリが鳴っていた。画面を消した後ろでも切り替えにしくじらないか（`audio:duck:error`・`audio:mix:error` が出ないか）。

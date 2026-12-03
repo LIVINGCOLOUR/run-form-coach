@@ -20,6 +20,7 @@ import { todayFocus } from '../nextStep'
 import { LogRecorder } from '../log'
 import { preloadVoice, speak, stopVoice, voicePending } from '../../../core/voice'
 import { metronome } from '../../../core/metronome'
+import { onAppSoundEvent } from '../../../core/nativeSound'
 import { PHRASES, SAY } from '../../../core/phrases'
 import { capBaseline, median, standingIssue, type Standing, type StandingIssue } from '../standing'
 import { cameraLens, loadLandmarker, openCamera, runPose } from '../pose/detector'
@@ -205,6 +206,8 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
     })
     let nowT = 0
     let tickMoving = false
+    // iPhone アプリの中：声の間だけほかのアプリの音を下げた・戻した（audio:duck・audio:unduck と、しくじったときの文）を記録に残す（nativeSound.ts）
+    const offSound = onAppSoundEvent((text) => rec.event(nowT, text))
     // ランナーのレベルと、今日注意する項目（走り終わったら、続いて声がかからなかったかで次の段階へ）
     const progress = loadProgress()
     // 自作のセンサー（つないであるとき）：値を記録し、胸で猫背・頭で前に出たの・足首で接地を見て震わせる（sensor/runner.ts。腰スマホ・センサーランと共通）。
@@ -814,6 +817,7 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
     return () => {
       disposed = true
       stopPose?.stop()
+      offSound()
       stream?.getTracks().forEach((tr) => tr.stop())
       wake?.release().catch(() => {})
       if (objectUrl) URL.revokeObjectURL(objectUrl)
