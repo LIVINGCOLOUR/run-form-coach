@@ -6,7 +6,8 @@
 # 動かし方（ふつうは sim/blender-ideal.sim.ts から）：
 #   Blender -b --python sim/blender/body_ideal.py -- <job.json> <出力の名前（拡張子なし）> [<保存する .blend>]
 #   job["upper"]：{ "cmuDir": CMU の ASF/AMC の置き場所, "trials": ["16_35", …], "leanDeg": 上体の前傾（度）, "harmonics": 曲線をならす高調波の数,
-#                   "elbowMeanDeg": 肘の曲がりの1周の平均（度、0 でまっすぐ。なければ記録のまま） }
+#                   "elbowMeanDeg": 肘の曲がりの1周の平均（度、0 でまっすぐ。なければ記録のまま）,
+#                   "fist": { "thumb"・"index"・"middle"・"ring"・"pinky": 根元から3本の骨の [X, Y, Z]（度）}（なければ MakeHuman の開いた手のまま） }
 #
 # 上体の作り方（2026-12-03。くわしい根拠は sim/blender-ideal.sim.ts と sim/result-blender-ideal.md）：
 #   腕と胸の回り：CMU の動きの記録（mocap.cs.cmu.edu。「写し・作り変え・配布に許しは要らない」と FAQ にある）の走りの関節の角度（ASF/AMC）から、
@@ -19,6 +20,8 @@
 #     首は、胸と頭の向きの真ん中
 #   腰（spine_01）と骨盤・脚は body.py のまま（腰のスマホの点は骨盤に付いているので、変わらないはず。皮膚の点は胸の骨の重みで動きうる）
 #   鎖骨は胸といっしょ（肩をすくめる・前に出す動きはない）
+#   手：fist を渡したときは、指を曲げて軽く握った形（グー）にする。どのコマも同じ形（2026-12-03 本人「手をグーにしてください」）。
+#     角度は、手の近くから描いて目で選び、指が手のひら・ほかの指にめりこまないところで止めたもの（根拠のある値ではない。値と決め方は sim/blender-ideal.sim.ts の FIST）
 import json
 import math
 import os
@@ -361,6 +364,24 @@ def ideal_upper(G):
     for n in ("neck_01", "head"):
         if n not in keyed:
             keyed.append(n)
+    # 手：job の fist があれば、指を曲げて軽く握る（どのコマも同じ形）。値は骨ごとの立った形からの回り（度、骨の座標の X・Y・Z、Blender の XYZ の回し方）。
+    #   MPFB の指の骨は X まわりの + で手のひらの側へ曲がる（描いて確かめた）。右手は左手の鏡なので、Y・Z の向きを逆にする
+    fist = cfg.get("fist")
+    if fist:
+        from mathutils import Euler as _E
+        for b in "lr":
+            pose_[f"hand_{b}"] = follow(f"hand_{b}", f"lowerarm_{b}")
+            for fn in ("thumb", "index", "middle", "ring", "pinky"):
+                for j in (1, 2, 3):
+                    name = f"{fn}_0{j}_{b}"
+                    a = list(fist[fn][j - 1])
+                    if b == "r":
+                        a = [a[0], -a[1], -a[2]]
+                    R = np.eye(4)
+                    R[:3, :3] = np.array(_E([math.radians(v) for v in a], "XYZ").to_matrix())
+                    pose_[name] = follow(name, bones_[name].parent.name) @ R
+                    if name not in keyed:
+                        keyed.append(name)
     tw = np.degrees(dev)
     G["UPPER_INFO"] = {"cmu": used, "harmonics": H, "elbowShiftDeg": elbow_shift, "phase": pinfo, "leanTargetDeg": target, "leanDeg": lean_of(th1), "chestTiltDeg": math.degrees(th1),
                        "headingDeg": math.degrees(psi), "chestSwayRangeDeg": {"roll": float(np.ptp(tw[:, 0])), "pitch": float(np.ptp(tw[:, 1])), "yaw": float(np.ptp(tw[:, 2]))},

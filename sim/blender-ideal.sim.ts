@@ -42,6 +42,18 @@ const IDEAL_CMU = { trials: ['16_35', '16_36'], harmonics: 4 }
 // 肘の曲がりの1周の平均（度、0 でまっすぐ）：Yegian ら 2019（J Exp Biol 222:jeb197228）の、ふつうに走ったとき（BR、8人、2.90〜3.22m/s）の
 // 「1.61±0.10 rad」（≒92°。本文の Results。人による違いの標準偏差は Discussion で 0.274 rad ≒ 16°）。CMU の subject 16 の記録は 115° で、それより 1.4 標準偏差ほど深い
 const ELBOW_MEAN = (1.61 * 180) / Math.PI
+// 手：軽く握った形（グー。2026-12-03 本人「手をグーにしてください」）。指の骨ごとの立った形からの回り（度、骨の座標の X・Y・Z。右手は body_ideal.py で鏡にする）。
+//   根拠のある値ではなく、見た目のため。手の近くから描いて選び、指が手のひら・ほかの指にめりこまないこと（sim/blender/render_ideal.py の面の交わり）で上限を決めた：
+//   4本の指は、MP・PIP・DIP（根元から）を 49〜60°・63°・42° まで曲げると、手のひらの面との交わりが 0。同じ形で 1.03 倍（0.72÷0.7）にすると 12 組、
+//   はじめに目で選んだ 70〜85°・90°・60° では 188 組交わった（MakeHuman の体は骨の重みで皮膚を動かすだけなので、強く握ると指先が手のひらにめりこむ）。
+//   そのため、指先が手のひらに届かない、少し開いた握りになっている。親指は、人さし指の先の前に添える形（親指を手のひらの側へ入れると、0.7 の握りでも手のひら・指と 12〜132 組交わった）
+const FIST = {
+  thumb: [[15, 10, 0], [20, 0, 0], [15, 0, 0]],
+  index: [[49, 0, 0], [63, 0, 0], [42, 0, 0]],
+  middle: [[52, 0, 0], [63, 0, 0], [42, 0, 0]],
+  ring: [[56, 0, 0], [63, 0, 0], [42, 0, 0]],
+  pinky: [[60, 0, 0], [63, 0, 0], [42, 0, 0]],
+}
 const LEAN = goodAt(KMH).trunk.mid // アプリの「上体」（股関節の真ん中 → 肩の真ん中の線、鉛直から前へ）の、時速 9km のよい例の真ん中
 
 const lines: string[] = []
@@ -109,7 +121,7 @@ it('よい走りの体（上体を本物の動きの記録で作り直す）と�
   const blendDir = join(idir, 'blend')
   // もと：sim/blender-mount-front.sim.ts と同じ job（指紋が同じなので、grid/ の書き出しをそのまま使う。.blend がなければ作り直して保存する）
   const old = gridOut({ bin: BIN, dir: join(DIR, 'grid'), work: DIR, job: normal.job, tag: `${id}T${SP}-normal-front`, side: 'front', asisRest: body.asisRest, asisRestRL: body.asisRestRL, blend: RENDER ? join(blendDir, `${id}T${SP}-normal-front.blend`) : null })
-  const upper = { cmuDir: CMU, trials: IDEAL_CMU.trials, harmonics: IDEAL_CMU.harmonics, leanDeg: LEAN, elbowMeanDeg: ELBOW_MEAN }
+  const upper = { cmuDir: CMU, trials: IDEAL_CMU.trials, harmonics: IDEAL_CMU.harmonics, leanDeg: LEAN, elbowMeanDeg: ELBOW_MEAN, fist: FIST }
   const idealJob = { ...normal.job, upper } as unknown as BodyJob
   const ideal = gridOut({
     bin: BIN, dir: join(idir, 'grid'), work: DIR, job: idealJob, tag: `${id}T${SP}-ideal-front`, side: 'front', asisRest: body.asisRest, asisRestRL: body.asisRestRL,
@@ -147,6 +159,7 @@ it('よい走りの体（上体を本物の動きの記録で作り直す）と�
     say(`- ${b === 'l' ? '左' : '右'}腕（置いた値、胸の座標）：上腕 ${f1(a.flexMinDeg)}〜${f1(a.flexMaxDeg)}°（鉛直下から前へ +）、肘の曲がり ${f1(a.elbowFlexMinDeg)}〜${f1(a.elbowFlexMaxDeg)}°（0 でまっすぐ。肘の内側の角は 180 から引いた値）`)
   }
   say('- 頭：走る向きと立った形の向きのまま（揺らさない）。首は胸と頭の真ん中')
+  say('- 手：指を曲げて軽く握った形（グー）。どのコマも同じ形。角度は手の近くから描いて目で選び、指が手のひら・ほかの指にめりこまないところで止めた（sim/blender-ideal.sim.ts の FIST）。指先は手のひらに届かない、少し開いた握り')
   say()
 
   // ---- 3. 腰の点 ----
@@ -209,7 +222,7 @@ it('よい走りの体（上体を本物の動きの記録で作り直す）と�
     const measure = Array.from({ length: Math.round((4 * stride) / 2) }, (_, i) => S + 2 * i)
     const versions = [
       { key: 'old', g: old, blend: join(blendDir, `${id}T${SP}-normal-front.blend`), label: `もとの体（胸から上は骨盤の平均の向き・腕は式）　${id}　秒速2.5m` },
-      { key: 'ideal', g: ideal, blend: join(blendDir, `${id}T${SP}-ideal-front.blend`), label: `よい上体（腕・胸の回り：CMU の記録、肘の平均 ${f1(ELBOW_MEAN, 0)}°、前傾 ${f1(LEAN)}°、頭は揺らさない）　${id}　秒速2.5m` },
+      { key: 'ideal', g: ideal, blend: join(blendDir, `${id}T${SP}-ideal-front.blend`), label: `よい上体（腕・胸の回り：CMU の記録、肘の平均 ${f1(ELBOW_MEAN, 0)}°、前傾 ${f1(LEAN)}°、\n頭は揺らさない、手はグー）　${id}　秒速2.5m` },
     ]
     const meas: Record<string, { rows: Record<string, number>[] }> = {}
     for (const v of versions) {
@@ -245,6 +258,14 @@ it('よい走りの体（上体を本物の動きの記録で作り直す）と�
         out[`wrist_${b}`] = `${f1(100 * Math.min(...col(`wristLat_${b}`).map(Math.abs)))}〜${f1(100 * Math.max(...col(`wristLat_${b}`).map(Math.abs)))}`
         out[`inside_${b}`] = f1(1000 * Math.min(...col(`armInside_${b}`)))
         out[`box_${b}`] = f1(100 * Math.min(...col(`handBox_${b}`)))
+        {
+          const c = col(`thumbFinger_${b}`)
+          out[`thumb_${b}`] = `${Math.max(...c)}（交わったコマ ${c.filter((x) => x > 0).length}/${c.length}）`
+        }
+        for (const w of ['Palm', 'Thigh']) {
+          const c = col(`finger${w}_${b}`)
+          out[`f${w}_${b}`] = `${Math.max(...c)}（交わったコマ ${c.filter((x) => x > 0).length}/${c.length}）`
+        }
       }
       out.twist = f1(rng(rows.map((r) => r.yawChest - r.yawPelvis)))
       out.yawChest = f1(rng(col('yawChest')))
@@ -276,6 +297,12 @@ it('よい走りの体（上体を本物の動きの記録で作り直す）と�
     row('右の手首と体の真ん中の左右の距離（cm）', 'wrist_r')
     row('左の前腕・手が胴にめりこむ深さの最大（mm、0 はめりこまない）', 'inside_l')
     row('右の前腕・手が胴にめりこむ深さの最大（mm）', 'inside_r')
+    row('左手の指先の側（指の2・3本目の骨）の面が手のひらの面と交わる三角形の組の数（コマごとの最大）', 'fPalm_l')
+    row('右手の指先の側の面が手のひらの面と交わる組の数', 'fPalm_r')
+    row('左手の親指（2・3本目）の面がほかの指の面と交わる組の数', 'thumb_l')
+    row('右手の親指の面がほかの指の面と交わる組の数', 'thumb_r')
+    row('左手の指先の側の面が太ももの面と交わる組の数', 'fThigh_l')
+    row('右手の指先の側の面が太ももの面と交わる組の数', 'fThigh_r')
     row('左手とスマホの箱の真ん中の近さの最小（cm）', 'box_l')
     row('右手とスマホの箱の真ん中の近さの最小（cm）', 'box_r')
     row('胸と骨盤のねじれの幅（上から見た回り）', 'twist')
@@ -310,7 +337,7 @@ it('よい走りの体（上体を本物の動きの記録で作り直す）と�
   say()
   say('- 腕・胸の揺れは CMU の1人（subject 16）の2本の走り（半周 5 回ぶん）から。床の上を走った記録（トレッドミルではない）で、速さは 2.7〜2.8m/s と RBDS の 2.5m/s より少し速い。よいフォームの人として選ばれた人ではない')
   say('- CMU の記録は、印から Vicon の骨格に合わせた関節の角度（ASF/AMC）。CMU は「データの質は保証しない」と書いている')
-  say('- 頭は揺らさない形にした（本物はふつう、上から見た回りで数度揺れる）。鎖骨（肩をすくめる・前に出す）は動かしていない。手の指は MakeHuman の立った形のまま開いている')
+  say('- 頭は揺らさない形にした（本物はふつう、上から見た回りで数度揺れる）。鎖骨（肩をすくめる・前に出す）は動かしていない。手の握り方は目で選んだ形で、走っている間は変えない。強く握った形は、皮膚が骨の重みで動くだけの体では指先が手のひらにめりこむので作れない')
   say('- 上体の前傾は、アプリの骨格の点で決めたよい例の値を、Blender の体の関節の点（股関節・上腕の根元）に当てた。点の場所の違いで、同じ姿勢でも数度ずれうる')
   say()
   writeFileSync(OUT, lines.join('\n'))

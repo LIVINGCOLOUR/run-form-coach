@@ -4,7 +4,9 @@
 # 測るもの（1コマずつ、骨の姿勢と体の頂点から。式ではなく、描いたものと同じ姿勢で）：
 #   上腕の前後の角度（胸の座標で、鉛直下から前へ +）、肘の曲がり（0 でまっすぐ）、手首の左右（体の真ん中から）、
 #   胸と骨盤の上から見たねじれ、頭の向き（上から見た回り・前後）、上体の前傾（股関節の真ん中 → 肩の真ん中）、
-#   前腕と手の頂点が胴の中にめりこむ深さ（胴の面からの距離。体の中が負。上腕は肩の付け根で胴と重なるので数えない）、手とスマホの箱の真ん中の距離
+#   前腕と手の頂点が胴の中にめりこむ深さ（胴の面からの距離。体の中が負。上腕は肩の付け根で胴と重なるので数えない）、手とスマホの箱の真ん中の距離、
+#   指先の側（指の2本目・3本目の骨）の面が、手のひら（手の骨の重みがいちばん大きい頂点だけの面）・太ももの面と交わる三角形の組の数、
+#   親指（2・3本目）の面がほかの指の面と交わる組の数
 #
 # 動かし方：Blender -b <走り.blend> --python sim/blender/render_ideal.py -- <計画の .json>
 #   計画：{ "out": 出力のフォルダ, "prefix": 名前の頭, "floor": 床の高さ, "grid": .grid.json, "frames": [描くコマ（1 から）], "labels": [字],
@@ -58,6 +60,7 @@ best_w = np.zeros(nv)
 best_g = np.array([""] * nv, dtype=object)
 arm_w = {"l": np.zeros(nv), "r": np.zeros(nv)}
 hand_w = {"l": np.zeros(nv), "r": np.zeros(nv)}
+finger_w = {"l": np.zeros(nv), "r": np.zeros(nv)}
 for v in human.data.vertices:
     for g in v.groups:
         n = names.get(g.group, "")
@@ -70,6 +73,8 @@ for v in human.data.vertices:
                 arm_w[b][v.index] += g.weight
             if n == f"hand_{b}" or (n.endswith(f"_{b}") and any(k in n for k in ("thumb", "index", "middle", "ring", "pinky"))):
                 hand_w[b][v.index] += g.weight
+            if n.endswith(f"_{b}") and any(k in n for k in ("thumb", "index", "middle", "ring", "pinky")):
+                finger_w[b][v.index] += g.weight
 # 目に見える頂点（MASK の頂点の組）
 vis = np.ones(nv, bool)
 if mask and mask[0].vertex_group:
@@ -84,6 +89,15 @@ torso_v = vis & np.array([g in ("pelvis", "spine_01", "spine_02", "spine_03") fo
 torso_f = [list(p.vertices) for p in human.data.polygons if all(torso_v[i] for i in p.vertices)]
 arm_v = {b: np.where(vis & (arm_w[b] > 0.5))[0] for b in "lr"}
 hand_v = {b: np.where(vis & (hand_w[b] > 0.5))[0] for b in "lr"}
+# 指先の側（指の2本目・3本目の骨の重みがいちばん大きい頂点）と、手のひら（hand の骨の重みがいちばん大きい頂点だけの面）・太もも（thigh の骨がいちばん大きい頂点だけの面）。
+# 指の根元（1本目）は手のひらの面とつながっているので数えない。めりこみは、面どうしが交わる三角形の組の数で見る
+# （胴と同じ「面までの距離」で数えると、手のひらの面は閉じていないので、指を動かしていない開いた手でも 15.6mm・85 頂点が「中」と出た）
+finger_v = {b: np.where(vis & np.array([any(g == f"{k}_0{j}_{b}" for k in ("thumb", "index", "middle", "ring", "pinky") for j in (2, 3)) for g in best_g]))[0] for b in "lr"}
+finger_f = {b: [list(p.vertices) for p in human.data.polygons if all(i in set(finger_v[b]) for i in p.vertices)] for b in "lr"}
+thumb_f = {b: [list(p.vertices) for p in human.data.polygons if all(vis[i] and best_g[i] in (f"thumb_02_{b}", f"thumb_03_{b}") for i in p.vertices)] for b in "lr"}
+other_f = {b: [list(p.vertices) for p in human.data.polygons if all(vis[i] and any(best_g[i] == f"{k}_0{j}_{b}" for k in ("index", "middle", "ring", "pinky") for j in (1, 2, 3)) for i in p.vertices)] for b in "lr"}
+palm_f = {b: [list(p.vertices) for p in human.data.polygons if all(vis[i] and best_g[i] == f"hand_{b}" for i in p.vertices)] for b in "lr"}
+thigh_f = [list(p.vertices) for p in human.data.polygons if all(vis[i] and best_g[i] in ("thigh_l", "thigh_r") for i in p.vertices)]
 
 # ---- 床・スマホの箱 ----
 xs, ys = [], []
@@ -180,6 +194,15 @@ for f in plan.get("measure", []):
             s = float(np.dot(np.array(nrm), co[i] - np.array(loc)))
             worst = min(worst, s if s < 0 else 0.0)
         r[f"armInside_{b}"] = worst
+    # 指先の側の面が、手のひら・太ももの面と交わる三角形の組の数（BVHTree.overlap。面どうしが交わる＝めりこんでいる）
+    verts_v = [Vector(v) for v in co.tolist()]
+    thigh_tree = BVHTree.FromPolygons(verts_v, thigh_f)
+    for b in "lr":
+        ft = BVHTree.FromPolygons(verts_v, finger_f[b])
+        r[f"fingerPalm_{b}"] = len(ft.overlap(BVHTree.FromPolygons(verts_v, palm_f[b])))
+        r[f"fingerThigh_{b}"] = len(ft.overlap(thigh_tree))
+        # 親指（2・3本目）と、ほかの指の面が交わる組の数（親指が指の中にめりこんでいないか）
+        r[f"thumbFinger_{b}"] = len(BVHTree.FromPolygons(verts_v, thumb_f[b]).overlap(BVHTree.FromPolygons(verts_v, other_f[b])))
     fc = Rc @ np.array([1.0, 0, 0])
     fp = Rp @ np.array([1.0, 0, 0])
     fh = Rh @ np.array([1.0, 0, 0])
@@ -202,7 +225,8 @@ for vi, wv in zip(p0["verts"], p0["weights"]):
         if n in rig.data.bones and g.weight > 0:
             skin_w[n] = skin_w.get(n, 0.0) + wv * g.weight
 if plan.get("measureOut"):
-    json.dump({"rows": rows, "armVerts": {b: int(len(arm_v[b])) for b in "lr"}, "torsoFaces": len(torso_f), "skinWeights": skin_w}, open(plan["measureOut"], "w"))
+    json.dump({"rows": rows, "armVerts": {b: int(len(arm_v[b])) for b in "lr"}, "torsoFaces": len(torso_f), "skinWeights": skin_w,
+               "fingerFaces": {b: len(finger_f[b]) for b in "lr"}, "palmFaces": {b: len(palm_f[b]) for b in "lr"}, "thighFaces": len(thigh_f)}, open(plan["measureOut"], "w"))
 
 # ---- 描く ----
 scene.render.engine = "BLENDER_WORKBENCH"
