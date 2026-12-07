@@ -130,7 +130,11 @@ const setList = (list: UploadEntry[]) => {
 // 手で入れた鍵
 const getStoredUploadKey = () => read<string | null>(KEY_KEY, null)
 // 送るときに使う鍵：手で入れた鍵、なければテスト期間の既定
-const TEST_PAGE = () => IN_LAB || (typeof location !== 'undefined' && new URLSearchParams(location.search ?? '').get('full') === '1')
+// 開発用に作った iPhone アプリ（build.sh で作り、本人の iPhone にだけ入れるもの。WebHost.swift が window.__rfcApp.lab を true にする）も、
+// ふつうのページ（/）のまま既定の鍵で送る（2026-12-07 本人：「自動で送られるようにしてほしい」。アプリは / で開くので、鍵を入れていない
+// アプリの腰スマホの走りが届かなかった）。App Store に出すアプリは lab が false なので、ここには入らない（ほかの人の記録は届かない）
+const DEV_APP = () => typeof window !== 'undefined' && (window as unknown as { __rfcApp?: { lab?: boolean } }).__rfcApp?.lab === true
+const TEST_PAGE = () => IN_LAB || DEV_APP() || (typeof location !== 'undefined' && new URLSearchParams(location.search ?? '').get('full') === '1')
 export const getUploadKey = () => getStoredUploadKey() || (TEST_PAGE() ? TEST_UPLOAD_KEY : null)
 // 空にすると、手で入れた鍵を消す（テスト期間の既定に戻る）
 export function setUploadKey(key: string | null) {
