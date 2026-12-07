@@ -10,7 +10,7 @@ import type { PhoneSession, PhoneWhere } from '../modes/phone/session'
 import { nextPractice } from '../modes/phone/practice'
 import { prevFormTest } from '../modes/phone/formtest'
 import { FORM_TEST, PRACTICE } from '../modes/phone/params'
-import { drillPlan, LAB_TIME, labSteps, type DrillOptions, type DrillVersion } from '../modes/phone/drill'
+import { drillPlan, LAB_HEAD_TIME, LAB_TIME, labSteps, type DrillOptions, type DrillVersion, type LabOrder } from '../modes/phone/drill'
 import { exportPhoneLog, loadPhoneWhere, savePhoneWhere } from '../modes/phone/storage'
 import { startPhone } from '../modes/phone/screens/startPhone'
 import { SensorPanel } from '../modes/sensor/SensorPanel'
@@ -21,6 +21,7 @@ import { fmtDate } from './Home'
 // （本人の決め 2026-11-17）。画面（走っている間・結果）と記録・Mac へ送るしくみは、ふつうのアプリと同じものを使う（App.tsx）。
 //   いちばん上：答えつきの記録（腰のスマホ1台。外でもトレッドミルでも。drill.ts の labPlan）。アプリが声で区間を順に指示し、
 //     終わったら指示なしの走り（自由走。free.ts）に切り替えて、腰のスマホの値だけで試しの声を出す。本人が長押しで終える。
+//     並びは2つ：腰（腰落ち中心）と頭（胸なしで頭のセンサーだけで猫背・頭の前出しが見えるかを決める外の走り。sim/plan-no-chest.md の 8.8）。
 //     そのすぐ下に、センサーと心拍計をつなぐ枠（つながっている分だけ記録する。震わせない・立ち方の案内もしない）
 //   崩しの撮影（トレッドミル。横の iPhone で全身を録画。drill.ts）、腰スマホの開発中の機能（ピッチを上げる練習・フォームのテスト）、
 //   カメラ版の確かめ（動画で試す・スロー動画・記録の書き出し）、開発用（模擬データ・送る鍵）
@@ -35,6 +36,8 @@ const LAB = { version: 'lab', extra: false } as const
 // 付け方の区間（drill.ts の MOUNT_STOPS）：なし・答えつきの区間のあとに続ける・付け方だけ
 type LabMount = 'none' | 'with' | 'only'
 const MOUNT_LABEL: Record<LabMount, string> = { none: 'なし', with: '続ける', only: '付け方だけ' }
+// 答えつきの記録の並び（drill.ts の LAB_ORDER・LAB_HEAD_ORDER）
+const ORDER_LABEL: Record<LabOrder, string> = { hip: '腰（腰落ちなど）', head: '頭（猫背・頭を前に）' }
 const linkStyle = { background: 'none', border: 0, padding: 0, color: 'var(--muted)', textDecoration: 'underline', fontSize: 12 } as const
 
 export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void; reload?: () => void }) {
@@ -53,7 +56,10 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
   const [drill, setDrill] = useState<DrillOptions>({ version: 'full', extra: true, upper: false })
   // 答えつきの記録に、付け方の区間を足すか（端末に覚えない。走るたびに選ぶ）
   const [labMount, setLabMount] = useState<LabMount>('none')
-  const labOpt: DrillOptions = labMount === 'none' ? LAB : { ...LAB, mount: labMount }
+  // 答えつきの記録の並び（端末に覚えない。走るたびに選ぶ）。頭の並びでは付け方の区間は走らない
+  const [labOrder, setLabOrder] = useState<LabOrder>('hip')
+  const head = labOrder === 'head'
+  const labOpt: DrillOptions = head ? { ...LAB, order: 'head' } : labMount === 'none' ? LAB : { ...LAB, mount: labMount }
   const minOf = (o: DrillOptions) => Math.round(drillPlan(o).total / 60)
   const practice = nextPractice(phoneSessions, Date.now())
   const lastTest = prevFormTest(phoneSessions, Date.now())
@@ -66,6 +72,8 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
   const again = steps.findIndex((s, i) => steps.slice(0, i).some((x) => x.key === s.key))
   const names = (xs: typeof steps) => xs.map((s) => s.name).join('・')
   const order = `ふつう${LAB_TIME.base / 60}分 → ${again < 0 ? names(steps) : `${names(steps.slice(0, again))} → もう一度 ${names(steps.slice(again))}`} → ふつう${LAB_TIME.last / 60}分`
+  const headSteps = labSteps('head').filter((s) => s.key !== 'normal1' && s.key !== 'normal2')
+  const headOrder = `ふつう${LAB_HEAD_TIME.base / 60}分 → ${names(headSteps)} → ふつう${LAB_HEAD_TIME.last / 60}分`
 
   return (
     <main className="page">
@@ -92,12 +100,41 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ fontSize: 17, fontWeight: 900 }}>答えつきの記録</div>
           <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-            腰のスマホで走ります。アプリの声の指示どおりに、わざと崩した走りを順に走ります。崩しは{LAB_TIME.sec}秒ずつ、はっきり大きく。あいだの{LAB_TIME.back}秒は、走ったままふつうに戻します。この間はピッチの声とメトロノームは鳴りません。約{minOf(LAB)}分
+            腰のスマホで走ります。アプリの声の指示どおりに、わざと崩した走りを順に走ります。崩しは{LAB_TIME.sec}秒ずつ、はっきり大きく。あいだは、走ったままふつうに戻します。この間はピッチの声とメトロノームは鳴りません。
           </div>
-          <div style={{ fontSize: 12, lineHeight: 1.6 }}>{order} → 指示なしで走る</div>
-          <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-            そのあとは指示なしで、いつもどおり走ります。崩れたら、腰のスマホの値だけで声で言います（試し。線は、この走りの崩しの区間から作ります）。終えるときは「長押しで終える」。
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: 13 }} className="muted">
+            並び
           </div>
+          <div className="seg" role="group" aria-label="並び" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            {(['hip', 'head'] as LabOrder[]).map((o) => (
+              <button key={o} aria-pressed={labOrder === o} onClick={() => setLabOrder(o)}>
+                {ORDER_LABEL[o]}
+              </button>
+            ))}
+          </div>
+          {head ? (
+            <>
+              <div style={{ fontSize: 12, lineHeight: 1.6 }}>{headOrder} → 指示なしで走る</div>
+              <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
+                胸のセンサーなしで、頭のセンサーだけで猫背・頭の前出しが見えるかを決める走りです（外で、1本30分以上を2本）。あいだの{LAB_HEAD_TIME.back}秒は、走ったままふつうに戻します。約{minOf(labOpt)}分のあと、指示なしで30分を越えるまで走って、長押しで終えます。
+              </div>
+              <div style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--accent)' }}>
+                頭も落とす猫背は前が見えにくくなります。前が見通せるところでだけ。危ないときはやらずに、ふつうに走ってください（飛ばした区間は、あとで教えてください）。
+              </div>
+              <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
+                センサーは下の枠でまとめてつないでから始めます：額＝1番、胸＝2番、帽子の後ろ（2本目はえりの後ろ）＝4番（左手首の枠）、足首 左＝6番・右＝3番。
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: 12, lineHeight: 1.6 }}>{order} → 指示なしで走る</div>
+              <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
+                あいだの{LAB_TIME.back}秒は、走ったままふつうに戻します。約{minOf(LAB)}分。そのあとは指示なしで、いつもどおり走ります。崩れたら、腰のスマホの値だけで声で言います（試し。線は、この走りの崩しの区間から作ります）。終えるときは「長押しで終える」。
+              </div>
+            </>
+          )}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 13 }} className="muted">
@@ -114,29 +151,31 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
             {WHERE_NOTE[where]}
           </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 13 }} className="muted">
-            付け方の区間
-          </div>
-          <div className="seg" role="group" aria-label="付け方の区間" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-            {(['none', 'with', 'only'] as LabMount[]).map((m) => (
-              <button key={m} aria-pressed={labMount === m} onClick={() => setLabMount(m)}>
-                {MOUNT_LABEL[m]}
-              </button>
-            ))}
-          </div>
-          {labMount !== 'none' && (
-            <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-              {labMount === 'with' ? '答えつきの区間のあと、指示なしの走りの代わりに' : '最初のふつう4分のあと'}、スマホの付け方を変える区間を走ります（いつもどおり付け直す・上へ 3cm・横向き・ゆるめる・しっかり戻す）。
-              付け直すたびに止まり（トレッドミルはベルトの横の台に立つ。ベルトは止めても、動かしたままでもよい）、10秒じっと立ち、ポーチを 2cm 引き下げて放すのを3回。手すりを持ってベルトに戻り、ふつう90秒と腰を落とす30秒。最後まで進むと自動で終わります。
+        {!head && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ fontSize: 13 }} className="muted">
+              付け方の区間
             </div>
-          )}
-        </div>
+            <div className="seg" role="group" aria-label="付け方の区間" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+              {(['none', 'with', 'only'] as LabMount[]).map((m) => (
+                <button key={m} aria-pressed={labMount === m} onClick={() => setLabMount(m)}>
+                  {MOUNT_LABEL[m]}
+                </button>
+              ))}
+            </div>
+            {labMount !== 'none' && (
+              <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
+                {labMount === 'with' ? '答えつきの区間のあと、指示なしの走りの代わりに' : '最初のふつう4分のあと'}、スマホの付け方を変える区間を走ります（いつもどおり付け直す・上へ 3cm・横向き・ゆるめる・しっかり戻す）。
+                付け直すたびに止まり（トレッドミルはベルトの横の台に立つ。ベルトは止めても、動かしたままでもよい）、10秒じっと立ち、ポーチを 2cm 引き下げて放すのを3回。手すりを持ってベルトに戻り、ふつう90秒と腰を落とす30秒。最後まで進むと自動で終わります。
+              </div>
+            )}
+          </div>
+        )}
         <button className="primary" onClick={() => void startPhone(go, where, { kind: 'drill', drill: labOpt })}>
-          はじめる（約{minOf(labOpt)}分{labMount === 'none' ? ' ＋ 指示なし' : ''}）
+          はじめる（約{minOf(labOpt)}分{head || labMount === 'none' ? ' ＋ 指示なし' : ''}）
         </button>
         <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-          スマホは腰のベルトかウエストポーチにしっかり付け、画面は点けたままにします。横の iPhone でも撮るとき（トレッドミル。なくてもよい）は、真横から全身が映るように置いて、録画かカメラ版を先に始めます。
+          スマホは上の端を体の左に向けて、腰のベルトかウエストポーチにしっかり付け、画面は点けたままにします。横の iPhone でも撮るとき（トレッドミル。なくてもよい）は、真横から全身が映るように置いて、録画かカメラ版を先に始めます。
         </div>
         <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
           センサー（頭・胸・手首・足首）と心拍計は、下の枠でつないだ分だけ記録します（答え合わせの材料。震えません。立ち方の案内もしません）。つながなくても走れます。
@@ -233,11 +272,11 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
           <button
             onClick={() => {
               unlockVoice()
-              go({ name: 'phone', where: 'treadmill', sim: 20, kind: { kind: 'drill', drill: LAB } })
+              go({ name: 'phone', where: 'treadmill', sim: 20, kind: { kind: 'drill', drill: head ? { ...LAB, order: 'head' } : LAB } })
             }}
             style={linkStyle}
           >
-            模擬データで答えつきの記録を試す（20倍の速さで）
+            模擬データで答えつきの記録を試す（上で選んだ並びを20倍の速さで）
           </button>
           <button
             onClick={() => {

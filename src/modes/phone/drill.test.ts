@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PHRASES, SAY } from '../../core/phrases'
 import { findSegments, readPhone } from './compare'
-import { Drill, DRILL_TIME, drillPlan, drillSteps, LAB_TIME } from './drill'
+import { Drill, DRILL_TIME, drillPlan, drillSteps, LAB_HEAD_TIME, LAB_TIME, markCopier } from './drill'
 import { labReport, labRows, labSeconds, sectionsFromMarks } from './labValues'
 import { PhoneRun } from './session'
 import { demoDrill } from './simulate'
@@ -347,5 +347,140 @@ describe('答えつきの記録：模擬データで最後まで（区間の間�
     const md = labReport(file, m.sections)
     expect(md).toContain('足を前に出しすぎる（2回）')
     expect(md).toContain('腰の沈み込み')
+  })
+})
+
+// 答えつきの記録の頭の並び（order: 'head'。sim/plan-no-chest.md の 8.8）：外で、胸なしで頭のセンサーだけで猫背・頭の前出しが見えるかを決める走り
+describe('答えつきの記録・頭の並び：区間の並びと声', () => {
+  const head = { version: 'lab', extra: false, order: 'head' } as const
+  const plan = drillPlan(head)
+  const runs = plan.phases.filter((p) => p.kind === 'run')
+
+  it('ふつう5分 → 猫背（目線は前）・猫背（頭も落とす）・猫背（目線は前）・胸を開く・頭を前に ×2（30秒ずつ、あいだは走ったまま60秒）→ ふつう10分 → 自由走。答えつきの区間は 1471秒（約24.5分）', () => {
+    expect(runs.map((p) => p.mark)).toEqual(['normal1', 'hunchEyes', 'hunchDown', 'hunchEyes', 'open', 'head', 'head', 'normal2'])
+    expect(runs.map((p) => p.sec)).toEqual([300, 30, 30, 30, 30, 30, 30, 600])
+    expect(drillSteps(head).map((s) => s.key)).toEqual(runs.map((p) => p.mark))
+    const backs = plan.phases.filter((p) => p.kind === 'back')
+    expect(backs).toHaveLength(5)
+    expect(backs.every((p) => p.sec === LAB_HEAD_TIME.back && p.sec === 60 && p.mark === 'back')).toBe(true)
+    expect(plan.phases.map((p) => p.kind).slice(0, 5)).toEqual(['setup', 'jump', 'still', 'start', 'run'])
+    expect(plan.phases.slice(-2).map((p) => p.kind)).toEqual(['run', 'free'])
+    expect(plan.phases.at(-1)!.sec).toBe(Infinity)
+    plan.phases.slice(1).forEach((p, i) => expect(p.start).toBe(plan.phases[i].start + plan.phases[i].sec))
+    // 準備45 ＋ ジャンプ12 ＋ 立つ14 ＋ 走り始め20 ＋ ふつう300 ＋ 崩し 30×6 ＋ 戻し 60×5 ＋ 最後のふつう600
+    expect(plan.total).toBe(45 + 12 + 14 + 20 + 300 + 30 * 6 + 60 * 5 + 600)
+    expect(plan.cues.filter((c) => c.at === plan.total).map((c) => c.mark ?? c.say)).toEqual(['protocol:normal2:end', 'protocol:done', 'protocol:free:start', PHRASES.labFree])
+    // 声で「ふつう」と指示した秒（解析の切り方：最初のふつうは走り始めて60秒から、戻しは始めの15秒を除く）が1本で15分以上（2本で30分以上）
+    const n1 = runs[0]
+    const start = plan.phases.find((p) => p.kind === 'start')!
+    const normalSec = n1.start + n1.sec - (start.start + start.sec / 2 + 60) + backs.reduce((a, p) => a + p.sec - 15, 0) + runs.at(-1)!.sec
+    expect(normalSec / 60).toBeGreaterThan(15)
+    // 2本合わせて：猫背 6（うち目線は前 4）・頭を前に 4（sim/plan-no-chest.md の 8.8 の数の床）
+    const n = (k: string) => runs.filter((p) => p.mark === k).length * 2
+    expect(n('hunchEyes') + n('hunchDown')).toBe(6)
+    expect(n('hunchEyes')).toBe(4)
+    expect(n('head')).toBe(4)
+  })
+
+  it('準備で「スマホの上の端を体の左に向けて、ポーチに入れて」と言う（腰の並びも同じ）。頭も落とす猫背は「前が見通せるところでだけ。危ないときはやらずに、ふつうに」', () => {
+    expect(plan.cues[0].say).toBe(PHRASES.labHeadSetup)
+    expect(PHRASES.labHeadSetup).toContain('スマホの上の端を体の左に向けて、ポーチに入れてください')
+    expect(drillPlan({ version: 'lab', extra: false }).cues.find((c) => c.say)?.say).toBe(PHRASES.labSetup)
+    expect(PHRASES.labSetup).toContain('スマホの上の端を体の左に向けて、ポーチに入れてください')
+    expect(PHRASES.labHunchDown).toContain('前が見通せるところでだけ')
+    expect(PHRASES.labHunchDown).toContain('危ないときはやらずに、ふつうに走ってください')
+    expect(PHRASES.labHunchEyes).toContain('目線')
+    expect(PHRASES.labHunchEyes).not.toBe(PHRASES.labHunchDown)
+  })
+
+  it('崩しの名前とやり方は始まりの18秒前（戻しの中）、合図は始まり、残り10秒の予告、終わりに「走ったまま戻す」。声は時刻の順で、どれも PHRASES にある', () => {
+    plan.cues.slice(1).forEach((c, i) => expect(c.at).toBeGreaterThanOrEqual(plan.cues[i].at))
+    const sayAt = (text: string) => plan.cues.filter((c) => c.say === text).map((c) => c.at)
+    const down = plan.phases.find((p) => p.mark === 'hunchDown')!
+    expect(sayAt(PHRASES.labHunchDown)).toEqual([down.start - LAB_HEAD_TIME.lead])
+    expect(LAB_HEAD_TIME.lead).toBe(18)
+    expect(sayAt(PHRASES.drillGo)).toContain(down.start)
+    expect(sayAt(PHRASES.drillSoon)).toContain(down.start + down.sec - DRILL_TIME.soon)
+    expect(sayAt(PHRASES.labBack)).toContain(down.start + down.sec)
+    expect(sayAt(PHRASES.labHunchEyes)).toHaveLength(2)
+    expect(sayAt(PHRASES.drillHead)).toHaveLength(2)
+    expect(sayAt(PHRASES.labOpen)).toHaveLength(1)
+    expect(sayAt(PHRASES.labHeadStart)).toHaveLength(1)
+    expect(sayAt(PHRASES.labHeadLast)).toEqual([runs.at(-1)!.start])
+    // 崩しの名前とやり方は、前の戻し（またはふつう）の中で、「走ったまま戻す」を言い終えた（約5秒）あと
+    for (const r of runs.slice(1, -1)) {
+      const prev = plan.phases[plan.phases.indexOf(r) - 1]
+      const at = r.start - LAB_HEAD_TIME.lead
+      expect(at).toBeGreaterThanOrEqual(prev.start + 5)
+    }
+    for (const c of plan.cues.filter((x) => x.say === PHRASES.drillSoon)) expect(plan.cues.some((x) => x.say && x.say !== PHRASES.drillSoon && Math.abs(x.at - c.at) < 4)).toBe(false)
+    const ids = new Set(Object.values(PHRASES))
+    for (const c of plan.cues) if (c.say) expect(ids.has(c.say as never)).toBe(true)
+  })
+
+  it('頭の並びでは、付け方の区間を選んでいても走らない（腰の並びは今までどおり）', () => {
+    const p = drillPlan({ ...head, mount: 'with' })
+    expect(p.phases.some((x) => x.kind === 'mount')).toBe(false)
+    expect(p.phases.at(-1)!.kind).toBe('free')
+    expect(p.total).toBe(plan.total)
+    expect(drillPlan({ version: 'lab', extra: false, mount: 'with' }).phases.some((x) => x.kind === 'mount')).toBe(true)
+  })
+})
+
+describe('答えつきの記録・頭の並び：模擬データで最後まで、印がスマホの記録とセンサーの記録の両方に同じ時刻で残る', () => {
+  const base = 500
+  const head = { version: 'lab', extra: false, order: 'head' } as const
+  const run = new PhoneRun({ perfMs: base * 1000, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 16.7 }, 'outdoor', { kind: 'drill', drill: head })
+  // PhoneLive.tsx と同じく、見回りのたびにセンサーの記録へ写す（SensorRunLog.event と同じ丸め）
+  const sensorEvents: [number, string][] = []
+  const copy = markCopier(run.log.events, (t, text) => sensorEvents.push([Math.round(t * 100) / 100, text]))
+  const data = demoDrill(run.drill!.phases)
+  let next = base
+  let lastT = base
+  for (const m of data) {
+    const t = base + m.t
+    lastT = t
+    run.feed({ ...m, t })
+    if (t >= next) {
+      next += 0.25
+      run.guide(t)
+      copy()
+    }
+  }
+  run.stopDrill(lastT)
+  copy()
+  const { log, session } = run.finish()
+  const events = log.events.map((e) => e[1])
+
+  it('最後まで進み、種類は kind:drill:lab:head。区間の始まりと終わりの印が順に残る', () => {
+    expect(events).toContain('kind:drill:lab:head')
+    expect(session?.kind).toBe('drill')
+    const marks = events.filter((e) => e.startsWith('protocol:'))
+    const body = drillSteps(head).flatMap((s, i) => [...(i >= 2 ? ['protocol:back:start', 'protocol:back:end'] : []), `protocol:${s.key}:start`, `protocol:${s.key}:end`])
+    // 最後のふつう（normal2）の前には戻しがない
+    const want = ['protocol:jump1:start', 'protocol:jump1:end', 'protocol:still:start', 'protocol:still:end', ...body.filter((x, i) => !(x === 'protocol:back:start' && body[i + 2] === 'protocol:normal2:start') && !(x === 'protocol:back:end' && body[i + 1] === 'protocol:normal2:start')), 'protocol:done', 'protocol:free:start', 'protocol:free:end']
+    expect(marks).toEqual(want)
+    expect(events).not.toContain('protocol:stopped')
+  })
+
+  it('センサーの記録にも、同じ印と種類が同じ時刻（0.01秒の丸め）で写る', () => {
+    const fromPhone = log.events.filter(([, x]) => /^(protocol:|kind:drill:)/.test(x))
+    expect(sensorEvents.map((e) => e[1])).toEqual(fromPhone.map((e) => e[1]))
+    sensorEvents.forEach(([t], i) => expect(Math.abs(t - fromPhone[i][0])).toBeLessThan(0.006))
+    // 写したものだけ（ほかの言葉は写さない）
+    expect(sensorEvents.every(([, x]) => /^(protocol:|kind:drill:)/.test(x))).toBe(true)
+  })
+
+  it('区間の名前と種類：compare.ts・labValues.ts は猫背の2種類を分けて読む', () => {
+    const file = JSON.parse(JSON.stringify({ log, session }))
+    const { segments } = findSegments(readPhone(file))
+    expect(segments.filter((s) => s.step?.key === 'hunchEyes').map((s) => s.name)).toEqual(['猫背（目線は前）', '猫背（目線は前）'])
+    expect(segments.find((s) => s.step?.key === 'hunchDown')?.name).toBe('猫背（頭も落とす）')
+    expect(segments.find((s) => s.step?.key === 'head')?.name).toBe('頭を前に')
+    const m = sectionsFromMarks(file)
+    expect(m.done).toBe(true)
+    expect(m.sections.find((s) => s.key === 'hunchDown')?.kind).toBe('drill')
+    expect(m.sections.find((s) => s.key === 'back')?.after).toBe('hunchEyes')
+    expect(m.sections.find((s) => s.key === 'normal2')!.end - m.sections.find((s) => s.key === 'normal2')!.start).toBe(600_000)
   })
 })

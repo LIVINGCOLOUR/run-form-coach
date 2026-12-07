@@ -26,7 +26,8 @@ export type V3 = [number, number, number]
 export type Smp = { tt: number; a: V3; g: V3 }
 export type Kind = 'normal' | 'gap' | 'hunch' | 'head' | 'open' | 'sit' | 'bouncy' | 'over' | 'lean' | 'down' | 'other'
 // 区間（秒は、その記録の時計）。announce：案内を言い始めた時刻、start：言い終えた（崩し始める）時刻
-export type Section = { kind: Kind; name: string; announce: number; start: number; end: number }
+// key：区間の key（記録の印や Mac の区間の key）。猫背の2種類（hunchEyes・hunchDown）は kind がどちらも hunch なので、key で分ける
+export type Section = { kind: Kind; name: string; announce: number; start: number; end: number; key?: string }
 export type Call = { t: number; do: 'stand' | 'a' | 'b' | 'cal'; cam?: { trunk: number; head: number } | null }
 export type Cam = { trunk: number; head: number }
 
@@ -92,7 +93,12 @@ export const readLog = (file: string) => (JSON.parse(readFileSync(join(DIR, file
 
 // ---- 記録を読む ----
 
-export const KIND: Record<string, Kind> = { normal1: 'normal', normal2: 'normal', gap: 'gap', hunch: 'hunch', head: 'head', open: 'open', sit: 'sit', bouncy: 'bouncy', over: 'over', lean: 'lean', down: 'down' }
+// /lab/ の答えつきの記録（src/modes/phone/drill.ts）の key も入れる：頭の並びの猫背2種類（目線は前 hunchEyes・頭も落とす hunchDown）、
+// 走ったまま戻す back（Mac の gap と同じ扱い）。腰の並びの腰落ち3段は sit とみる
+export const KIND: Record<string, Kind> = {
+  normal1: 'normal', normal2: 'normal', gap: 'gap', hunch: 'hunch', head: 'head', open: 'open', sit: 'sit', bouncy: 'bouncy', over: 'over', lean: 'lean', down: 'down',
+  hunchEyes: 'hunch', hunchDown: 'hunch', back: 'gap', sitlight: 'sit', sitmid: 'sit', sitdeep: 'sit',
+}
 
 export type NodeD = { place: string; name: string; samples: { tt: number; a: V3; g: V3 }[] }
 export const nodesOf = (s: SensorLog): NodeD[] => decodeNodes(s, decodeBlock)
@@ -132,6 +138,35 @@ export function drillSections(drillFile: string, log: RunLog, nodes: Run['nodes'
     sections.push({ kind, name: s.name, announce: fromMac(s.announceAt), start: fromMac(s.start), end: Math.min(e, end) })
   }
   return { sections: sections.filter((s) => s.start < end - 1), offMs: off }
+}
+
+// /lab/ の腰のスマホの記録の区間の印（protocol:<key>:start / end。drill.ts）から区間を作る。Mac の drill の記録の代わり。
+// 腰のスマホの記録とセンサーの記録は同じ時計（clock が同じ）なので、時刻はそのままセンサーの記録の秒として使える（2026-11-09 の記録で clock と t がそろうことを確かめた）。
+// センサーの記録にも同じ印が写っている（2026-12-07 から）が、言葉は腰のスマホの記録にしかないので、腰のスマホの記録の events を渡す
+// （センサーの記録を渡すと、announce は始まりと同じになる）。
+// announce：名前とやり方を言い始めた時刻（始まりの 25〜1秒前の言葉のうち、いちばん早いもの。なければ始まり）、start：合図（「はい、どうぞ」）。
+// 準備・ジャンプ・立つ（jump1・still）と自由走（free）は other。終わりの印がない区間は end まで
+export function markSections(events: [number, string][], end: number): Section[] {
+  const open = new Map<string, number>()
+  const out: Section[] = []
+  const said = events.filter(([, x]) => !/^[a-z]+:/.test(x)).map(([t]) => t)
+  for (const [t, x] of events) {
+    const m = /^protocol:(.+):(start|end)$/.exec(x)
+    if (!m) continue
+    if (m[2] === 'start') open.set(m[1], t)
+    else if (open.has(m[1])) {
+      out.push(sec(m[1], open.get(m[1])!, t))
+      open.delete(m[1])
+    }
+  }
+  for (const [k, a] of open) out.push(sec(k, a, end))
+  return out.sort((a, b) => a.start - b.start).filter((s) => s.start < end - 1)
+  function sec(key: string, a: number, b: number): Section {
+    const kind = KIND[key] ?? 'other'
+    // 崩しの名前とやり方は始まりの十数秒前（drill.ts の lead）
+    const before = kind === 'normal' || kind === 'gap' || kind === 'other' ? [] : said.filter((u) => u >= a - 25 && u < a - 1)
+    return { kind, key, name: key, announce: before.length ? Math.min(...before) : a, start: a, end: Math.min(b, end) }
+  }
 }
 
 export const intervalsRunning = (events: [number, string][], end: number) => {
@@ -179,12 +214,18 @@ export function loadSensorRun(id: string, label: string, file: string, drill: st
   const notes: string[] = []
   const { nodes, dup } = nodeMap(s, o.swap)
   const [t0, t1] = spanOf(nodes)
-  const ds = drill ? drillSections(drill, log, nodes, t1, notes, o.offMs) : { sections: [], offMs: 0 }
+  // 区間：Mac の drill の記録があればそれ。なければ、いっしょに記録した腰のスマホの記録（/lab/）の区間の印（同じ時計。ずれ 0）
+  const phoneLog = o.phone ? (JSON.parse(readFileSync(join(DIR, o.phone), 'utf8')) as { log: RunLog & { columns: string[]; rows: number[][] } }).log : null
+  const ds = drill
+    ? drillSections(drill, log, nodes, t1, notes, o.offMs)
+    : phoneLog?.events.some(([, x]) => x.startsWith('protocol:'))
+      ? (notes.push('区間：腰のスマホの記録の区間の印（protocol:…）から。同じスマホの同じ時計なので、ずれ 0'), { sections: markSections(phoneLog.events, t1), offMs: 0 })
+      : { sections: [], offMs: 0 }
   const waistDir = secRows(s, ['t', 'wgx', 'wgy', 'wgz']).filter((r) => r.every(fin)).map((r) => ({ t: r[0] as number, g: [r[1], r[2], r[3]] as V3 }))
   const waistRaw: Run['waistRaw'] = []
   if (o.phone) {
     // 腰スマホの記録の生の値（同じスマホ・同じ時計）
-    const ph = (JSON.parse(readFileSync(join(DIR, o.phone), 'utf8')) as { log: { columns: string[]; rows: number[][] } }).log
+    const ph = phoneLog!
     const c = (n: string) => ph.columns.indexOf(n)
     const [it, ix, iy, iz, gx, gy, gz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map(c)
     // 重力の向きは、1秒ごとに加速度をそのまま足してから長さ1にする（センサーランの腰の値＝ならした加速度の向き、と同じ見方）。

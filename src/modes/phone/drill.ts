@@ -18,6 +18,7 @@ import type { MountIssue } from './mount'
 // 答えつきの記録（version: 'lab'。テスト用のページ /lab/ から）：腰のスマホ1台で、外でもトレッドミルでも走れる並び（LAB_STEPS・labPlan）。
 // 区間のあいだは止まらず、走ったまま「ふつう」に戻す（印は protocol:back）。並びと秒は下の LAB_STEPS・LAB_TIME。
 // 答えつきの区間が終わったら、指示なしの走り（自由走。印は protocol:free）に切り替え、本人が長押しで終えるまで続ける（free.ts）
+// 並びは2つ（DrillOptions の order）：腰（既定。腰落ち中心）と、頭（胸なしで頭のセンサーだけで猫背・頭の前出しが見えるかを決める走り。LAB_HEAD_ORDER）
 
 export type DrillVersion = 'full' | 'short' | 'lab'
 export interface DrillOptions {
@@ -26,7 +27,10 @@ export interface DrillOptions {
   upper?: boolean // 上半身だけ：脚に負担のかかる区間と付け方の区間を走らない（extra より先に効く。答えつきの記録では使わない）
   // 答えつきの記録だけ：付け方を変える区間（MOUNT_STOPS）を走る。with：答えつきの区間のあとに続ける（自由走の代わり）、only：最初のふつうのあと付け方の区間だけ
   mount?: 'with' | 'only'
+  // 答えつきの記録だけ：区間の並び。hip（既定）：腰落ち中心（LAB_ORDER）、head：猫背と頭の前出し（LAB_HEAD_ORDER。付け方の区間は走らない）
+  order?: LabOrder
 }
+export type LabOrder = 'hip' | 'head'
 
 // 走る区間。key は compare.ts の区間の名前（TEST1 と同じものは同じ key）。秒はふつう版と短い版
 export interface DrillStep {
@@ -96,13 +100,13 @@ export interface DrillCue {
 export const DRILL_PREP_MARKS = ['jump1', 'still', 'jump2']
 
 export function drillSteps(o: DrillOptions): DrillStep[] {
-  if (o.version === 'lab') return labSteps()
+  if (o.version === 'lab') return labSteps(o.order)
   if (o.upper) return DRILL_STEPS.filter((s) => !s.legs && !s.extra)
   return DRILL_STEPS.filter((s) => o.extra || !s.extra)
 }
 
 export function drillPlan(o: DrillOptions): { phases: DrillPhase[]; cues: DrillCue[]; total: number } {
-  if (o.version === 'lab') return labPlan(o.mount)
+  if (o.version === 'lab') return labPlan(o.mount, o.order)
   const phases: DrillPhase[] = []
   const cues: DrillCue[] = []
   let t = 0
@@ -167,6 +171,30 @@ export const LAB_BACK = { key: 'back', name: 'ふつうに戻す', how: '走っ�
 // name は走っている間の画面に大きな字で出すので短く
 export const LAB_FREE = { key: 'free', name: '指示なし', how: 'いつもどおり走る。崩れたら、腰のスマホの値だけで声で言います。終えるときは長押し' }
 
+// ---- 頭の並び（答えつきの記録の order: 'head'。計画は sim/plan-no-chest.md の 8.8） ----
+// 胸のセンサーなしで、頭のセンサー（額）だけで猫背・頭の前出しが見えるかを決める走り。外で1本30分以上を2本（2026-12-07 本人の決め）。
+// もとはトレッドミルの `npm run drill -- --first 300 --steps hunch,hunch,hunch,open,head,head --sec 30 --gap 60`。
+// 外では Mac の声が使えないので、腰のスマホが区間を声で指示し、印（protocol:<key>:start / end）を残す。
+// 猫背は2種類を記録で分ける：目線を前に保ったまま背中だけ丸める（hunchEyes。1回目と3回目）と、頭もいっしょに落とす（hunchDown。2回目）。
+// 頭も落とす猫背は前が見えなくなるので、言葉に「前が見通せるところでだけ。危ないときはやらずに、ふつうに走る」を入れる（飛ばした区間は本人があとで言う）。
+// 最後のふつうは10分（声で指示したふつうを、2本で30分以上にするため）。そのあとは自由走（本人が長押しで終える。1本30分以上）
+export const LAB_HEAD_TIME = {
+  ...LAB_TIME,
+  base: 300, // 最初のふつう（基準作り）
+  back: 60, // 崩しのあと、走ったままふつうに戻す
+  last: 600, // 最後のふつう
+  lead: 18, // 区間の名前とやり方を、始まりのこの秒数前に言う（いちばん長い「頭も落とす猫背」が約13秒。言い終えてから約5秒で合図）
+}
+const LAB_HEAD_ORDER = ['hunchEyes', 'hunchDown', 'hunchEyes', 'open', 'head', 'head'] as const
+export const LAB_HEAD_STEPS: DrillStep[] = [
+  { key: 'normal1', name: 'ふつう', how: 'いつもの走り。比べる相手（基準）を作ります', intro: 'labHeadStart', full: LAB_HEAD_TIME.base, short: LAB_HEAD_TIME.base, waist: true, expect: null },
+  labStep('hunchEyes', '猫背（目線は前）', '目線は遠くの前に向けたまま、背中だけ丸めて、肩を前に落とす', 'labHunchEyes'),
+  labStep('hunchDown', '猫背（頭も落とす）', '背中を丸めて、頭もいっしょに下げる。前が見通せるところでだけ。危ないときはやらずに、ふつうに走る', 'labHunchDown'),
+  labStep('open', '胸を開く', '胸を張って、肩を後ろに引く', 'labOpen'),
+  labStep('head', '頭を前に', 'あごを突き出して、頭を肩より前に', 'drillHead'),
+  { key: 'normal2', name: 'ふつう（最後）', how: 'いつもの走りに戻して、最後まで', intro: 'labHeadLast', full: LAB_HEAD_TIME.last, short: LAB_HEAD_TIME.last, waist: true, expect: null },
+]
+
 // ---- 付け方の区間（答えつきの記録のあと、または付け方だけ。計画は sim/plan-blender-mount.md の 6） ----
 // 腰スマホの付け方のずれ（付け直し・向き・ゆるさ）が値をどれだけ動かすかを、実機で押さえる。仮想実験（Blender の体）のずれの幅の出どころと、答え合わせに使う。
 // 付け方ごとに：止まって付け直す（トレッドミルはベルトの横の台に立つ）→ 10秒じっと立つ（スマホの上向きが、前の付け方から何度変わったか）→
@@ -207,13 +235,21 @@ export const MOUNT_NORMAL: DrillStep = { key: 'mnormal', name: 'ふつう（付�
 export const MOUNT_SIT: DrillStep = { key: 'msit', name: '腰を落とす（中）（付け直したあと）', how: 'ひざをはっきり曲げて、腰を目で見て分かるくらい低く', intro: 'labSitMid', full: MOUNT_TIME.sit, short: MOUNT_TIME.sit, waist: true, expect: null, legs: true }
 export const MOUNT_KEYS = [...new Set([...MOUNT_STOPS.map((m) => m.key), MOUNT_STILL.key, MOUNT_DROP.key, MOUNT_NORMAL.key, MOUNT_SIT.key])]
 
-export function labSteps(): DrillStep[] {
-  const by = (k: string) => LAB_STEPS.find((s) => s.key === k)!
-  return [by('normal1'), ...LAB_ORDER.map(by), by('normal2')]
+export function labSteps(order: LabOrder = 'hip'): DrillStep[] {
+  const head = order === 'head'
+  const list = head ? LAB_HEAD_STEPS : LAB_STEPS
+  const by = (k: string) => list.find((s) => s.key === k)!
+  return [by('normal1'), ...(head ? LAB_HEAD_ORDER : LAB_ORDER).map(by), by('normal2')]
 }
 
-export function labPlan(mount?: 'with' | 'only'): { phases: DrillPhase[]; cues: DrillCue[]; total: number } {
-  const T = LAB_TIME
+// 並びごとの時間
+export const labTime = (order: LabOrder = 'hip') => (order === 'head' ? LAB_HEAD_TIME : LAB_TIME)
+
+// order が head のときは、付け方の区間は走らない（mount は使わない）
+export function labPlan(mount0?: 'with' | 'only', order: LabOrder = 'hip'): { phases: DrillPhase[]; cues: DrillCue[]; total: number } {
+  const head = order === 'head'
+  const mount = head ? undefined : mount0
+  const T = labTime(order)
   const phases: DrillPhase[] = []
   const cues: DrillCue[] = []
   let t = 0
@@ -224,11 +260,13 @@ export function labPlan(mount?: 'with' | 'only'): { phases: DrillPhase[]; cues: 
     t += p.sec
     if (p.mark) cues.push({ at: t, mark: `protocol:${p.mark}:end` })
   }
-  add({ kind: 'setup', name: '準備', how: 'スマホを腰のベルトにしっかり付けて立つ。横の iPhone でも撮るときは、真横から全身が映るように置いて録画を始める', sec: T.setup }, [PHRASES.labSetup])
+  // スマホは、上の端を体の左に向けてポーチに入れる（2026-12-07 本人の決め。腰の前後の軸を、走りごとにそろえるため）
+  if (head) add({ kind: 'setup', name: '準備', how: 'スマホの上の端を体の左に向けて、ポーチにしっかり入れる。センサーは付けたまま。入れたら前を向いて立つ', sec: T.setup }, [PHRASES.labHeadSetup])
+  else add({ kind: 'setup', name: '準備', how: 'スマホの上の端を体の左に向けて、ポーチ（腰のベルト）にしっかり付けて立つ。横の iPhone でも撮るときは、真横から全身が映るように置いて録画を始める', sec: T.setup }, [PHRASES.labSetup])
   add({ kind: 'jump', name: 'その場でジャンプ', how: 'その場で3回ジャンプ', sec: T.jump, mark: 'jump1' }, [PHRASES.labJump])
   add({ kind: 'still', name: 'じっと立つ', how: 'そのまま10秒、じっと立つ', sec: T.still, mark: 'still' }, [PHRASES.drillStill])
   // 付け方だけ：最初のふつう（基準）のあと、すぐ付け方の区間に入る
-  const steps = mount === 'only' ? labSteps().slice(0, 1) : labSteps()
+  const steps = mount === 'only' ? labSteps(order).slice(0, 1) : labSteps(order)
   steps.forEach((s, i) => {
     if (i === 0) {
       add({ kind: 'start', name: '走り始める', how: 'ゆっくり走り始めて、いつもの楽な速さに（トレッドミルはベルトを動かす）。合図から、いつもどおりに', sec: T.start }, [PHRASES[s.intro]])
@@ -269,8 +307,18 @@ export function labPlan(mount?: 'with' | 'only'): { phases: DrillPhase[]; cues: 
     cues.push({ at: t, mark: 'protocol:done' }, { at: t, mark: `protocol:${LAB_FREE.key}:start` }, { at: t, say: PHRASES.labFree })
   }
   // 言葉を先に言う分（lead・残り10秒）を足したので、時刻の順に並べ直す（同じ時刻は足した順のまま：終わりの印 → 始まりの印 → 言葉）
-  const order = cues.map((c, i) => ({ c, i })).sort((a, b) => a.c.at - b.c.at || a.i - b.i)
-  return { phases, cues: order.map((x) => x.c), total: t }
+  const sorted = cues.map((c, i) => ({ c, i })).sort((a, b) => a.c.at - b.c.at || a.i - b.i)
+  return { phases, cues: sorted.map((x) => x.c), total: t }
+}
+
+// 区間の印（protocol:…）と記録の種類（kind:drill:…）を、別の記録（いっしょに動かしたセンサーの記録）にも同じ時刻で写す。
+// 腰のスマホの記録とセンサーの記録は同じ時計（clock が同じ。PhoneLive.tsx）なので、時刻はそのまま使える。
+// 返した関数を呼ぶたびに、前に呼んでから src に増えた分だけ写す
+export function markCopier(src: [number, string][], put: (t: number, text: string) => void): () => void {
+  let i = 0
+  return () => {
+    for (; i < src.length; i++) if (/^(protocol:|kind:drill:)/.test(src[i][1])) put(src[i][0], src[i][1])
+  }
 }
 
 export class Drill {

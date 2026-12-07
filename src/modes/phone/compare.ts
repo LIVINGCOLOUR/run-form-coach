@@ -3,7 +3,7 @@ import { facing, legLength } from '../camera/geometry'
 import { L } from '../camera/landmarks'
 import { PHONE_MOUNTS, type PhoneLog } from './log'
 import { MountCheck, type MountFeatures, type MountIssue } from './mount'
-import { DRILL_PREP_MARKS, DRILL_STEPS, LAB_BACK, LAB_FREE, LAB_STEPS, LAB_TIME, MOUNT_DROP, MOUNT_NORMAL, MOUNT_SIT, MOUNT_STILL, MOUNT_STOPS, MOUNT_TIME } from './drill'
+import { DRILL_PREP_MARKS, DRILL_STEPS, LAB_BACK, LAB_FREE, LAB_HEAD_STEPS, LAB_STEPS, LAB_TIME, MOUNT_DROP, MOUNT_NORMAL, MOUNT_SIT, MOUNT_STILL, MOUNT_STOPS, MOUNT_TIME } from './drill'
 
 // スマホ版とカメラ版を同時に記録した2つのファイルを、時刻を合わせて並べ、声にする前の関門（docs/phone-spec.md
 // 「精度の確かめ方」）の材料を出す。実機テスト①（docs/phone-test1.md）の記録を、scripts/compare-runs.mjs から使う
@@ -44,6 +44,8 @@ export const DRILL: Step[] = DRILL_STEPS.map((s) => ({ key: s.key, name: s.name,
 // 答えつきの記録（drill.ts の labPlan。/lab/）の区間と、区間のあいだに走ったまま戻す間（back）、そのあとの自由走（free）
 export const LAB: Step[] = [
   ...LAB_STEPS.map((s) => ({ key: s.key, name: s.name, min: s.full / 60, waist: s.waist, expect: s.expect })),
+  // 頭の並び（LAB_HEAD_STEPS）にだけある区間（猫背の2種類）。ふつう・胸を開く・頭を前には、上と崩しの撮影の名前のまま
+  ...LAB_HEAD_STEPS.filter((s) => !LAB_STEPS.some((x) => x.key === s.key)).map((s) => ({ key: s.key, name: s.name, min: s.full / 60, waist: s.waist, expect: s.expect })),
   { key: LAB_BACK.key, name: LAB_BACK.name, min: LAB_TIME.back / 60, waist: true, expect: null },
   { key: LAB_FREE.key, name: LAB_FREE.name, min: 0, waist: true, expect: null }, // 答えつきの区間のあとの自由走（長さは本人が決める）
   // 付け方の区間（drill.ts の MOUNT_STOPS）：止まって付け直す・じっと立つ・引き下げて放す・付け直したあとのふつうと腰を落とす

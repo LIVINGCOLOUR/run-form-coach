@@ -12,6 +12,7 @@ import type { SpeedGate } from '../speed'
 import { PhoneLoop, type Hud } from '../loop'
 import { nativeHost, startNativeRun } from '../native/bridge'
 import { demoDrill, demoRun } from '../simulate'
+import { markCopier } from '../drill'
 import { phoneLogSaver, savePhoneSession } from '../storage'
 import { LOG_CHUNK } from '../../../core/logChunks'
 import { loadProgress } from '../../../core/storage'
@@ -110,7 +111,10 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
       sensorRec.start(new SensorRunner({ onEvent: sensorRec.event, level: loadProgress().level, ...(lab ? { haptic: false, heart } : {}) }))
       run.log.events.push([Math.round((perf0 / 1000) * 1000) / 1000, `sensor:log ${sensorRec.log.id}`])
     }
+    // 区間の印（protocol:…）と記録の種類は、センサーの記録にも同じ時刻で写す（同じ時計。センサーの記録だけでも区間が分かるように）
+    const copyMarks = sensorRec && run.drill ? markCopier(run.log.events, sensorRec.event) : () => {}
     const saveAll = () => {
+      copyMarks()
       clearInterval(logTimer)
       return Promise.all([saver.flush(true).catch(() => {}), sensorRec?.finish()])
     }
@@ -217,6 +221,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
       if (disposed || finished) return
       const t = now()
       const s = loop.step(t)
+      copyMarks()
       handle(s.events, t)
       if (s.say) say(s.say, t, true)
       if (s.finish) {
