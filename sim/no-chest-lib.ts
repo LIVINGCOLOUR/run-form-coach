@@ -15,6 +15,7 @@ import { POSE, SLOTS, STILL } from '../src/modes/sensor/params'
 import type { Packet } from '../src/modes/sensor/parse'
 import { SEC_COLS, SensorSession } from '../src/modes/sensor/session'
 import { WaistPhone } from '../src/modes/sensor/waist'
+import { currentPhoneLog, currentSensorWaist } from '../src/modes/phone/axes'
 // @ts-expect-error 型のない .mjs（scripts/sensor-camera.test.ts と同じく読む）
 import { cameraRows, decodeNodes } from '../scripts/sensor-camera.mjs'
 // @ts-expect-error 型のない .mjs
@@ -210,12 +211,15 @@ export const secRows = (s: SensorLog | undefined, names: string[]) => {
 // センサーラン（rfc-sensor-….json）
 export function loadSensorRun(id: string, label: string, file: string, drill: string | null, o: { offMs?: number; swap?: Record<string, string>; phone?: string } = {}): Run & { offMs: number } {
   const log = readLog(file)
-  const s = log.sensors!
+  // 腰のスマホの値（waistRaw・sec の wgx〜wgz）は、いまの決まり（src/modes/phone/axes.ts：端末の x・y・z 軸、加速度は W3C の向き）にそろえて読む。
+  // 印のない前の記録（2026-12-07 より前）は、角速度の並びと iOS のウェブの加速度の符号を直す
+  const s = currentSensorWaist(log.sensors!, log.events).sensors
   const notes: string[] = []
   const { nodes, dup } = nodeMap(s, o.swap)
   const [t0, t1] = spanOf(nodes)
   // 区間：Mac の drill の記録があればそれ。なければ、いっしょに記録した腰のスマホの記録（/lab/）の区間の印（同じ時計。ずれ 0）
-  const phoneLog = o.phone ? (JSON.parse(readFileSync(join(DIR, o.phone), 'utf8')) as { log: RunLog & { columns: string[]; rows: number[][] } }).log : null
+  // 腰スマホの記録も、いまの決まりにそろえて読む（axes.ts の currentPhoneLog）
+  const phoneLog = o.phone ? currentPhoneLog((JSON.parse(readFileSync(join(DIR, o.phone), 'utf8')) as { log: RunLog & { columns: string[]; rows: number[][]; device?: { userAgent?: string } } }).log) : null
   const ds = drill
     ? drillSections(drill, log, nodes, t1, notes, o.offMs)
     : phoneLog?.events.some(([, x]) => x.startsWith('protocol:'))

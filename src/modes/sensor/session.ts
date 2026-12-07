@@ -11,6 +11,7 @@ import type { Vec3 } from './parse'
 import { SensorRecorder } from './log'
 import { ANKLES, CONTACT, CONTACT_LOG, HEAD, HUNCH, HUNCH_BY_LEVEL, NO_CHEST, SENSOR_LOG, SENSOR_STALL, SLOTS, type LeanParams } from './params'
 import { WAIST_RAW_COLUMNS, type WaistPhone, type WaistRawLog } from './waist'
+import { MOTION_AXES } from '../phone/axes'
 import { WAIST_SKIP } from './waistSit'
 
 // 1回の走りの間、つないだセンサーの値を記録し、胸で猫背を、頭で頭が前に出たのを見て、その場所を震わせる（runner.ts の SensorRunner から使う）。
@@ -127,7 +128,11 @@ export class SensorSession {
       }
       this.lastPacket[node] = t
       this.seen[node] = true
-      this.rec ??= new SensorRecorder(SLOTS.map((s) => ({ place: s.place, name: s.name ?? '' })))
+      if (!this.rec) {
+        this.rec = new SensorRecorder(SLOTS.map((s) => ({ place: s.place, name: s.name ?? '' })))
+        // 腰のスマホの値の決まりの印（phone/axes.ts）。ブラウザの加速度にかけた数は腰のスマホの読み方から
+        if (this.waist) this.rec.log.motion = { axes: MOTION_AXES, accSign: this.waist.accSign }
+      }
       this.rec.add(node, t, p.range, p.samples)
       for (const x of this.parts) if (node === x.node) for (const s of p.samples) x.d.sample(t, s.a)
       const side = node === this.ankle.L ? 'L' : node === this.ankle.R ? 'R' : null

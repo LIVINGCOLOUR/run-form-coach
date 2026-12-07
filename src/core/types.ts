@@ -226,6 +226,9 @@ export type SensorPoseAttempt = { t: number; try: number; a?: [number, number, n
 // センサーの記録（src/modes/sensor/log.ts の SensorRecorder で作り、decodeBlock で戻す）。時刻 t は rows と同じ時計の秒
 export interface SensorLog {
   version: 1
+  // 腰のスマホの値（waistRaw・sec の wgx〜wgz・waist の a・b）の軸の並びと符号の決まり（src/modes/phone/axes.ts）。axes 2：端末の x・y・z 軸、
+  // 加速度は W3C の向き。accSign：ブラウザの加速度にかけた数（iOS のウェブは −1）。2026-12-07 より前の記録にはない（Mac では axes.ts の currentSensorWaist でそろえる）
+  motion?: { axes: number; accSign: 1 | -1 }
   nodes: { place: string; name: string; fw?: string; lost?: number; battery?: number }[] // lost：抜けた件数、battery：終わりの電圧（V）
   // 頭と胸のセンサーを付けた場所（本人がホームで選ぶ。src/modes/sensor/params.ts の MOUNTS）。head：forehead（額）・back（頭の後ろ）、
   // chest：upper（胸の上）・sternum（胸の真ん中）・pit（みぞおち）。set：本人が選んだか（false なら既定の forehead・sternum のまま）。

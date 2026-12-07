@@ -1,13 +1,15 @@
 import type { PhoneMeasure } from './signal'
 import type { GpsFix } from './speed'
+import type { AccSign } from './axes'
 
 // ウェブ（Safari）の動きのセンサー（DeviceMotion）と、画面が消えないようにする仕組み（Wake Lock）
 //
-// 値の決まり（signal.ts の PhoneMeasure に合わせる）：
-//   加速度：accelerationIncludingGravity をそのまま使う（m/s²、重力を含む。W3C の決まりでは止まっていると上向きに約 9.8）。
-//     機種によって3つの軸の符号がそろって逆になることがあるが、見る役は上下を「平均の加速度の向き」から決めるので、
-//     そろって逆でも同じ値になる（phone.test.ts で確かめている）。だから、ここでは直さずに渡す
-//   角速度：rotationRate は deg/s なので rad/s に直す。alpha が z 軸、beta が x 軸、gamma が y 軸まわり（W3C の決まり）
+// 値の決まり（signal.ts の PhoneMeasure と、記録の印 MOTION_AXES。くわしくは axes.ts）：
+//   加速度：accelerationIncludingGravity（m/s²、重力を含む）を、W3C の向き（止まっていると上向きに約 +9.8）にそろえて渡す。
+//     iOS のウェブ（WebKit）は3つの軸の符号がそろって逆なので、呼ぶ側が accSign（axes.ts の browserAccSign。iOS・iPadOS は −1）を渡す。
+//     見る役のピッチ・上下動・ブレーキなどは符号がそろって逆でも同じ値になる（phone.test.ts）が、左右の名前（side.ts）は上向きの符号で決まるので、そろえる
+//   角速度：rotationRate は deg/s なので rad/s に直す。alpha が x 軸、beta が y 軸、gamma が z 軸まわり（W3C の仕様の 6.3.2、WebKit・Chromium の実装。
+//     sim/result-phone-axes.md の ①）。2026-12-07 より前は alpha を z 軸と読んでいて（MDN の説明と同じ）、記録の gx・gy・gz は本当は y・z・x 軸まわりだった
 
 const DEG = Math.PI / 180
 
@@ -17,18 +19,27 @@ export interface MotionLike {
   rotationRate: { alpha: number | null; beta: number | null; gamma: number | null } | null
 }
 
-// 1回分のセンサーの値を、見る役に渡す形に直す。加速度が取れないときは null
-export function toMeasure(e: MotionLike, t: number): PhoneMeasure | null {
+// 1回分のセンサーの値を、見る役に渡す形に直す。加速度が取れないときは null。
+// accSign：加速度にかける数（ブラウザの値を W3C の向きにする。axes.ts の browserAccSign）。模擬データ（W3C の向きで作ってある）は 1
+export function toMeasure(e: MotionLike, t: number, accSign: AccSign = 1): PhoneMeasure | null {
   const a = e.accelerationIncludingGravity
   if (!a || a.x === null || a.y === null || a.z === null) return null
-  const m: PhoneMeasure = { t, ax: a.x, ay: a.y, az: a.z }
+  const m: PhoneMeasure = { t, ax: a.x * accSign, ay: a.y * accSign, az: a.z * accSign }
   const r = e.rotationRate
   if (r && r.alpha !== null && r.beta !== null && r.gamma !== null) {
-    m.gx = r.beta * DEG
-    m.gy = r.gamma * DEG
-    m.gz = r.alpha * DEG
+    m.gx = r.alpha * DEG
+    m.gy = r.beta * DEG
+    m.gz = r.gamma * DEG
   }
   return m
+}
+
+// 見る役の形の値（W3C の向き・rad/s）を、ブラウザが出す形（DeviceMotionEvent。角速度は deg/s）にする。模擬データを同じ道に通すため（toMeasure の逆）
+export function toMotionLike(m: PhoneMeasure): MotionLike {
+  return {
+    accelerationIncludingGravity: { x: m.ax, y: m.ay, z: m.az },
+    rotationRate: m.gx === undefined ? null : { alpha: m.gx / DEG, beta: m.gy! / DEG, gamma: m.gz! / DEG },
+  }
 }
 
 export type MotionPermission = 'granted' | 'denied' | 'unsupported'

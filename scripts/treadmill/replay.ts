@@ -28,6 +28,7 @@ import { median } from '../../src/modes/camera/landing'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from '../../src/modes/phone/session'
 import { PHONE_CUE } from '../../src/modes/phone/analyzer'
 import { MOUNT, PHONE_LIMITS } from '../../src/modes/phone/params'
+import { currentPhoneLog } from '../../src/modes/phone/axes'
 import type { PhoneLog } from '../../src/modes/phone/log'
 import type { DrillOptions } from '../../src/modes/phone/drill'
 
@@ -345,8 +346,10 @@ export function standStats(secs: NonNullable<ReplayOut['secs']>, from: number, t
 // ---- スマホ版：生の値を PhoneRun にもう一度通す ----
 // items: 'all' なら、測って記録するだけの項目（接地・上下動、session.ts の PHONE_MEASURED）も声にしたとして通す（声が出たはずかを見るため）
 export function replayPhone(file: unknown, opts: { fromMs?: number; items?: 'all' | 'app' } = {}): ReplayOut {
-  const { log } = unwrap<PhoneLog>(file)
+  // 生の値は、いまの決まり（src/modes/phone/axes.ts）にそろえて通す。印のない前の記録は、角速度の並び（と iOS のウェブの加速度の符号）を直す
+  const log = currentPhoneLog(unwrap<PhoneLog>(file).log)
   const warnings: string[] = []
+  if (log.motionFrom && log.motionFrom !== 'native') warnings.push(`前の読みの記録（${log.motionFrom}）なので、角速度の並び${log.motionFrom === 'ios-web' ? 'と加速度の符号' : ''}を直して通した。ブレーキ・付け方の確認・左右の値は、そのときの記録と違う`)
   const kindEv = log.events.find(([, text]) => text.startsWith('kind:'))?.[1]
   let kind: ConstructorParameters<typeof PhoneRun>[3]
   if (kindEv?.startsWith('kind:drill:')) {

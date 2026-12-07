@@ -4,26 +4,33 @@ import { RECOVER } from '../../core/phrases'
 import { PHONE_CUE, PHONE_SAY } from './analyzer'
 import { PHONE_REF } from './params'
 import { PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS, PHONE_STATES } from './log'
-import { toMeasure, type MotionLike } from './sensor'
+import { toMeasure, toMotionLike, type MotionLike } from './sensor'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from './session'
 import { estimate, type PhoneMeasure } from './signal'
 import { demoRun, simulateRun } from './simulate'
 
 // スマホ版の画面の裏側（センサーの値の直し方、1回の走り、記録の書き出し）を、模擬データで確かめる
 
-const DEG = 180 / Math.PI
-const asMotion = (m: PhoneMeasure): MotionLike => ({
-  accelerationIncludingGravity: { x: m.ax, y: m.ay, z: m.az },
-  rotationRate: m.gx === undefined ? null : { alpha: m.gz! * DEG, beta: m.gx * DEG, gamma: m.gy! * DEG },
-})
+const asMotion = (m: PhoneMeasure): MotionLike => toMotionLike(m)
 
 describe('スマホ：センサーの値の直し方', () => {
-  it('角速度は deg/s から rad/s に直し、alpha は z、beta は x、gamma は y にする', () => {
+  it('角速度は deg/s から rad/s に直し、alpha は x、beta は y、gamma は z にする（W3C の仕様・WebKit・Chromium。axes.ts）', () => {
     const m = toMeasure({ accelerationIncludingGravity: { x: 1, y: 2, z: 9.8 }, rotationRate: { alpha: 180, beta: 90, gamma: -45 } }, 3)!
     expect(m).toMatchObject({ t: 3, ax: 1, ay: 2, az: 9.8 })
-    expect(m.gx).toBeCloseTo(Math.PI / 2)
-    expect(m.gy).toBeCloseTo(-Math.PI / 4)
-    expect(m.gz).toBeCloseTo(Math.PI)
+    expect(m.gx).toBeCloseTo(Math.PI)
+    expect(m.gy).toBeCloseTo(Math.PI / 2)
+    expect(m.gz).toBeCloseTo(-Math.PI / 4)
+  })
+
+  it('加速度は accSign をかけて W3C の向きにする（iOS のウェブは −1）。toMotionLike は toMeasure の逆', () => {
+    const m = toMeasure({ accelerationIncludingGravity: { x: 1, y: -2, z: -9.8 }, rotationRate: { alpha: 10, beta: 20, gamma: 30 } }, 0, -1)!
+    expect(m).toMatchObject({ ax: -1, ay: 2, az: 9.8 })
+    expect(m.gx).toBeCloseTo((10 * Math.PI) / 180) // 角速度の符号は変えない
+    const back = toMeasure(toMotionLike(m), 0)!
+    expect(back.gx).toBeCloseTo(m.gx!, 12)
+    expect(back.gy).toBeCloseTo(m.gy!, 12)
+    expect(back.gz).toBeCloseTo(m.gz!, 12)
+    expect(back.az).toBe(m.az)
   })
 
   it('角速度が取れないときは付けず、加速度が取れないときは null', () => {

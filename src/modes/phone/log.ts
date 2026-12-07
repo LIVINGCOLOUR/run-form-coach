@@ -6,6 +6,7 @@ import type { FatigueResult } from './fatigue'
 import type { SinkEst } from './sink'
 import type { SideEst } from './side'
 import { SPEED_GATES, type FixOut, type GpsFix } from './speed'
+import { MOTION_AXES, type MotionMark } from './axes'
 
 // スマホ版の調整用の記録。センサーの生の値（届いたコマすべて）と、1秒ごとの判定の値を残す
 // 書き出したファイルを、トレッドミルで同時に撮ったカメラ版の記録と時刻で合わせて比べる（作る順番の2）
@@ -38,6 +39,10 @@ export interface PhoneLog {
   clock: { perfMs: number; epochMs: number } // 同じ瞬間の performance.now() と Date.now()
   device: { userAgent: string; intervalMs: number | null; gyro: boolean; sim?: number } // sim：模擬データで試したときの速さ（倍）
   where?: 'outdoor' | 'treadmill' // 外（GPS の速さで判定を止める）か、トレッドミル（速さは一定とみなす）か
+  // 生の値（ax〜gz）の軸の並びと符号の決まり（axes.ts）。axes 2：端末の x・y・z 軸、加速度は W3C の向き（止まっていると上向き +9.8）。
+  // accSign：ブラウザの加速度にかけた数（iOS のウェブは −1）。2026-12-07 より前の記録にはない（ウェブの道は gx〜gz の並びが違い、iOS は加速度の符号が逆。
+  // Mac では axes.ts の currentPhoneLog でそろえて読む）
+  motion?: MotionMark
   units: Record<string, string>
   columns: readonly string[]
   rows: (number | null)[][] // 生の値（PHONE_RAW_COLUMNS）
@@ -58,8 +63,9 @@ export interface PhoneLog {
 const UNITS = {
   t: '秒（performance.now）',
   wallMs: 'ふつうの時刻（ms）',
-  'ax,ay,az': 'm/s²。重力を含む加速度（accelerationIncludingGravity、スマホの座標）',
-  'gx,gy,gz': 'rad/s。角速度（rotationRate を deg/s から直した。gx=beta、gy=gamma、gz=alpha）。取れないときは null',
+  'ax,ay,az': 'm/s²。重力を含む加速度（スマホの座標。x＝画面の右・y＝上の端・z＝画面から外）。W3C の向き（止まっていると上向きに +9.8）にそろえた値で、ウェブは accelerationIncludingGravity × motion.accSign（iOS のウェブは −1）',
+  'gx,gy,gz': 'rad/s。角速度。端末の x・y・z 軸まわり（ウェブは rotationRate の alpha・beta・gamma を deg/s から直した）。取れないときは null',
+  motion: '生の値の決まりの印（axes.ts）。axes 2 が上の決まり。印のない記録（2026-12-07 より前）は、ウェブの道で gx=beta・gy=gamma・gz=alpha（本当は y・z・x 軸まわり）、加速度はブラウザの値のまま（iOS は符号が逆）。ネイティブ（userAgent に RunFormCoachApp/）は印がなくても上の決まり',
   state: `しくみの状態（${PHONE_STATES.map((s, i) => `${i}=${s}`).join('、')}）`,
   sec: '走っていた秒（一時停止中は進まない。結果の画面の時間）',
   'cadence,bounceCm,brakingMs': '歩/分・cm・m/s。その秒の直近4秒から出した値。brakingMs は、ジャイロがあれば1コマごとに向きを直してから出した値',
@@ -98,6 +104,8 @@ export class PhoneLogRecorder {
       startedAt: clock.epochMs,
       clock,
       device: { ...device, gyro: false },
+      // 決まりの印。ブラウザの加速度にかけた数は、値を渡す側（screens/PhoneLive.tsx）が書き直す。ネイティブ・模擬データは 1
+      motion: { axes: MOTION_AXES, accSign: 1 },
       units: UNITS,
       columns: PHONE_RAW_COLUMNS,
       rows: [],

@@ -1,6 +1,6 @@
 # 腰のスマホの角速度の並びと、横向きのスマホの向き（確かめ）
 
-`sim/phone-axes.sim.ts` が書き出したもの。手で直さない。アプリのコードは変えていない。
+`sim/phone-axes.sim.ts` が書き出したもの。手で直さない。①〜⑧は前の読み（2026-12-07 より前のアプリ。記録に印 motion がない）で書いた記録を見たもの。この結果からアプリの読み方を直し（sensor.ts の toMeasure・axes.ts）、⑨で同じ記録を新しい読みで流した。
 
 ## ① 一次情報
 
@@ -12,11 +12,12 @@
 - Chromium（Android の Chrome）。main（2026-12-07 に取得）：
   - `third_party/blink/renderer/modules/device_orientation/device_motion_event_pump.cc` 165〜168行：`DeviceMotionEventRotationRate::Create(RadToDeg(gyro.x), RadToDeg(gyro.y), RadToDeg(gyro.z))`、`device_motion_event_rotation_rate.cc` 35行 `Create(double alpha, double beta, double gamma)`。→ **alpha = x、beta = y、gamma = z**。https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/modules/device_orientation/device_motion_event_pump.cc
 - W3C の仕様（Editor's Draft、https://w3c.github.io/deviceorientation/ の 6.3.2 DeviceMotionEventRotationRate）：「alpha の getter は x axis rotation rate を返す」「beta は y」「gamma は z」。→ 仕様も **alpha = x**
-- MDN（https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEventRotationRate/alpha）は「alpha は Z 軸まわり」と書いていて、仕様と実装に合わない。アプリの `src/modes/phone/sensor.ts` の説明（alpha が z 軸、beta が x 軸、gamma が y 軸）はこちらと同じ読み方
+- MDN（https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEventRotationRate/alpha）は「alpha は Z 軸まわり」と書いていて、仕様と実装に合わない。2026-12-07 より前のアプリの `src/modes/phone/sensor.ts` の説明（alpha が z 軸、beta が x 軸、gamma が y 軸）はこちらと同じ読み方だった（いまは直した。⑨）
 - ネイティブの道：`ios/RunFormCoach/RunFormCoach/RunEngine.swift` 187〜188行・`SensorEngine.swift` 206〜207行は `gx: m.rotationRate.x, gy: m.rotationRate.y, gz: m.rotationRate.z`（並びはそのまま）、加速度は 229・259行で −9.80665 をかける（W3C の向きにそろう）
 
-アプリの `toMeasure` に、実装の決まり（alpha = ωx・beta = ωy・gamma = ωz）で ω = (0.1, 0.2, 0.3) rad/s を入れると、gx・gy・gz = (0.20, 0.30, 0.10)。
-→ 記録の gx は ωy、gy は ωz、gz は ωx（主張と同じ並び）。この表の「主張」は x ← gz、y ← gx、z ← gy。ネイティブの道は並びそのまま（x ← gx …）。
+前のアプリ（2026-12-07 より前）の `toMeasure` は gx = beta・gy = gamma・gz = alpha と読んでいたので、実装の決まり（alpha = ωx・beta = ωy・gamma = ωz）で ω = (0.1, 0.2, 0.3) rad/s が来ると、記録の gx・gy・gz = (0.20, 0.30, 0.10)。
+→ 印のない記録の gx は ωy、gy は ωz、gz は ωx（主張と同じ並び）。この表の「主張」は x ← gz、y ← gx、z ← gy。ネイティブの道は並びそのまま（x ← gx …）。
+いまの `toMeasure` に同じ値を入れると gx・gy・gz = (0.10, 0.20, 0.30)（並びそのまま。⑨）。
 
 記録：18 本（/Users/mon/Developer/research-data/runs）。使わなかったもの：rfc-phone-20261202-1933（device.sim、作りもの）・rfc-phone-20261202-1935（device.sim、作りもの）
 
@@ -232,4 +233,63 @@ aF·dv・aF·v（前後の加速度と、上下の加速度の変化・上下の
 - 前後の符号が要るもの：signal.ts の forward（いまは値を出すだけで、前後の符号を使う判定はない）。センサーランの腰の傾き（waist.ts の LeanDetector）は2つの立ち方からの角度で、符号は立ち方 a→b の向きで決まり、スマホの向きによらない
 - 上の符号が要るもの：side.ts の左右の名前（上の軸まわりの回りの向き）。上は加速度の平均なので、iOS のウェブ（符号がそろって逆）では左右の名前が入れ替わる。上の端の左右では変わらない
 - 上の端の左右を知ると新しくできること：前後の符号を毎窓推し量らずに決められる（「腰の前後の傾き」の符号、前に倒れたか後ろか、ブレーキの向きを使う計算を足すとき）
+
+## ⑨ 新しい読みのアプリに、同じ記録を流す（2026-12-07 に直した sensor.ts の toMeasure・axes.ts）
+
+- アプリの道：前の読みの記録から、ブラウザが出したはずの値を作り（前の toMeasure の逆：alpha ← gz・beta ← gx・gamma ← gy、加速度はそのまま）、いまの `toMeasure` に `webAccSign`（UA が iPhone・iPad なら −1）で通した。センサーランの記録は機種の欄がないので −1（axes.ts の legacySensorPath と同じ推測）。ネイティブ・印のある記録はそのまま
+- Mac の道具の道：axes.ts の `currentPhoneLog`・`currentSensorWaist`（scripts/treadmill/replay.ts・labValues.ts・native/core.ts の replayOf・sim/no-chest-lib.ts が使う）で、記録の生の値をそろえた
+- ⑥の「直す」は、角速度の並びだけ直して加速度は記録のまま。新しい読みは iOS のウェブで加速度の符号も逆にするので、加速度の符号に依存しないはずの値（brakingMs・gyroSwing・agree・窓の数）が同じかも、ここで確かめる
+
+| 記録 | 道 | 2つの道の差（いちばん大きい値の差） | 窓（⑥ / 新） | brakingMs 真ん中（⑥の直す / 新） | gyroSwing 真ん中（⑥ / 新） | 1.5 以上（⑥ / 新） | 腰以外の見立ての窓（⑥ / 新） | side agree 真ん中（⑥ / 新） | side の窓（⑥ / 新） | 足首と同じ（⑤の直す / 新） |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rfc-phone-20261013-1604 | android-web | 1.8e-15 | 7 / 7 | 1.0726 / 1.0726 | 3.747 / 3.747 | 100% / 100% | 0 / 0 | 0.57 / 0.57 | 0 / 0 | – / – |
+| rfc-phone-20261013-1623 | android-web | 1.1e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261013-1624 | android-web | 2.8e-17 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261013-1638 | android-web | 2.2e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261013-2031 | android-web | 8.9e-16 | – / 2 | – | – | – | – | – | – | – |
+| rfc-phone-20261013-2032 | android-web | 4.4e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261019-1459 | android-web | 4.4e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261019-1500 | android-web | 4.4e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261019-1512 | android-web | 8.9e-16 | 10 / 10 | 0.3807 / 0.3807 | 1.744 / 1.744 | 70% / 70% | 0 / 0 | 0.60 / 0.60 | 1 / 1 | – / – |
+| rfc-phone-20261019-1512 | ios-web | 1.1e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261019-1525 | android-web | 8.9e-16 | 355 / 355 | 0.3396 / 0.3396 | 0.881 / 0.881 | 0% / 0% | 0 / 0 | 1.00 / 1.00 | 306 / 306 | – / – |
+| rfc-phone-20261109-2045 | ios-web | 8.9e-16 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261109-2046 | ios-web | 1.8e-15 | 929 / 929 | 0.3157 / 0.3157 | 0.914 / 0.914 | 0% / 0% | 0 / 0 | 1.00 / 1.00 | 897 / 897 | 99.6% / 99.6% |
+| rfc-phone-20261119-2132 | ios-web | 8.9e-16 | 42 / 42 | 0.5165 / 0.5165 | 1.237 / 1.237 | 0% / 0% | 0 / 0 | 1.00 / 1.00 | 33 / 33 | – / – |
+| rfc-phone-20261126-1024 | ios-web | 8.9e-16 | 436 / 436 | 0.5239 / 0.5239 | 1.580 / 1.580 | 77% / 77% | 0 / 0 | 1.00 / 1.00 | 406 / 406 | – / – |
+| rfc-phone-20261202-2010 | native | 0.0e+0 | – / 0 | – | – | – | – | – | – | – |
+| rfc-phone-20261202-2012 | native | 0.0e+0 | – / 0 | – | – | – | – | – | – | – |
+| rfc-sensor-20261114-1853 | ios-web | 8.9e-16 | 775 / 775 | 0.5792 / 0.5792 | 1.333 / 1.333 | 3% / 3% | 0 / 0 | 1.00 / 1.00 | 736 / 736 | 99.5% / 99.5% |
+
+2つの道の値は同じ（差 1e-9 未満）で、⑤⑥の「直す」側の数（窓・brakingMs・gyroSwing・1.5 以上・腰以外の窓・agree・side の窓・足首との一致）はどの記録でも同じだった（真ん中は 1e-6 以内）。
+
+### 付け方の確認の「腰以外」が何回出るか（線は変えていない：MOUNT.swingGyro 1.5・looseGyroHf 0.5・handGravity 12.5）
+
+腰スマホのモードのアプリ（PhoneRun）に、ふつうの走り・トレッドミル扱い（GPS の速さで止めない）で、記録の全部の値を通した。1秒ごとの見立て（mountVerdict。ゆるいを腰以外より先に見る）と、走りの中で決まった付け方の問題（MountCheck：直近 15 秒の 70% 以上。決まると声をかけ、その走りの判定を止める）を、前の読み（記録のまま）と新しい読みで数えた。
+「ゆるいを先に見なければ」は、1秒ごとの gyroSwing ≥ 1.5（平均の加速度が手の線より下）の秒。いまのアプリでは使わない数（線の扱いを決める材料）。
+センサーランの記録（rfc-sensor-…）では、アプリは付け方の確認をしない。腰スマホのモードで同じ値が来たとしたら、の数。
+2026-12-02 19:33・19:35（device.sim、シミュレータの作りもの）は数えていない。
+
+| 記録 | 道 | 見立ての秒 | 腰以外の秒（前 → 新） | ゆるいの秒（前 → 新） | ゆるいを先に見なければ腰以外の秒（前 → 新） | 決まった問題（前 → 新） |
+|---|---|---|---|---|---|---|
+| rfc-phone-20261013-1604 | android-web | 22 | 0 → 0 | 22 → 22 | 22（100%）→ 22（100%） | なし → なし |
+| rfc-phone-20261013-1623 | android-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261013-1624 | android-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261013-1638 | android-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261013-2031 | android-web | 4 | 0 → 0 | 4 → 4 | 0（0%）→ 4（100%） | なし → なし |
+| rfc-phone-20261013-2032 | android-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261019-1459 | android-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261019-1500 | android-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261019-1512 | android-web | 10 | 0 → 0 | 7 → 7 | 4（40%）→ 6（60%） | なし → なし |
+| rfc-phone-20261019-1512 | ios-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261019-1525 | android-web | 699 | 0 → 0 | 696 → 696 | 0（0%）→ 0（0%） | なし → なし |
+| rfc-phone-20261109-2045 | ios-web | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261109-2046 | ios-web | 1853 | 0 → 0 | 1848 → 1848 | 0（0%）→ 0（0%） | なし → なし |
+| rfc-phone-20261119-2132 | ios-web | 81 | 0 → 0 | 81 → 81 | 0（0%）→ 0（0%） | なし → なし |
+| rfc-phone-20261126-1024 | ios-web | 869 | 0 → 0 | 869 → 869 | 0（0%）→ 671（77%） | なし → なし |
+| rfc-phone-20261202-2010 | native | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-phone-20261202-2012 | native | 0 | 0 → 0 | 0 → 0 | 0（–）→ 0（–） | なし → なし |
+| rfc-sensor-20261114-1853 | ios-web（センサーラン） | 1523 | 0 → 0 | 1523 → 1523 | 10（1%）→ 48（3%） | なし → なし |
+
+新しい読みで、1秒ごとに「腰以外」と見立てた秒は全部で 0、走りの中で「腰以外」と決まった記録は 0 本。
 

@@ -3,6 +3,7 @@ import { LOG_CHUNK, restoreChunk, takeChunk, type LogChunk } from '../../../core
 import { METRONOME } from '../../../core/params'
 import { phraseId } from '../../../core/phrases'
 import { PHONE_LOG_PATHS, type PhoneLog } from '../log'
+import { currentPhoneLog } from '../axes'
 import { PhoneLoop, type Hud } from '../loop'
 import { PhoneRun, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
 import type { PhoneMeasure } from '../signal'
@@ -202,7 +203,8 @@ export class NativeRun {
 // 記録したスマホ版の書き出し（rfc-phone-….json の { log }）から、生の値を模擬データの形にする（シミュレータでの確かめ用）
 export function replayOf(text: string): PhoneMeasure[] {
   const o = JSON.parse(text) as { log?: PhoneLog } & Partial<PhoneLog>
-  const log = (o.log ?? o) as PhoneLog
+  // 生の値は、いまの決まり（axes.ts）にそろえる。印のない前のウェブの記録は、角速度の並び（と iOS の加速度の符号）を直す
+  const log = currentPhoneLog((o.log ?? o) as PhoneLog)
   const c = (k: string) => log.columns.indexOf(k)
   const [it, ax, ay, az, gx, gy, gz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map(c)
   const rows = log.rows
