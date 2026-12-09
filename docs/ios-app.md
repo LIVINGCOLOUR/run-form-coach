@@ -23,7 +23,8 @@
 
 - アプリの中かどうかは `window.webkit.messageHandlers.rfc` があるかで見分ける（`nativeHost()`）。Safari・Bluefy では今までどおりで、走る画面が自分で測って声を出す。
 - ホームはウェブと同じ（3つの走り方・センサーの枠・心拍計の枠）。違うのは、腰スマホとセンサーランの説明（画面を消してよい）だけ。センサーにつなぐ口（`navigator.bluetooth` の代わり）がないときは、センサーランとセンサーの枠を出さない。
-- アプリの中の腰スマホのモードでは、センサーをつないでいても使わない（腰スマホの計算だけをアプリの側で動かしているため）。
+- ふつうのアプリ（`/`）の腰スマホのモードでは、センサーをつないでいても使わない（腰スマホの計算だけをアプリの側で動かしているため）。
+  テスト用のページ `/lab/` の腰スマホの走りでは、ウェブと同じく、つながっているセンサー（答えつきの記録は心拍計も）を別の記録に残す（下の「テスト用のページ /lab/」）。
 - 走る画面（腰スマホの `PhoneLive`、センサーランの `SensorLiveApp`）は、始める・終える（長押し）を頼み、1/4秒ごとに届く画面の値を出すだけ。画面を消している間は値を渡さない（ウェブの画面の JS は2秒に1回しか動かないため）。ウェブの画面が開き直されたら、走っている走りの画面に戻る（`active`）。
 - 記録の events には、アプリの印 `host:ios-app` と、アプリの様子の変わり目（`app:background`・`app:active`・`app:locked`・`app:unlocked`・`audio:interrupted:began|ended`・`location:auth:…`・`web:terminated`）が入る。画面を消している間に測れていたかを、記録で確かめられる。
 - 記録の `device.userAgent` には `RunFormCoachApp/<版>` が入る。
@@ -52,6 +53,15 @@
 - `/lab/` は、`RFC_SHOW_LAB=YES` で作ったアプリ（`build.sh` の `sim`・`device`。既定で YES）だけに入れる。ホームの下に「テスト用のページ」を出し、`/lab/` の「アプリ」から `/` へ戻る。アプリは前に開いていたページ（`/` か `/lab/`）で開く。
 - App Store に出すアプリ（`RFC_SHOW_LAB=NO`。Xcode のプロジェクトの既定）は、`Info.plist` の `RFCShowLab` が NO になり、ホームに入り口を出さず、`/lab` へ行くのも止め、作るときに `web/lab/` を束から除く（ビルドの段「/lab/ を出すアプリから除く」）。テストの機能をふつうのアプリに出さない決まり（`CLAUDE.md`）と、隠れた機能を禁じる審査の決まりのため。
 - 確かめ用の起動の引数（`-selfcheck`・`-replay`・`-autostart`・`-page`・`-fakeMotion` など）と、Mac の Safari から中を見る `isInspectable` は、Debug で作ったアプリ（シミュレータ）だけ。`device` は Release で作るので入らない。
+- `/lab/` の腰スマホの走り（答えつきの記録・崩しの撮影・開発中の機能）では、つながっているセンサーと、答えつきの記録の心拍計を、腰スマホとは別の記録（`sensor-log-…`、`with: 'phone'`）に残す（2026-12-09。それまでアプリの中ではウェブの道にしかなく、センサーの記録が取れなかった）。
+  - 決めはウェブの走る画面（`PhoneLive.tsx`）と同じ：センサーが1つでもつながっているか、答えつきの記録で心拍計がつながっていれば記録する。答えつきの記録は震わせない・心拍も記録、ほかの走りは震わせる。模擬データでは記録しない。声と2つの立ち方の案内はない。
+  - 作り：ウェブの画面が `start` に `sensors`（震わせるか・心拍計・localStorage の写し・レベル）を付けて頼み、`RunEngine.swift` が先に `SensorEngine.startAlong` で記録を始めてから（同じ時計＝腰スマホの始めた時刻と `epochMs`）、腰スマホの計算に `sensorLogId` を渡す。
+    腰スマホの計算（`phone/native/core.ts`）は events に `sensor:log <id>` を書き、区間の印（`protocol:…`・`kind:drill:…`）を `markCopier` で拾って1/4秒ごとと終わりに返し、`RunEngine` が `SensorEngine.mark` で写す。結果の `sensorLogId` にも入れる。
+    センサーの計算は `sensor/native/core.ts` の「腰スマホといっしょ」（`alongPhone`）。位置・腰のスマホの値・声は使わない（腰スマホの側が受け持つ。画面を消しても起きているのは、腰スマホの位置情報と Bluetooth のため）。
+  - 終えると、センサーの記録を書き終えて（20秒で見切る）から、腰スマホの終わり（`finished`）をウェブの画面に知らせる。ウェブの画面は両方を入れ物に入れて送り、結果の画面のセンサーのずれの知らせ（`SlipNote`）もセンサーの記録を読める。
+  - 走る画面の「記録するセンサー ◯個」と「心拍」は、アプリの側の記録が引き継いだ数（知らせ `sensorHud`）。アプリの側から届くまでは、ウェブの画面がつないでいる数。
+  - 開き直したウェブの画面は、腰スマホの走る画面に戻る（いっしょの記録はセンサーランの画面に戻さない）。
+  - `RFCShowLab` が NO のアプリ（出すアプリ）では、ネイティブの側でも受けない。
 - トレッドミルの腰スマホ（`/lab/` だけ）で位置情報を「画面を消しても続けるためだけ」に使うのは、`/lab/` のあるアプリだけ。出すアプリでは、外の走り（腰スマホ・センサーラン）だけで位置情報を使う。
 - `PrivacyInfo.xcprivacy`：追跡なし、理由を書く決まりのある API は UserDefaults（CA92.1）と systemUptime（35F9.1）。集めるデータの種類は、記録を送るかの決め（本人の決め待ち）のあとで書く。
 - アイコンは、ホームの左上の印（二重の丸と上下の線、`--accent` の色・`--bg` の地）を 1024 の四角にしたもの（`Assets.xcassets/AppIcon.appiconset`）。
@@ -83,6 +93,8 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart 
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart lab -autoSim 1 -autostopSec 85
 # 腰スマホ：記録した書き出しを流し直す（ファイルはアプリの書類のフォルダに replay.json として置く）
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -replay replay.json -autostart run -autoSim 20 -autostopSec 108
+# /lab/ の答えつきの記録＋いっしょに記録するセンサー（センサーなし＝Bluetooth がないので数は 0。区間の印が写るか・2つの記録がつながるかを見る）。模擬データでは記録しないので、作り物の動きの値で
+xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -autostart lab -fakeMotion YES -autoSensors YES -autostopSec 75
 # センサーラン（センサーなし。腰のスマホの値は作り物）。75秒で終える
 xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page / -autostart sensor -fakeMotion YES -autostopSec 75
 # ウェブの画面の口（secure context・getUserMedia・wakeLock・navigator.bluetooth の代わり）を見る／Bluetooth の頼みが BLEHub まで届くか
@@ -132,6 +144,15 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 2. 画面を消してポーチに入れ、2つの立ち方の案内の声が聞こえるか。走り出して「始めます」、崩したときに震えるか。
 3. 長押しで終え、結果の画面が出るか。`npm run logs` で記録が届くか。events の `app:background` の間に、センサーの値（`sensors.blocks`）と腰のスマホの値（`sensors.waistRaw`）が途切れずにあるか、`sensor:gap` が出ていないか。
 
+### /lab/ の答えつきの記録＋センサー（外・ウエストポーチ・画面を消す）
+
+1. `/lab/` の下の枠で、センサー（頭の並びなら額・胸・帽子〔えり〕・両足首）と心拍計をつなぐ。並びを選んで「はじめる」。
+2. 走る画面に「記録するセンサー ◯個（震えません）」が出て、数がつないだ数と合うか。心拍計をつないだら「心拍 ◯◯」が出るか。
+3. 画面を消してポーチに入れ、区間の声どおりに走る。センサーが震えないか（答えつきの記録は震わせない）。
+4. 長押しで終え、結果の画面が出るか。`npm run logs` で、腰スマホの記録（`rfc-phone-…`）とセンサーの記録（`rfc-sensor-…`）が両方届くか。
+5. 腰スマホの記録の events に `sensor:log <id>` があり、その id のセンサーの記録の events に `protocol:…` の印が腰スマホと同じ時刻（0.01秒まで）で入っているか。
+   センサーの記録の `sensors.blocks` が、`app:background` から `app:active` の間も途切れずにあるか（`sensor:gap` が出ていないか）。心拍計をつないだら `sensors.hrRR` か summary の `hr` があるか。
+
 - 7日たつと開けなくなる。そのときはケーブルでつないで `./ios/RunFormCoach/build.sh device`。
 
 ## 確かめたこと・まだのこと（2026-12-02）
@@ -146,7 +167,18 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 - `confirm` がネイティブの画面で出る、`/lab/` のファイルの入れ口で iPhone の選ぶ画面（写真ライブラリ・写真またはビデオを撮る・ファイルを選択）が出る（画面を撮って見た。選んで入れるところまでは押していない）。
 - 出すアプリの形（`RFC_SHOW_LAB=NO`・Release）で作ると、`web/lab/` が束になく、`RFCShowLab` が NO。
 
+/lab/ の腰スマホの走りでセンサーもいっしょに記録する（2026-12-09。シミュレータ iPhone 18 Pro・iOS 27.2 と、Mac の上のテスト）：
+
+- 腰スマホの計算が、区間の印（`protocol:…`・`kind:drill:…`）を記録の events と同じ並び・同じ時刻で、もれなく1回ずつ返す。`sensor:log <id>` と結果の `sensorLogId` が入る。センサーの記録がないときは何も返さない（`phone/native/core.test.ts`。印を返すところを壊すと赤くなるのを見た）。
+- センサーの計算の「腰スマホといっしょ」：渡した時計のまま・`with: 'phone'`・写した印が入る・声（終わりの言葉も）・ベルト・腰のスマホの値・`phase:sensorRun` がない・`SensorRunner` に震わせない（`haptic: false`）と心拍計を渡す（`sensor/native/core.test.ts`。3か所をそれぞれ壊して赤くなるのを見た）。
+- シミュレータで、答えつきの記録を作り物の動きの値で 75秒（`-autoSensors YES`）：2つの記録の `clock` が同じ、センサーの記録の events に `kind:drill:lab:base`・`protocol:jump1:start`…`protocol:stopped` が腰スマホの記録と同じ時刻（0.01秒に丸めたもの）で入った。センサーの記録を書き終えてから `finished` が出て、2本ともウェブの入れ物に入った。Bluetooth がないので、センサーの値そのものは入っていない（つながった数 0）。
+- 出すアプリの形（`RFC_SHOW_LAB=NO`）では、同じ頼みでもセンサーの記録を始めない。センサーラン・腰スマホの模擬の走りは前と同じに動いた。
+- アプリのウェブの画面に `navigator.share` があり、ファイルを渡せる（`canShare` が true。/lab/ の「記録を書き出す」が共有の画面で出る見込み。押しては確かめていない）。
+- ウェブの画面がセンサーをつないだうえで `sensors` を付けて頼む道は、シミュレータではセンサーをつなげないので通していない。
+
 まだ確かめていないこと（実機でしか分からない）：
+
+- /lab/ の腰スマホの走りで、本物のセンサー・心拍計の値がセンサーの記録に入るか、画面を消しても途切れないか、答えつきの記録で震えないか（上の「/lab/ の答えつきの記録＋センサー」）。
 
 - 本物のセンサー・心拍計につながるか、選ぶ画面に出るか（センサーがサービス 0xFFE0 を広告に入れているかは、Bluefy で絞れていたことからの見込み）、震えるか、6個同時に通知が届くか。
 - センサーランで画面を消して、Bluetooth の値・振動・声・記録が続くか（`bluetooth-central` と位置情報で起きている見込み）。

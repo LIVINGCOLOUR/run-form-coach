@@ -24,6 +24,10 @@ import { installBtShim } from './btShim'
 // ネイティブが先に入れておくもの（RunFormCoach/SensorEngine.swift の前置き）：performance.now（アプリを開いてからの ms）・setTimeout などの時計・
 //   TextDecoder・console・localStorage の写し・__bt（BLEHub へ送る）・__write（ファイルに書く）・__done（終わった）
 // 計算の正しさはウェブと同じもの（ble.ts・runner.ts などのテスト）。ここは包み方だけ
+//
+// 腰スマホといっしょ（alongPhone。テスト用のページ /lab/ の腰スマホの走り）：ウェブの走る画面（phone/screens/PhoneLive.tsx）の
+// 「つながっているセンサーと心拍計を、腰スマホとは別の記録に残す」と同じものを、アプリの側で動かす。腰スマホの計算（phone/native/core.ts）は
+// 別の JS の場所で動くので、時計（clock）は腰スマホの走りのものを受け取り、区間の印は mark で受け取る。声・位置・腰のスマホの値・ベルトの速さは使わない
 
 declare const __bt: (json: string) => void
 declare const __write: (id: string, name: string, text: string) => boolean
@@ -36,6 +40,8 @@ export interface SensorStart {
   level?: Level
   userAgent?: string
   belt?: number | null
+  // 腰スマホといっしょに記録するだけ（上の説明）。haptic：震わせるか（答えつきの記録は false）、heart：心拍計も記録するか（答えつきの記録だけ）
+  alongPhone?: { haptic: boolean; heart: boolean }
 }
 
 export interface SensorHud {
@@ -73,15 +79,17 @@ export class NativeSensorRun {
   private gpsOn = false
   private gpsDenied = false
   private arrivals: number[] = []
+  private readonly along: SensorStart['alongPhone'] | null
   finished = false
   ready: Promise<void>
 
   constructor(o: SensorStart, sink: ChunkSink) {
     const clock = { perfMs: o.up * 1000, epochMs: o.epochMs }
     this.belt = o.belt ?? undefined
-    this.rec = new SensorRunLog(clock, undefined, sink)
+    this.along = o.alongPhone ?? null
+    this.rec = new SensorRunLog(clock, this.along ? 'phone' : undefined, sink)
     const t0 = o.up
-    this.rec.event(t0, 'phase:sensorRun')
+    if (!this.along) this.rec.event(t0, 'phase:sensorRun')
     this.rec.event(t0, 'host:ios-app')
     // 腰のスマホ：ウェブの動きのセンサーは使わず、ネイティブの値を sample で受ける
     this.waist = new WaistPhone(this.rec.event, () => () => {}, () => performance.now() / 1000, 1) // 値はネイティブで W3C の向きにそろえてある（phone/axes.ts）
@@ -92,12 +100,20 @@ export class NativeSensorRun {
 
   // ウェブの画面がつないでいるセンサーと心拍計を引き継いでから、走りを始める（ble.ts の restore は 15 秒で見切る）
   private async connect(o: SensorStart) {
+    const along = this.along
     try {
-      await Promise.all([sensors.restore(), this.heart.restore()])
+      await Promise.all([sensors.restore(), !along || along.heart ? this.heart.restore() : null])
     } catch (e) {
       this.rec.event(performance.now() / 1000, `sensor:error 引き継ぎ ${String(e)}`)
     }
     if (this.finished) return
+    if (along) {
+      // ウェブの走る画面と同じ：記録だけ（声・2つの立ち方の案内なし）。答えつきの記録は震わせず、心拍計も記録する
+      const runner = new SensorRunner({ onEvent: this.rec.event, level: o.level, ...(along.haptic ? {} : { haptic: false }), ...(along.heart ? { heart: this.heart } : {}) })
+      this.runner = runner
+      this.rec.start(runner)
+      return
+    }
     const runner = new SensorRunner({
       onEvent: this.rec.event,
       level: o.level,
@@ -150,6 +166,11 @@ export class NativeSensorRun {
     this.onGpsStatus?.(s, code)
   }
 
+  // 腰スマホの区間の印（protocol:…・kind:drill:…）。t は腰スマホの走りの時計（アプリを開いてからの秒。この記録と同じ時計）
+  mark(t: number, text: string) {
+    if (!this.finished) this.rec.event(t, text)
+  }
+
   setBelt(kmh: number | null) {
     this.belt = kmh ?? undefined
   }
@@ -182,6 +203,8 @@ export class NativeSensorRun {
     if (this.finished) return
     this.finished = true
     await this.ready.catch(() => {})
+    // 腰スマホといっしょ：終わりの言葉は腰スマホの側が言う。ベルトの速さも使わない
+    if (this.along) return this.rec.finish()
     this.say(PHRASES.end)
     const t = performance.now() / 1000
     const belt = this.belt
@@ -225,6 +248,10 @@ export function gps(t: number, speed: number | null, accuracy: number, altitude:
 
 export function gpsStatus(s: 'denied' | 'error', code?: number) {
   cur?.gpsStatus(s, code)
+}
+
+export function mark(t: number, text: string) {
+  cur?.mark(t, text)
 }
 
 export function setBelt(kmh: number | null) {

@@ -125,6 +125,39 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     expect(LAB_TIME.base).toBeGreaterThan(0)
   })
 
+  it('いっしょに記録するセンサー（/lab/）：sensor:log を書き、区間の印をもれなく同じ時刻で返し、結果に記録の id を入れる', () => {
+    const sim = 20
+    const kind = { kind: 'drill', drill: { version: 'lab', extra: false, order: 'head' } } as const
+    const nr = new NativeRun({ where: 'outdoor', kind, sim, up: UP0, epochMs: EPOCH, userAgent: 'test', sensorLogId: 'sensor-log-1' })
+    const marks: [number, string][] = []
+    // 頭の並びの、最初の崩しの区間の途中まで走って、長押しで終える
+    const plan = labPlan(undefined, 'head')
+    const second = plan.phases.filter((p) => p.kind === 'run')[1]
+    for (let k = 1; k * 0.25 * sim <= second.start + 10; k++) marks.push(...nr.step(UP0 + k * 0.25, host).marks)
+    const f = nr.finish(UP0 + (second.start + 10) / sim)
+    marks.push(...f.marks)
+    // 記録の events のうち、区間の印（protocol:…）と記録の種類（kind:drill:…）が、ちょうど1回ずつ・同じ時刻で写る（ウェブの markCopier と同じ）
+    const want = f.meta.events.filter(([, e]) => /^(protocol:|kind:drill:)/.test(e))
+    expect(want.length).toBeGreaterThan(4)
+    expect(marks).toEqual(want)
+    expect(marks.some(([, e]) => e === 'kind:drill:lab:head')).toBe(true)
+    // 終えたときの印（途中でやめた区間）も入る
+    expect(f.marks.length).toBeGreaterThan(0)
+    expect(f.meta.events).toContainEqual([UP0, 'sensor:log sensor-log-1'])
+    expect(f.session!.sensorLogId).toBe('sensor-log-1')
+  })
+
+  it('いっしょに記録するセンサーがないときは、印を返さず、結果にも入れない', () => {
+    const sim = 20
+    const nr = new NativeRun({ where: 'treadmill', kind: { kind: 'drill', drill: { version: 'lab', extra: false } }, sim, up: UP0, epochMs: EPOCH, userAgent: 'test' })
+    let n = 0
+    for (let k = 1; k * 0.25 * sim <= 120; k++) n += nr.step(UP0 + k * 0.25, host).marks.length
+    const f = nr.finish(UP0 + 120 / sim)
+    expect(n + f.marks.length).toBe(0)
+    expect(f.session?.sensorLogId).toBeUndefined()
+    expect(f.meta.events.some(([, e]) => e.startsWith('sensor:log'))).toBe(false)
+  })
+
   it('書けなかったかたまりは戻し、次にもう一度出す', () => {
     const sim = 10
     const nr = new NativeRun({ where: 'treadmill', sim, up: UP0, epochMs: EPOCH, userAgent: 'test' })

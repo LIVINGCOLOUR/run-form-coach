@@ -41,6 +41,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     scheme.checkFiles = selfcheck != nil
     engine = RunEngine(webRoot: Self.webRoot)
     sensorEngine = SensorEngine(webRoot: Self.webRoot, sound: engine.sound)
+    engine.sensors = sensorEngine // /lab/ の腰スマホの走りで、つながっているセンサーもいっしょに記録する
     let cfg = WKWebViewConfiguration()
     cfg.setURLSchemeHandler(scheme, forURLScheme: AppScheme.name)
     cfg.applicationNameForUserAgent = "RunFormCoachApp/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")"
@@ -139,6 +140,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       }
       var o: [String: Any] = ["where": d.string(forKey: "autoWhere") ?? "treadmill", "userAgent": "RunFormCoachApp-autostart"]
       if let k = kinds[a] { o["kind"] = k }
+      // -autoSensors YES：いっしょに記録するセンサー（/lab/ の答えつきの記録と同じ頼み。シミュレータには Bluetooth がないので、センサーなしの記録になる。
+      // 区間の印が写るか・腰スマホの記録とつながるかを見る。模擬データ -autoSim のときは使わないので、-fakeMotion YES と組む）
+      if d.bool(forKey: "autoSensors") { o["sensors"] = ["haptic": false, "heart": true, "storage": "{}", "level": "intermediate"] }
       let sim = d.double(forKey: "autoSim")
       if sim > 0 { o["sim"] = sim }
       let r = engine.start(o)
@@ -184,7 +188,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       replyHandler(true, nil)
     case "active":
       // 走っている走り（腰スマホか、センサーラン mode: 'sensor'）。ウェブの画面が開き直されたとき、走る画面に戻るため
-      replyHandler(engine.activeInfo ?? sensorEngine.activeInfo ?? NSNull(), nil)
+      // 腰スマホといっしょに記録しているだけのセンサー（along）は、センサーランの画面に戻さない
+      let sensorActive: [String: Any]? = sensorEngine.along ? nil : sensorEngine.activeInfo
+      replyHandler(engine.activeInfo ?? sensorActive ?? NSNull(), nil)
     case "runs":
       let cur = [engine.activeInfo?["logId"], sensorEngine.activeInfo?["logId"]].compactMap { $0 as? String }
       replyHandler(RunFiles.list().map { ["logId": $0, "active": cur.contains($0)] }, nil)
@@ -524,7 +530,7 @@ final class SelfCheck {
       return JSON.stringify({ path: location.pathname, secure: window.isSecureContext, gum: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
         wakeLock: !!navigator.wakeLock, wakeShim: !!(navigator.wakeLock && navigator.wakeLock.__rfcApp), dme: typeof DeviceMotionEvent,
         dmePerm: typeof (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission), bt: !!navigator.bluetooth, btShim: !!(navigator.bluetooth && navigator.bluetooth.__rfcApp),
-        wasm: typeof WebAssembly, webgl2: !!c.getContext('webgl2'), rvfc: 'requestVideoFrameCallback' in HTMLVideoElement.prototype, app: window.__rfcApp || null })
+        wasm: typeof WebAssembly, share: typeof navigator.share, canShareFile: !!(navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] })), webgl2: !!c.getContext('webgl2'), rvfc: 'requestVideoFrameCallback' in HTMLVideoElement.prototype, app: window.__rfcApp || null })
       """
       webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] r in
         switch r {

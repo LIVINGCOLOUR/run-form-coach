@@ -8,6 +8,7 @@ import { PhoneLoop, type Hud } from '../loop'
 import { PhoneRun, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
 import type { PhoneMeasure } from '../signal'
 import { demoDrill, demoRun } from '../simulate'
+import { markCopier } from '../drill'
 
 // iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中で、ウェブの画面の外の JS（JavaScriptCore）で動かす腰スマホの計算。
 // 画面を消すと、アプリの中のウェブの画面の JS は2秒に1回しか動かず、Web Audio も鳴らない（docs/ios-spike.md の結果）。
@@ -27,6 +28,9 @@ export interface NativeStart {
   epochMs: number // 同じ瞬間のふつうの時刻
   userAgent: string
   intervalMs?: number | null // 頼んだ値の間隔（ms）
+  // いっしょに記録するセンサーの記録の id（テスト用のページ /lab/。ネイティブの SensorEngine が、同じ時計で別の JS の場所に作る）。
+  // ウェブの走る画面と同じく、記録の events に sensor:log <id> を書き、結果の session.sensorLogId に入れ、区間の印をセンサーの記録へ写す
+  sensorLogId?: string
 }
 
 // 声：言葉と、音声ファイルの id（public/voices/<声>/<id>.m4a。ファイルがない言葉は null で、端末の読み上げで言う）
@@ -37,9 +41,13 @@ export interface NativeSpeak {
 // メトロノーム：bars は小節の数（-1 は止めるまで。練習）
 export type NativeTone = { on: true; bpm: number; bars: number } | { on: false }
 
+// センサーの記録へ写す区間の印（drill.ts の markCopier。[時刻, 文]。時刻はこの走りの時計＝アプリを開いてからの秒）
+export type NativeMark = [number, string]
+
 export interface NativeStep {
   speak: NativeSpeak[]
   tone: NativeTone[]
+  marks: NativeMark[]
   finish: boolean // 終える（ネイティブが finish を呼ぶ）
   hud: Hud
 }
@@ -55,6 +63,7 @@ export interface NativeFinish {
   session: PhoneSession | null
   meta: PhoneLog // 記録の頭（かたまりにした配列は空）
   chunk: LogChunk | null // 最後のかたまり
+  marks: NativeMark[] // 終えるときに出た区間の印（途中でやめた印など）
 }
 
 // 字幕に出す秒
@@ -73,6 +82,9 @@ export class NativeRun {
   private captionAt = -1e9
   private n = 0 // 書き出したかたまりの数
   private pending: LogChunk | null = null // ネイティブが書き込み中のかたまり（書けなかったら戻す）
+  private readonly sensorLogId: string | null
+  private marks: NativeMark[] = []
+  private readonly copyMarks: () => void
   finished = false
 
   constructor(o: NativeStart, replay?: PhoneMeasure[]) {
@@ -81,6 +93,10 @@ export class NativeRun {
     this.run = new PhoneRun({ perfMs: o.up * 1000, epochMs: o.epochMs }, { userAgent: o.userAgent, intervalMs: o.intervalMs ?? null, ...(this.sim ? { sim: this.sim } : {}) }, o.where, o.kind)
     this.loop = new PhoneLoop(this.run, this.t0)
     this.run.rec.event(this.t0, replay ? 'host:ios-app:replay' : 'host:ios-app')
+    // いっしょに記録するセンサー（ウェブの走る画面と同じ書き方・同じ時刻）
+    this.sensorLogId = o.sensorLogId ?? null
+    if (this.sensorLogId) this.run.log.events.push([Math.round(this.t0 * 1000) / 1000, `sensor:log ${this.sensorLogId}`])
+    this.copyMarks = this.sensorLogId && this.run.drill ? markCopier(this.run.log.events, (t, text) => this.marks.push([t, text])) : () => {}
     if (this.sim) this.data = replay ?? (this.run.drill ? demoDrill(this.run.drill.phases) : demoRun())
     // 練習の1回目・テストは、はじめに何をするかを言う（ウェブと同じく記録にも残す）
     const intro = this.run.intro()
@@ -143,6 +159,7 @@ export class NativeRun {
       }
       if (!this.out.finish) {
         const s = this.loop.step(t)
+        this.copyMarks()
         this.handle(s.events, t)
         if (s.say) this.say(s.say, t, true)
         if (s.finish) this.out.finish = true
@@ -159,7 +176,13 @@ export class NativeRun {
     })
     const o = this.out
     this.out = { speak: [], tone: [], finish: false }
-    return { ...o, hud }
+    return { ...o, marks: this.takeMarks(), hud }
+  }
+
+  private takeMarks(): NativeMark[] {
+    const m = this.marks
+    this.marks = []
+    return m
   }
 
   // LOG_CHUNK.every 秒ごと：たまった値を1つのかたまりにして返す（core/logChunks.ts の LogSaver と同じ形）。
@@ -190,13 +213,15 @@ export class NativeRun {
     this.finished = true
     this.run.stopDrill(t)
     const { session, log } = this.run.finish()
+    if (session && this.sensorLogId) session.sensorLogId = this.sensorLogId
+    this.copyMarks()
     const c = takeChunk(log, this.n, PHONE_LOG_PATHS)
     if (c) this.n++
     this.pending = null
     log.chunks = { n: this.n, paths: PHONE_LOG_PATHS }
     log.recording = false
     log.updatedAt = Date.now()
-    return { session, meta: log, chunk: c }
+    return { session, meta: log, chunk: c, marks: this.takeMarks() }
   }
 }
 
@@ -247,10 +272,11 @@ export function gps(t: number, lat: number, lon: number, accuracy: number, speed
 }
 
 // host：{ tone, tempo, gpsError } の JSON
-export function step(up: number, hostJson: string): { speak: NativeSpeak[]; tone: NativeTone[]; finish: boolean; hud: string } | null {
+// marks：センサーの記録へ写す区間の印（いっしょに記録するセンサーがあるときだけ。ネイティブが SensorEngine へ渡す）
+export function step(up: number, hostJson: string): { speak: NativeSpeak[]; tone: NativeTone[]; marks: NativeMark[]; finish: boolean; hud: string } | null {
   if (!cur) return null
   const s = cur.step(up, JSON.parse(hostJson) as NativeHost)
-  return { speak: s.speak, tone: s.tone, finish: s.finish, hud: JSON.stringify(s.hud) }
+  return { speak: s.speak, tone: s.tone, marks: s.marks, finish: s.finish, hud: JSON.stringify(s.hud) }
 }
 
 // LOG_CHUNK.every 秒ごと。n はこのかたまりの番号（中身がなければ chunk は null で、記録の頭だけ書き直す）
@@ -269,10 +295,10 @@ export function note(up: number, text: string) {
   if (cur && !cur.finished) cur.run.rec.event(cur.now(up), text)
 }
 
-export function finish(up: number): { logId: string; n: number; session: string; meta: string; chunk: string | null } | null {
+export function finish(up: number): { logId: string; n: number; session: string; meta: string; chunk: string | null; marks: NativeMark[] } | null {
   if (!cur || cur.finished) return null
   const r = cur.finish(up)
-  return { logId: r.meta.id, n: r.chunk?.n ?? -1, session: JSON.stringify(r.session), meta: JSON.stringify(r.meta), chunk: r.chunk ? JSON.stringify(r.chunk) : null }
+  return { logId: r.meta.id, n: r.chunk?.n ?? -1, session: JSON.stringify(r.session), meta: JSON.stringify(r.meta), chunk: r.chunk ? JSON.stringify(r.chunk) : null, marks: r.marks }
 }
 
 // ネイティブが使う数（どれも共通の数字から。ネイティブに書き写さない）

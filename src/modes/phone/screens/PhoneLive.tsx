@@ -11,7 +11,9 @@ import { practiceOnShare } from '../practice'
 import { prevFormTest } from '../formtest'
 import type { SpeedGate } from '../speed'
 import { PhoneLoop, type Hud } from '../loop'
-import { nativeHost, startNativeRun } from '../native/bridge'
+import { appInfo, nativeHost, startNativeRun } from '../native/bridge'
+import { storageCopy } from '../../sensor/native/bridge'
+import type { SensorHud } from '../../sensor/native/core'
 import { demoDrill, demoRun } from '../simulate'
 import { markCopier } from '../drill'
 import { phoneLogSaver, savePhoneSession } from '../storage'
@@ -82,14 +84,31 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
   // 答えつきの記録：つながっているセンサーと心拍計（記録するだけ。画面に数を出す）
   const nodes = useSyncExternalStore(sensors.subscribe, sensors.snapshot)
   const hv = useSyncExternalStore(heart.subscribe, heart.snapshot)
+  // iPhone アプリの中：いっしょに記録しているセンサーの様子（アプリの側の記録が引き継いだもの。画面に出す数はこちら）
+  const [along, setAlong] = useState<SensorHud | null>(null)
   const [hud, setHud] = useState<Hud>({
     state: 'waiting', elapsed: 0, quiet: false, caption: '', cadence: null, refCadence: null, refLater: false, tone: false, tempo: null, practiceBase: kind?.kind === 'practice' ? kind.plan.base : null, bounceCm: null, brakingMs: null, cadences: [], mount: null, hz: 0, gyro: false, wake: false, noData: false,
     speed: null, refSpeed: null, gate: null, gpsError: location === 'denied' ? 1 : location === 'unsupported' ? 2 : null, drill: null,
   })
 
   useEffect(() => {
-    // iPhone アプリの中：測る・声・記録はアプリの側。この画面は値を受け取って出すだけ
-    if (native) return startNativeRun({ where, kind, sim, onHud: setHud, finishRef, onDone })
+    // iPhone アプリの中：測る・声・記録はアプリの側。この画面は値を受け取って出すだけ。
+    // テスト用のページ /lab/ では、ウェブと同じ決めで、つながっているセンサー（と答えつきの記録の心拍計）もアプリの側で別の記録に残す
+    // （開発用に作ったアプリだけ。App Store に出すアプリには /lab/ がない）
+    if (native) {
+      const heartOn = lab && heart.snapshot().status === 'connected'
+      const record = IN_LAB && appInfo()?.lab && !sim && ((sensors.supported && sensors.connected > 0) || heartOn)
+      return startNativeRun({
+        where,
+        kind,
+        sim,
+        sensors: record ? { haptic: !lab, heart: lab, storage: storageCopy(), level: loadProgress().level } : null,
+        onHud: setHud,
+        onSensorHud: setAlong,
+        finishRef,
+        onDone,
+      })
+    }
     let disposed = false
     let finished = false
     const perf0 = performance.now()
@@ -263,6 +282,9 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
   const note =
     hud.state === 'waiting' ? '腰のベルトにスマホを付けて、走り出すと始まります' : hud.state === 'paused' ? '一時停止中。走り出すと再開します' : hud.quiet ? '声なしで確認中' : hud.refCadence === null ? '走り始めの基準を作っています（3分）' : ''
   const showNote = !!note && kind?.kind !== 'drill' && !(kind?.kind === 'test' && hud.state === 'running') && !(kind?.kind === 'practice' && hud.practiceBase !== null)
+  // 記録するセンサーと心拍の数（アプリの中では、アプリの側の記録が引き継いだもの。届くまではウェブの画面がつないでいるもの）
+  const recNodes = native && along ? along.nodes : nodes
+  const recHeart = native && along ? (along.heart?.status === 'connected' ? { bpm: along.heartFresh ? along.heart.bpm : null } : null) : hv.status === 'connected' ? hv : null
   // 時間の横の短い印：下の文（note）を出さない走り（崩しの撮影・テスト・練習）でも、待っている・止まっているが分かるように
   // 答えつきの記録はしくみの声を使わない（自由走の試しの声は別）ので、「声なしで確認中」は出さない
   const label = showNote ? '' : hud.state === 'paused' ? '一時停止中' : hud.state === 'waiting' ? '走り出し待ち' : hud.quiet && !lab ? '声なしで確認中' : ''
@@ -351,8 +373,8 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
         <Chip ok={hud.gyro} label={hud.gyro ? 'ジャイロ あり' : 'ジャイロ なし'} />
         {native ? <Chip ok label="画面を消しても測ります" /> : <Chip ok={hud.wake} label={hud.wake ? '画面は消えません' : '画面が消えるかも'} />}
         {where === 'outdoor' && !sim && <Chip ok={hud.speed !== null} label={hud.speed !== null ? `GPS ${pace(hud.speed)}/km${hud.refSpeed !== null ? `（基準 ${pace(hud.refSpeed)}）` : ''}` : 'GPS なし'} />}
-        {lab && !sim && !native && <Chip ok={nodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${nodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
-        {lab && !sim && !native && hv.status === 'connected' && <Chip ok label={`心拍 ${hv.bpm ?? '—'}`} />}
+        {lab && !sim && <Chip ok={recNodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${recNodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
+        {lab && !sim && recHeart && <Chip ok label={`心拍 ${recHeart.bpm ?? '—'}`} />}
       </div>
       {!hud.wake && !native && <div style={{ fontSize: 12 }} className="muted">画面が消えると測れません。設定の「画面表示と明るさ」→「自動ロック」を「なし」にしてください。</div>}
 

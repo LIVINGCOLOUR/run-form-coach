@@ -13,6 +13,7 @@ import { FORM_TEST, PRACTICE } from '../modes/phone/params'
 import { drillPlan, LAB_HEAD_TIME, LAB_TIME, labSteps, type DrillOptions, type DrillVersion, type LabOrder } from '../modes/phone/drill'
 import { exportPhoneLog, loadPhoneWhere, savePhoneWhere } from '../modes/phone/storage'
 import { startPhone } from '../modes/phone/screens/startPhone'
+import { nativeHost } from '../modes/phone/native/bridge'
 import { SensorPanel } from '../modes/sensor/SensorPanel'
 import { HeartPanel } from '../modes/sensor/HeartPanel'
 import { fmtDate } from './Home'
@@ -175,7 +176,7 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
           はじめる（約{minOf(labOpt)}分{head || labMount === 'none' ? ' ＋ 指示なし' : ''}）
         </button>
         <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-          スマホは上の端を体の左に向けて、腰のベルトかウエストポーチにしっかり付け、画面は点けたままにします。横の iPhone でも撮るとき（トレッドミル。なくてもよい）は、真横から全身が映るように置いて、録画かカメラ版を先に始めます。
+          スマホは上の端を体の左に向けて、腰のベルトかウエストポーチにしっかり付け、{nativeHost() ? '画面は消してかまいません（アプリが測り続けます）' : '画面は点けたままにします'}。横の iPhone でも撮るとき（トレッドミル。なくてもよい）は、真横から全身が映るように置いて、録画かカメラ版を先に始めます。
         </div>
         <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
           センサー（頭・胸・手首・足首）と心拍計は、下の枠でつないだ分だけ記録します（答え合わせの材料。震えません。立ち方の案内もしません）。つながなくても走れます。

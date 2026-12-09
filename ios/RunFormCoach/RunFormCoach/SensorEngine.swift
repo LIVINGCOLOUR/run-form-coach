@@ -8,6 +8,10 @@
 //   ・1/4秒ごと：言う言葉をネイティブの声で鳴らし（Sound）、画面の値をウェブの画面へ渡す（画面が見えているときだけ）
 //   ・記録：計算が 60秒ごとに、アプリの中のファイルへ書く（RunFiles。__write）。終わったら、ウェブの画面が読んで IndexedDB に入れて送る
 // 時計はアプリを開いてからの秒（AppClock）。端末の起動からの秒は記録に入れない
+//
+// 腰スマホといっしょ（startAlong。テスト用のページ /lab/ の腰スマホの走り）：RunEngine の走りと並べて、つながっているセンサー（と心拍計）を
+// 別の記録に残すだけ。時計は腰スマホの走りのものを受け取り、区間の印は RunEngine から mark で受け取る。声・位置・腰のスマホの値は使わない
+// （どれも RunEngine が受け持つ。画面を消しても続くのも RunEngine の位置情報と、Bluetooth で起きているため）
 import AVFoundation
 import CoreLocation
 import CoreMotion
@@ -35,9 +39,11 @@ final class SensorEngine: NSObject, CLLocationManagerDelegate {
   private var buf: [Double] = []
   private var logId: String?
   private var finishing = false
+  private var onFinished: (() -> Void)? // 書き終えたあと（main で呼ぶ。腰スマホといっしょのとき、RunEngine が終わりを知らせる）
 
   // main で触る
   private(set) var activeInfo: [String: Any]?
+  private(set) var along = false // 腰スマホといっしょに記録しているだけ（ウェブの画面は腰スマホの走る画面に戻す）
   private var appActive = true
   private var speaking = false // 声を話している・待たせている（main で直し、q で読む。1/4秒ずれてよい）
   private let speakLock = NSLock()
@@ -162,26 +168,11 @@ final class SensorEngine: NSObject, CLLocationManagerDelegate {
     if let err = sound.activate() { check?(["ev": "audioSessionError", "msg": err]) }
     sound.note = check.map { c in { e in c(e) } }
 
-    // BLE の知らせは、まとめずにこの列で計算へ（届いた時刻をそのまま使うため）
-    BLEHub.shared.add(BLEClient(name: "run", batch: 0) { [weak self] text in
-      self?.q.async {
-        guard let self, let ctx = self.ctx else { return }
-        ctx.objectForKeyedSubscript("__btRecv")?.call(withArguments: [text])
-      }
-    })
-
-    var id: String?
-    var failed: String?
-    q.sync {
-      guard makeContext(storage: storage) else { failed = "計算（sensor-core.js）を読み込めませんでした"; return }
-      let r = core?.invokeMethod("start", withArguments: [jsonText])?.toDictionary()
-      id = r?["logId"] as? String
-      logId = id
-      finishing = false
-    }
+    let (id, failed) = begin(storage: storage, json: jsonText)
     if let failed { return ["error": failed] }
     guard let id else { return ["error": "走りを始められませんでした"] }
     activeInfo = ["logId": id, "mode": "sensor"]
+    along = false
     check?(["ev": "sensor:start", "logId": id])
 
     // 位置情報：センサーランは外を走る（速さと高さを記録する）。画面を消しても続けるためにも使う（「使用中のみ許可」で続く）
@@ -225,9 +216,69 @@ final class SensorEngine: NSObject, CLLocationManagerDelegate {
     return ["logId": id]
   }
 
-  func stop() {
+  // 計算の JS の場所を作り、BLEHub の頼む側 "run" を足して、計算を始める（main で呼ぶ）
+  private func begin(storage: String, json: String) -> (String?, String?) {
+    // BLE の知らせは、まとめずにこの列で計算へ（届いた時刻をそのまま使うため）
+    BLEHub.shared.add(BLEClient(name: "run", batch: 0) { [weak self] text in
+      self?.q.async {
+        guard let self, let ctx = self.ctx else { return }
+        ctx.objectForKeyedSubscript("__btRecv")?.call(withArguments: [text])
+      }
+    })
+    var id: String?
+    var failed: String?
+    q.sync {
+      guard makeContext(storage: storage) else { failed = "計算（sensor-core.js）を読み込めませんでした"; return }
+      let r = core?.invokeMethod("start", withArguments: [json])?.toDictionary()
+      id = r?["logId"] as? String
+      logId = id
+      finishing = false
+    }
+    if failed == nil, id == nil { failed = "走りを始められませんでした" }
+    if failed != nil { BLEHub.shared.release("run") }
+    return (id, failed)
+  }
+
+  // 腰スマホといっしょに記録する（RunEngine.start から。main で呼ぶ）。up・epochMs は腰スマホの走りの時計（同じ時計の記録にする）。
+  // o：{ haptic, heart, storage（localStorage の写しの JSON）, level }。始めた記録の id を返す（始められなければ nil）
+  func startAlong(up: Double, epochMs: Double, userAgent: String, _ o: [String: Any]) -> String? {
+    if activeInfo != nil { return nil }
+    var args: [String: Any] = ["up": up, "epochMs": epochMs, "userAgent": userAgent,
+                               "alongPhone": ["haptic": (o["haptic"] as? Bool) ?? true, "heart": (o["heart"] as? Bool) ?? false]]
+    if let l = o["level"] as? String { args["level"] = l }
+    guard let json = try? JSONSerialization.data(withJSONObject: args), let jsonText = String(data: json, encoding: .utf8) else { return nil }
+    let (id, failed) = begin(storage: (o["storage"] as? String) ?? "{}", json: jsonText)
+    guard let id, failed == nil else {
+      check?(["ev": "sensor:along:error", "msg": failed ?? "?"])
+      return nil
+    }
+    activeInfo = ["logId": id, "mode": "sensor", "along": true]
+    along = true
+    check?(["ev": "sensor:along:start", "logId": id])
+    stepTimer = timer(every: 0.25) { [weak self] in self?.step() }
+    return id
+  }
+
+  // 腰スマホの区間の印（t は腰スマホの走りの時計＝アプリを開いてからの秒）。RunEngine の列から呼ぶ
+  func mark(_ t: Double, _ text: String) {
     q.async { [weak self] in
-      guard let self, self.logId != nil, !self.finishing else { return }
+      guard let self, self.logId != nil else { return }
+      _ = self.core?.invokeMethod("mark", withArguments: [t, text])
+    }
+  }
+
+  // then：書き終えたあと（main で）。走っていなければすぐ呼ぶ
+  func stop(then: (() -> Void)? = nil) {
+    q.async { [weak self] in
+      guard let self, self.logId != nil else {
+        if let then { DispatchQueue.main.async(execute: then) }
+        return
+      }
+      if let then {
+        let prev = self.onFinished
+        self.onFinished = { prev?(); then() }
+      }
+      guard !self.finishing else { return }
       self.finishing = true
       self.flush()
       _ = self.core?.invokeMethod("finish", withArguments: [])
@@ -318,12 +369,23 @@ final class SensorEngine: NSObject, CLLocationManagerDelegate {
     BLEHub.shared.release("run")
     let o = (json.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
     check?(["ev": "sensor:finished", "logId": id, "error": o["error"] ?? NSNull()])
+    let then = onFinished
+    onFinished = nil
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
+      if self.along {
+        // 腰スマホといっしょ：声・位置は RunEngine のもの。ウェブの画面へは RunEngine が終わりを知らせる（その前にこの記録を書き終えておく）
+        self.activeInfo = nil
+        self.along = false
+        then?()
+        UIApplication.shared.endBackgroundTask(bg)
+        return
+      }
       self.say((o["speak"] as? [[String: Any]]) ?? [])
       self.loc.stopUpdatingLocation()
       self.loc.allowsBackgroundLocationUpdates = false
       self.activeInfo = nil
+      then?()
       var payload: [String: Any] = ["logId": id]
       if let st = o["storage"] { payload["storage"] = st }
       if let d = try? JSONSerialization.data(withJSONObject: payload), let s = String(data: d, encoding: .utf8) { self.push?("sensorFinished", s) }

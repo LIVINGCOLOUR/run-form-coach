@@ -8,8 +8,9 @@ import type { SensorHud } from './core'
 // アプリの側でセンサーランを動かせるか（アプリの中で、センサーにつなぐ口があるとき）
 export const nativeSensorRun = () => !!nativeHost() && !!(navigator as Navigator & { bluetooth?: { __rfcApp?: boolean } }).bluetooth?.__rfcApp
 
-// 計算に写す localStorage（センサーの番号・心拍計・付けた場所・速さの合わせなど、rfc. で始まるもの）
-function storageCopy(): string {
+// 計算に写す localStorage（センサーの番号・心拍計・付けた場所・速さの合わせなど、rfc. で始まるもの）。
+// 腰スマホといっしょに記録するセンサー（phone/native/bridge.ts の startNativeRun）にも渡す
+export function storageCopy(): string {
   const o: Record<string, string> = {}
   try {
     for (let i = 0; i < localStorage.length; i++) {

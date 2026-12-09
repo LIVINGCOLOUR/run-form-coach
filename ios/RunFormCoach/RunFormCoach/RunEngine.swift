@@ -4,6 +4,7 @@
 //   ・1/4秒ごとに見回り（ウェブの走る画面のタイマーと同じ）：声とメトロノームを鳴らし、画面の値をウェブの画面に渡し、終えるかを決める
 //   ・60秒ごとに記録のかたまりをファイルに書く（RunFiles。アプリが落ちても、そこまでは残る）
 //   ・位置情報：外では GPS の速さを計算に渡す。トレッドミルでも、アプリを後ろで起こしておくために受け取る（緯度・経度はファイルに書かない）
+//   ・テスト用のページ /lab/ では、つながっているセンサー（と心拍計）を SensorEngine の startAlong で別の記録に残す（同じ時計。区間の印も写す）
 // 試しのアプリ（ios/BackgroundSpike）で、画面を消して53分、Core Motion 100回/秒・JavaScriptCore・ネイティブの音が続いたやり方をそのまま使う
 //
 // 加速度は Core Motion の値（g、重力を含む）に −9.80665 をかけて、Safari の accelerationIncludingGravity に近い形にする。
@@ -21,6 +22,9 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
   // 確かめ用の記録（-selfcheck のときだけ）
   var check: (([String: Any]) -> Void)?
   let sound: Sound
+  // いっしょに記録するセンサー（WebHost が入れる。/lab/ の走りで、ウェブの画面が sensors を付けて頼んだときだけ使う）
+  weak var sensors: SensorEngine?
+  private var alongId: String? // いっしょに記録しているセンサーの記録の id（main で決め、q で読む。走りの間は変えない）
 
   private let motion = CMMotionManager()
   private let loc = CLLocationManager()
@@ -140,8 +144,15 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     if let v = o["voice"] as? String, v.range(of: "^[a-z]{1,12}$", options: .regularExpression) != nil { sound.voice = v }
     let ua = (o["userAgent"] as? String) ?? "RunFormCoachApp"
     let up0 = now
-    var startArgs: [String: Any] = ["where": where_, "kind": kind, "up": up0, "epochMs": (Date().timeIntervalSince1970 * 1000).rounded(), "userAgent": ua, "intervalMs": 10]
+    let epochMs = (Date().timeIntervalSince1970 * 1000).rounded()
+    var startArgs: [String: Any] = ["where": where_, "kind": kind, "up": up0, "epochMs": epochMs, "userAgent": ua, "intervalMs": 10]
     if let sim { startArgs["sim"] = sim }
+    // いっしょに記録するセンサー（/lab/ を入れたアプリだけ。模擬データのときは使わない。ウェブの走る画面と同じ決め）
+    alongId = nil
+    if let so = o["sensors"] as? [String: Any], WebHost.showLab, sim == nil, let s = sensors {
+      alongId = s.startAlong(up: up0, epochMs: epochMs, userAgent: ua, so)
+      if let a = alongId { startArgs["sensorLogId"] = a }
+    }
     guard let json = try? JSONSerialization.data(withJSONObject: startArgs), let jsonText = String(data: json, encoding: .utf8) else {
       return ["error": "始める値を作れませんでした"]
     }
@@ -154,7 +165,11 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
       started = rfc?.invokeMethod("start", withArguments: [jsonText])?.toDictionary() as? [String: Any]
       logId = started?["logId"] as? String
     }
-    guard let id = logId else { return ["error": "走りを始められませんでした"] }
+    guard let id = logId else {
+      if alongId != nil { sensors?.stop() }
+      alongId = nil
+      return ["error": "走りを始められませんでした"]
+    }
     var info: [String: Any] = ["logId": id, "where": where_, "kind": kind]
     if let sim { info["sim"] = sim }
     activeInfo = info
@@ -255,6 +270,7 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     let speak = (v.objectForKeyedSubscript("speak")?.toArray() as? [[String: Any]]) ?? []
     let tone = (v.objectForKeyedSubscript("tone")?.toArray() as? [[String: Any]]) ?? []
     let finish = v.objectForKeyedSubscript("finish")?.toBool() ?? false
+    passMarks(v)
     let hud = v.objectForKeyedSubscript("hud")?.toString() ?? "null"
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
@@ -276,6 +292,15 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
       if self.appActive { self.push?("hud", hud) }
     }
     if finish { self.finish() }
+  }
+
+  // 区間の印を、いっしょに記録しているセンサーの記録へ写す（[時刻, 文] の並び）
+  private func passMarks(_ v: JSValue) {
+    guard alongId != nil, let marks = v.objectForKeyedSubscript("marks")?.toArray() as? [[Any]] else { return }
+    for m in marks {
+      guard m.count == 2, let t = m[0] as? Double, let text = m[1] as? String else { continue }
+      sensors?.mark(t, text)
+    }
   }
 
   // 60秒ごと：記録のかたまりと記録の頭を書く。書けなかったら、中身を計算の側へ戻して次にもう一度
@@ -304,6 +329,7 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     motion.stopDeviceMotionUpdates()
     flush()
     if let v = r.invokeMethod("finish", withArguments: [now]), !v.isNull, !v.isUndefined {
+      passMarks(v)
       let n = Int(v.objectForKeyedSubscript("n")?.toInt32() ?? -1)
       do {
         if let c = v.objectForKeyedSubscript("chunk"), !c.isNull, n >= 0 { try RunFiles.write(id, "chunk-\(n)", c.toString()) }
@@ -318,12 +344,19 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.sound.stopMetronome()
-      self.loc.stopUpdatingLocation()
-      self.loc.allowsBackgroundLocationUpdates = false
-      self.activeInfo = nil
-      self.push?("finished", "{\"logId\":\"\(id)\"}")
-      // 終わりの言葉を言い終えるまで待ってから、後ろで動き続ける頼みを返す
-      DispatchQueue.main.asyncAfter(deadline: .now() + 8) { UIApplication.shared.endBackgroundTask(bg) }
+      // いっしょに記録しているセンサーがあれば、その記録を書き終えてから、ウェブの画面に終わりを知らせる（入れ物に入れて送るのが、両方そろうように）。
+      // 位置情報も、書き終えるまで止めない（画面を消していても、後ろで動き続けるため）
+      let done = { [weak self] in
+        guard let self else { return }
+        self.loc.stopUpdatingLocation()
+        self.loc.allowsBackgroundLocationUpdates = false
+        self.activeInfo = nil
+        self.alongId = nil
+        self.push?("finished", "{\"logId\":\"\(id)\"}")
+        // 終わりの言葉を言い終えるまで待ってから、後ろで動き続ける頼みを返す
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { UIApplication.shared.endBackgroundTask(bg) }
+      }
+      if self.alongId != nil, let s = self.sensors { s.stop(then: done) } else { done() }
     }
   }
 
