@@ -32,6 +32,7 @@ import { loadVh } from './vh-run'
 import { trackOf, wobblePhone, type Mount } from './wobble'
 import { BASE_SKIP, LAB_SETTLE, type LabSection } from '../src/modes/phone/labValues'
 import type { PhoneLog } from '../src/modes/phone/log'
+import { currentPhoneLog, currentSensorWaist } from '../src/modes/phone/axes'
 import { PHONE, PHONE_LIMITS } from '../src/modes/phone/params'
 import type { PhoneMeasure } from '../src/modes/phone/signal'
 import { WAIST_SIT } from '../src/modes/sensor/params'
@@ -239,7 +240,9 @@ function real1109(): Real | string {
   if (!existsSync(drillPath) || !existsSync(phonePath)) return `記録のファイルがない（${RUNS_DIR}）`
   const drill = JSON.parse(readFileSync(drillPath, 'utf8')) as { sections: (Omit<LabSection, 'end'> & { end: number | null; after?: string })[]; jumpAt?: number }
   const phone = JSON.parse(readFileSync(phonePath, 'utf8')) as { log?: PhoneLog } & PhoneLog
-  const log: PhoneLog = phone.log ?? phone
+  // 生の値は、いまの決まり（src/modes/phone/axes.ts：端末の x・y・z 軸まわりの角速度、加速度は W3C の向き）にそろえて読む。
+  // この記録（2026-11-09、iOS の Bluefy）は印のない前の記録なので、角速度の並びと加速度の符号を直す（ブレーキはジャイロで向きを直すので、並びで値が変わる）
+  const log: PhoneLog = currentPhoneLog(phone.log ?? phone)
   const raw = rawOf(log.rows as (number | null)[][], log.columns)
   // 1秒の値は、生の値を今のコードで出し直す（仮想の走りと同じ道。③ はアプリが記録した1秒の値を使ったので、少し違う）
   const ss = appSecs(raw, raw[0].t, raw[raw.length - 1].t)
@@ -289,13 +292,17 @@ function real1114(): { sub: Sub; min: number; note: string } | string {
   const files = existsSync(RUNS_DIR) ? readdirSync(RUNS_DIR).filter((f) => f.startsWith('rfc-sensor-20261114')) : []
   for (const f of files) {
     const d = JSON.parse(readFileSync(join(RUNS_DIR, f), 'utf8')) as { log?: unknown }
-    const log = (d.log ?? d) as { sensors: { waistRaw?: (number | null)[][]; waistRawCols?: string[] }; events: [number, string][] }
-    const w = log.sensors.waistRaw
-    if (!w || !log.sensors.waistRawCols || w.length < 1000) continue
+    const log = (d.log ?? d) as { sensors: { waistRaw?: (number | null)[][]; waistRawCols?: string[]; motion?: { axes: number; accSign: 1 | -1 } }; events: [number, string][] }
+    // センサーの値がない記録もある（2026-11-14 18:52 の記録は sensors の欄がない。わけは確かめていない）。腰の生の値がないものとして飛ばす
+    if (!log.sensors) continue
+    // 腰の生の値は、いまの決まり（src/modes/phone/axes.ts）にそろえて読む。印のない前のセンサーランの記録は iOS のウェブ（Bluefy）とみて直す（axes.ts の legacySensorPath。推測）
+    const sensors = currentSensorWaist(log.sensors, log.events).sensors
+    const w = sensors.waistRaw
+    if (!w || !sensors.waistRawCols || w.length < 1000) continue
     const on = log.events.find(([, t]) => t.startsWith('sensor:run on'))
     const off = [...log.events].reverse().find(([, t]) => t.startsWith('sensor:run off'))
     if (!on || !off) continue
-    const raw = rawOf(w, log.sensors.waistRawCols)
+    const raw = rawOf(w, sensors.waistRawCols)
     const ss = appSecs(raw, on[0] + 60, off[0])
     const sub = emptySub()
     for (const seg of segmentsOf(ss)) slideChanges(sub, seg)
@@ -623,7 +630,7 @@ it('腰スマホのアプリの値で、ゆれの中で拾える、いちばん�
   else {
     say('### 2026-11-09（腰の iPhone・ウエストポーチ、トレッドミル 時速 約9km）')
     say()
-    say(`- 1秒の値は、記録の生の値を今のコードで出し直した（仮想の走りと同じ道。③ はアプリが記録した1秒の値を使ったので、数が少し違う）`)
+    say(`- 1秒の値は、記録の生の値を今のコードで出し直した（仮想の走りと同じ道。③ はアプリが記録した1秒の値を使ったので、数が少し違う）。生の値は、いまの決まり（\`src/modes/phone/axes.ts\`）にそろえてから通した（印のない前の記録なので、角速度の並びと加速度の符号を直した。ブレーキはジャイロで向きを直すので、直す前と値が変わる）`)
     say(real.jump ? `- 時計：ジャンプの「はい」から記録で大きく動き始めるまで ${fx(real.jump.d, 2)} 秒（目立ち ${fx(real.jump.strength, 0)}）。跳ぶまでの 0.55 秒を引いた ${fx(real.offset, 2)} 秒を、スマホの時計のずれとして入れた（npm run grade の --phone-offset）` : '- 時計：ジャンプが見つからず、確かめられない')
     say(`- 基準（崩しの区間の変わり用）：最初のふつうの始めの ${BASE_SKIP} 秒を除いた ${real.baseN} 秒の真ん中（npm run grade と同じ）`)
     say()
@@ -717,7 +724,7 @@ it('腰スマホのアプリの値で、ゆれの中で拾える、いちばん�
     say()
     if (typeof r14 === 'string') say(`- ${r14}`)
     else {
-      say(`- ${r14.note}。走っている約 ${fx(r14.min, 0)} 分（走り出しの 60 秒を除く）。外なので、道の上り下り・速さの変わりも入る（速さは確かめていない）。1 と同じ決め方`)
+      say(`- ${r14.note}。走っている約 ${fx(r14.min, 0)} 分（走り出しの 60 秒を除く）。外なので、道の上り下り・速さの変わりも入る（速さは確かめていない）。1 と同じ決め方。生の値は、いまの決まり（\`src/modes/phone/axes.ts\`）にそろえてから通した（印のない前のセンサーランの記録は iOS のウェブとみて直す。推測）`)
       say()
       say(`| 値 | 本人（外）5% の幅（1秒の値｜${MED_N}秒の真ん中） | 仮想（秒速 2.5m、印の点、L2） |`)
       say('|---|---|---|')

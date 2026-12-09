@@ -29,6 +29,7 @@ import { PhoneAnalyzer, dutyOf } from '../src/modes/phone/analyzer'
 import { PHONE, PHONE_LIMITS, SINK, SPEED } from '../src/modes/phone/params'
 import { estimate, isRunning, resample, type Estimate, type PhoneMeasure } from '../src/modes/phone/signal'
 import { hipSink, type SinkEst } from '../src/modes/phone/sink'
+import { currentPhoneLog } from '../src/modes/phone/axes'
 import { G, simulateRun, simulateStanding, type RunSpec } from '../src/modes/phone/simulate'
 
 const RBDS = process.env.RBDS_DIR
@@ -965,8 +966,12 @@ function realPart(): RealOut | null {
     const sec = (drill.sections ?? []).find((s) => s.kind === 'normal' && s.kmh === 9 && s.end - s.start >= 120000)
     if (!sec) continue
     for (const pf of files.filter((f) => f.startsWith(`rfc-phone-${df.slice(6, 14)}`) && f.endsWith('.json'))) {
-      const log = JSON.parse(readFileSync(join(RUNS, pf), 'utf8')).log as { rows?: (number | null)[][]; device?: { userAgent?: string } }
-      const all = log?.rows ?? []
+      const file = JSON.parse(readFileSync(join(RUNS, pf), 'utf8')).log as { rows?: (number | null)[][]; columns?: string[]; device?: { userAgent?: string } } | undefined
+      if (!file?.rows || !file.columns) continue
+      // 生の値は、いまの決まり（src/modes/phone/axes.ts：端末の x・y・z 軸まわりの角速度、加速度は W3C の向き）にそろえて読む。
+      // 印のない前の記録（2026-12-07 より前）は、ウェブの道で角速度の並びが違い、iOS のウェブは加速度の符号が逆（currentPhoneLog が直す）
+      const log = currentPhoneLog({ ...file, rows: file.rows, columns: file.columns })
+      const all = log.rows
       const toM = (r: (number | null)[]): PhoneMeasure => (r[5] === null ? { t: r[0]!, ax: r[2]!, ay: r[3]!, az: r[4]! } : { t: r[0]!, ax: r[2]!, ay: r[3]!, az: r[4]!, gx: r[5]!, gy: r[6]!, gz: r[7]! })
       const ms = all.filter((r) => r[1]! >= sec.start + 60000 && r[1]! <= sec.end).map(toM)
       if (ms.length < 60 * 60) continue
@@ -1002,7 +1007,7 @@ function realPart(): RealOut | null {
         const dif = (k: number) => sd(seg.slice(1).map((r, i) => r[k]! - seg[i][k]!)) / Math.SQRT2
         const dts = all.slice(1).map((r, i) => (r[0]! - all[i][0]!) * 1000).filter((x) => x < 100)
         noise = `この記録のいちばん静かな5秒（となり合うコマの差から）：加速度 ${[2, 3, 4].map((k) => fx(dif(k), 3)).join('・')} m/s²` +
-          (seg[0][5] !== null ? `、角速度 ${[5, 6, 7].map((k) => fx(dif(k), 4)).join('・')} rad/s（その5秒の平均 ${[5, 6, 7].map((k) => sg(mean(seg.map((r) => r[k]!)), 4)).join('・')}）` : '') +
+          (seg[0][5] !== null ? `、角速度（端末の x・y・z 軸まわり${log.motionFrom && log.motionFrom !== 'native' ? '。前の読みの記録なので、axes.ts の currentPhoneLog で並びと符号をそろえた' : ''}） ${[5, 6, 7].map((k) => fx(dif(k), 4)).join('・')} rad/s（その5秒の平均 ${[5, 6, 7].map((k) => sg(mean(seg.map((r) => r[k]!)), 4)).join('・')}）` : '') +
           `。コマの間隔：平均 ${fx(mean(dts), 2)}ms・ばらつき ${fx(sd(dts), 2)}ms（となり合う差。1コマの時刻のばらつきにすると ÷ √2 で ${fx(sd(dts) / Math.SQRT2, 1)}ms）`
       }
       return { name: `${pf.slice(10, 23)}（${/iPhone/.test(log.device?.userAgent ?? '') ? 'iPhone' : 'スマホ'}、ベルト時速9km、最初のふつうの区間の始め60秒を除く ${wins.length} 個の窓）`, rows, noise, bands: bandRms(ms) }

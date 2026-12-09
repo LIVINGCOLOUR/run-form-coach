@@ -34,6 +34,7 @@ import { PHONE } from '../src/modes/phone/params'
 import { estimate, isRunning, type PhoneMeasure } from '../src/modes/phone/signal'
 import { BASE_SKIP, LAB_SETTLE, labRows, labSeconds, type LabSection } from '../src/modes/phone/labValues'
 import type { PhoneLog } from '../src/modes/phone/log'
+import { currentPhoneLog } from '../src/modes/phone/axes'
 import { findJump } from '../scripts/treadmill/replay'
 import { hipSink } from '../src/modes/phone/sink'
 import { G } from '../src/modes/phone/simulate'
@@ -414,8 +415,12 @@ function realRecord(name: string, drillPath: string, phonePath: string, o: { bas
   if (!existsSync(drillPath) || !existsSync(phonePath)) return `${name}：記録のファイルがない（${RUNS_DIR}）`
   const drill = JSON.parse(readFileSync(drillPath, 'utf8')) as { sections: LabSection[]; jumpAt?: number }
   const phone = JSON.parse(readFileSync(phonePath, 'utf8')) as { log?: PhoneLog } & PhoneLog
-  const log: PhoneLog = phone.log ?? phone
+  // 生の値は、いまの決まり（src/modes/phone/axes.ts：端末の x・y・z 軸まわりの角速度、加速度は W3C の向き）にそろえて読む（labSeconds も同じ）
+  const log: PhoneLog & { motionFrom?: string } = currentPhoneLog(phone.log ?? phone)
   const secs = labSeconds(phone)
+  // 印のない前のウェブの記録は、1秒ごとのブレーキ（記録の brakingMs）を前の読み（角速度の並びが違う）で出している。ブレーキはジャイロで向きを直すので、
+  // そろえた生の値から出し直す（腰の沈み込みと同じ道：直近の窓、走っている秒だけ）
+  const redoBraking = !!log.motionFrom && log.motionFrom !== 'native'
   const ci = (n: string) => log.columns.indexOf(n)
   const [it, ix, iy, iz, igx, igy, igz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map(ci)
   const raw: PhoneMeasure[] = log.rows.map((r) => ({ t: r[it] as number, ax: r[ix] as number, ay: r[iy] as number, az: r[iz] as number, gx: (r[igx] as number) ?? undefined, gy: (r[igy] as number) ?? undefined, gz: (r[igz] as number) ?? undefined }))
@@ -428,7 +433,9 @@ function realRecord(name: string, drillPath: string, phonePath: string, o: { bas
     while (a < b && raw[a].t < t - PHONE.window) a++
     const buf = raw.slice(a, b)
     const e = buf.length > 50 ? estimate(buf) : null
-    secs[i].sinkCm = e && isRunning(e, RUNNING.runSpm) ? hipSink(buf)?.sinkCm ?? null : null
+    const run = !!e && isRunning(e, RUNNING.runSpm)
+    secs[i].sinkCm = run ? hipSink(buf)?.sinkCm ?? null : null
+    if (redoBraking) secs[i].brakingMs = run ? e!.brakingMs : null
   })
   const j = drill.jumpAt ? findJump(phone, drill.jumpAt) : null
   const jump = j ? { d: (j.T - drill.jumpAt!) / 1000, strength: j.strength } : null
@@ -801,7 +808,8 @@ it('崩れた走りを Blender の体で作り、数が壊れていないか・�
   say('## 本人の本物の記録と比べる（腰スマホのアプリの値）')
   say()
   say('本人の記録を、src/modes/phone/labValues.ts（npm run grade と同じ）で区間ごとの値（区間の中の1秒の値の真ん中、区間の始めの 8 秒は除く）にし、比べる相手（基準）に対する変わりを出した。' +
-    '腰の沈み込みは、1秒ごとの値がない記録なので、生の値から出し直した（アプリと同じ：直近の窓、走っている秒だけ）。')
+    '腰の沈み込みは、1秒ごとの値がない記録なので、生の値から出し直した（アプリと同じ：直近の窓、走っている秒だけ）。' +
+    '生の値は、いまの決まり（`src/modes/phone/axes.ts`）にそろえて読んだ。どちらの記録も印のない前の記録（ウェブ）で、記録のブレーキは前の読み（角速度の並びが違う）で出した値なので、ブレーキも同じ道で生の値から出し直した。')
   say()
   for (const r of recs) {
     if (typeof r === 'string') {

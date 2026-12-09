@@ -167,8 +167,10 @@ it('前（へその下）に付けたときの、ふつうの走りどうしの�
     }
   }
   if (typeof real === 'string') say(`- 本人の記録が読めなかった：${real}`)
-  say('- 本人の 11-09 の記録は、ウエストポーチを前（へその下）に付けていた（2026-12-01 本人）。④ の比（1.2〜3 倍）は、仮想を後ろに付けて比べていた')
-  say('- 本人は1人。トレッドミル 時速 約9km（秒速 2.5m 付近）')
+  // ④ の比（本人の幅 ÷ 仮想の幅。後ろ・印、L2）の幅。数を書き写さず、ここで出す（2026-12-09、記録の軸をそろえ直してブレーキの比が動いたため）
+  const backRatios = typeof real === 'string' ? [] : KEYS.map((k) => width(real.simAll.m7[k.k]) / width(subs.get('back/L2')!.m7[k.k])).filter(Number.isFinite)
+  say(`- 本人の 11-09 の記録は、ウエストポーチを前（へその下）に付けていた（2026-12-01 本人）。④ の比（${backRatios.length ? `${fx(Math.min(...backRatios), 1)}〜${fx(Math.max(...backRatios), 1)} 倍` : '—'}）は、仮想を後ろに付けて比べていた`)
+  say('- 本人は1人。トレッドミル 時速 約9km（秒速 2.5m 付近）。記録の生の値は、いまの決まり（`src/modes/phone/axes.ts`）にそろえてから通した（印のない前の記録なので、角速度の並びと加速度の符号を直した。sim/sway-band.ts の real1109）')
   say()
 
   // ---- 動画 ----
