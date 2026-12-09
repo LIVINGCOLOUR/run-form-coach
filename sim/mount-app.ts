@@ -19,10 +19,13 @@ export interface SecRec {
   upSkip: boolean // 較正あり：上向きの傾きで止めた
   contact?: number // 較正あり：values.contact（直近 formHold 秒のいちばん小さい値、%）
   bounce?: number
+  raw?: { c: number; b: number; eff: number } // 較正あり・判定した秒：この秒の、基準に対する接地の割合・上下動・有効接地時間の変わり（%。5 秒の真ん中をとる前）
   wg: WaistGait | null
-  sitOn: { dutyPct: number | null; peakPct: number | null; sit: 0 | 1 | null; skip: string } // WaistSit（較正あり）
-  sitOff: { dutyPct: number | null; peakPct: number | null; sit: 0 | 1 | null; skip: string } // WaistSit（基準の作り直しなし）
+  sitOn: SitRec // WaistSit（較正あり）
+  sitOff: SitRec // WaistSit（基準の作り直しなし）
 }
+// WaistSit の1秒。sd：判定した秒の、その基準のばらつき（sdD・sdP・sdC。見分けの値を数え直すため）
+export interface SitRec { dutyPct: number | null; peakPct: number | null; sit: 0 | 1 | null; skip: string; sd?: [number, number, number] }
 export interface Sess { an: PhoneAnalyzer; wsOn: WaistSit; wsOff: WaistSit; recs: SecRec[]; buf: PhoneMeasure[]; i: number; sitEvents: { on: number[]; off: number[] } }
 const CTX: SecondContext<PhoneItem> = { quiet: false, active: [], score: () => null, since: () => 1e9, full: () => false }
 export function newSess(): Sess {
@@ -74,22 +77,28 @@ export function feed(s: Sess, ms: PhoneMeasure[], tEnd: number) {
     const v = r?.values ?? {}
     const up = s.an.upShift
     const judged = !!(s.an.ref && !s.an.mount.issue && v.cadence !== undefined && v.cadence <= PHONE_LIMITS.cadence.cue && up !== null && up <= PHONE.upShiftDeg)
+    const ref = s.an.ref
+    const raw = judged && e && ref
+      ? { c: ((dutyOf(e) - ref.duty) / ref.duty) * 100, b: ((e.bounceCm - ref.bounceCm) / ref.bounceCm) * 100, eff: (e.contactMs / ((ref.duty * 60000) / ref.cadence) - 1) * 100 }
+      : undefined
+    const sitRec = (x: typeof sitOn, ws: WaistSit): SitRec => ({ dutyPct: x.dutyPct, peakPct: x.peakPct, sit: x.sit, skip: x.skip, ...(x.skip === 'judged' && ws.ref ? { sd: [ws.ref.sdD, ws.ref.sdP, ws.ref.sdC] as [number, number, number] } : {}) })
     s.recs.push({
       t, e: e ? { contactMs: e.contactMs, cadence: e.cadence, bounceCm: e.bounceCm } : null, sink: ls?.sink?.sinkCm ?? null,
       judged, stopped: !!s.an.mount.issue, upSkip: !!(s.an.ref && up !== null && up > PHONE.upShiftDeg),
-      ...(v.contact !== undefined ? { contact: v.contact } : {}), ...(v.bounce !== undefined ? { bounce: v.bounce } : {}),
-      wg, sitOn: { dutyPct: sitOn.dutyPct, peakPct: sitOn.peakPct, sit: sitOn.sit, skip: sitOn.skip }, sitOff: { dutyPct: sitOff.dutyPct, peakPct: sitOff.peakPct, sit: sitOff.sit, skip: sitOff.skip },
+      ...(v.contact !== undefined ? { contact: v.contact } : {}), ...(v.bounce !== undefined ? { bounce: v.bounce } : {}), ...(raw ? { raw } : {}),
+      wg, sitOn: sitRec(sitOn, s.wsOn), sitOff: sitRec(sitOff, s.wsOff),
     })
   }
 }
 
 // 較正なしの腰スマホのモード：基準は走り始め（HIP_REF）の1回だけ、上向きの止め・付け方の確認なし。値の出し方は analyzer.ts と同じ
 // （ピッチが声の線より下がった秒は接地・上下動を判定しない、直近 formHold 秒が続けて判定できたときだけ、その間のいちばん小さい値）
-export function fixedRefValues(recs: SecRec[]): { t: number; contact?: number; bounce?: number; dutyCh?: number; bounceCh?: number }[] {
+// mult：1秒ごとの値に掛けるゆれ（接地の割合・上下動。5 の「本人の幅に合わせた形」）。なければ 1
+export function fixedRefValues(recs: SecRec[], mult?: (t: number) => [number, number]): { t: number; contact?: number; bounce?: number; dutyCh?: number; bounceCh?: number; effCh?: number }[] {
   const base = recs.filter((r) => r.e && r.t >= HIP_REF.from && r.t <= HIP_REF.to)
   if (!base.length) return []
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-  const ref = { cadence: mean(base.map((r) => r.e!.cadence)), bounce: mean(base.map((r) => r.e!.bounceCm)), duty: mean(base.map((r) => dutyOf(r.e!))) }
+  const ref = { cadence: mean(base.map((r) => r.e!.cadence)), bounce: mean(base.map((r) => r.e!.bounceCm)), duty: mean(base.map((r) => dutyOf(r.e!))), eff: mean(base.map((r) => r.e!.contactMs)) }
   const firstT = recs.find((r) => r.e && r.t > HIP_REF.to)?.t ?? Infinity
   const out: ReturnType<typeof fixedRefValues> = []
   let form: { t: number; b: number; c: number }[] = []
@@ -100,8 +109,11 @@ export function fixedRefValues(recs: SecRec[]): { t: number; contact?: number; b
       continue
     }
     const cad = ((ref.cadence - r.e.cadence) / ref.cadence) * 100
-    const o: (typeof out)[number] = { t: r.t, dutyCh: dutyOf(r.e) / ref.duty - 1, bounceCh: r.e.bounceCm / ref.bounce - 1 }
-    if (cad <= PHONE_LIMITS.cadence.cue) form.push({ t: r.t, b: ((r.e.bounceCm - ref.bounce) / ref.bounce) * 100, c: ((dutyOf(r.e) - ref.duty) / ref.duty) * 100 })
+    const [md, mb] = mult ? mult(r.t) : [1, 1]
+    const duty = dutyOf(r.e) * md
+    const bounce = r.e.bounceCm * mb
+    const o: (typeof out)[number] = { t: r.t, dutyCh: duty / ref.duty - 1, bounceCh: bounce / ref.bounce - 1, effCh: r.e.contactMs / ref.eff - 1 }
+    if (cad <= PHONE_LIMITS.cadence.cue) form.push({ t: r.t, b: ((bounce - ref.bounce) / ref.bounce) * 100, c: ((duty - ref.duty) / ref.duty) * 100 })
     else form = []
     while (form.length && form[0].t <= r.t - PHONE.formHold) form.shift()
     if (form.length >= PHONE.formHold && form.every((x, i) => i === 0 || x.t - form[i - 1].t <= 1)) {
