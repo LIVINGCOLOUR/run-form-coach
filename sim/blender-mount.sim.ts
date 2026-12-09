@@ -8,7 +8,8 @@
 // 動かし方：RBDS_DIR=… MOUNT_STAGE=… npx vitest run --config sim/vitest.config.ts sim/blender-mount.sim.ts
 import { expect, it } from 'vitest'
 import { existsSync, writeFileSync } from 'node:fs'
-import { BIN, FORM_KEYS, NOMINAL, NO_SHIFT, TREATS, T_NORMAL, combos, crossed, fixedRefValues, listIds, loadPerson, mountOf, orientOf, runCombo, sourcesOf, tileFrom, type Look } from './mount-lib'
+import { BIN, FORM_KEYS, NOMINAL, NO_SHIFT, TREATS, T_NORMAL, combos, listIds, loadPerson, mountOf, orientOf, sourcesOf, tileFrom, type Look } from './mount-lib'
+import { crossed, fixedRefValues, runCombo } from './mount-app'
 import { CUT, NOISE, BACK } from './form-phone'
 import { smoothRun } from './phone-data'
 import { trackOf, wobblePhone } from './wobble'
