@@ -3,7 +3,7 @@ import { PHRASES } from '../../core/phrases'
 import { PHONE_CUE } from './analyzer'
 import { PRACTICE } from './params'
 import { nextPractice, practiceBpm, practiceOn, practiceOnShare, practiceProgress, practiceTempoPct, PracticeRun, type PracticeResult } from './practice'
-import { toMeasure } from './sensor'
+import { toMeasure, toMotionLike } from './sensor'
 import { PhoneRun, type PhoneSession } from './session'
 import { demoRun } from './simulate'
 
@@ -174,7 +174,7 @@ describe('練習の走り：ふつうのメトロノームと混ざらない', (
     const said: string[] = []
     const tones: { on: boolean; item: string; bpm: number | null }[] = []
     for (const d of data) {
-      const m = toMeasure({ accelerationIncludingGravity: { x: d.ax, y: d.ay, z: d.az }, rotationRate: d.gx === undefined ? null : { alpha: (d.gz! * 180) / Math.PI, beta: (d.gx * 180) / Math.PI, gamma: (d.gy! * 180) / Math.PI } }, base + d.t)!
+      const m = toMeasure(toMotionLike(d), base + d.t)!
       for (const e of run.feed(m)) {
         if (e.type === 'speak') said.push(e.text)
         if (e.type === 'tone') tones.push({ on: e.on, item: e.item, bpm: e.on ? run.tempo() : null })

@@ -1,4 +1,5 @@
 import { LAB, DRILL, readMarks, TEST1 } from './compare'
+import { currentPhoneLog } from './axes'
 import type { PhoneLog } from './log'
 import type { PhoneMeasure } from './signal'
 import { waistGait } from '../sensor/waistSit'
@@ -32,7 +33,8 @@ export interface LabSection {
   after?: string // gap のとき、前の崩しの key。付け方の区間のふつう・腰を落とす（mnormal・msit）のとき、前の付け方の key
 }
 
-const unwrap = (x: unknown): PhoneLog => ((x as { log?: PhoneLog }).log ?? x) as PhoneLog
+// 生の値は、いまの決まり（axes.ts：端末の x・y・z 軸、加速度は W3C の向き）にそろえて読む。印のない前の記録は並び・符号を直す
+const unwrap = (x: unknown): PhoneLog => currentPhoneLog(((x as { log?: PhoneLog }).log ?? x) as PhoneLog)
 
 const NAMES = [...DRILL, ...LAB, ...TEST1]
 const nameOf = (key: string) => (key === 'jump1' || key === 'jump2' ? 'その場でジャンプ' : key === 'still' ? 'じっと立つ' : NAMES.find((s) => s.key === key)?.name ?? key)

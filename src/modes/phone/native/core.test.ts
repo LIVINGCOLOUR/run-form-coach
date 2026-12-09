@@ -146,13 +146,19 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     expect(nr.run.log.events.some(([, e]) => e === PHRASES.testStart)).toBe(true)
   })
 
-  it('記録した書き出しから、生の値を流し直す形にする', () => {
-    const text = JSON.stringify({
-      log: { columns: ['t', 'wallMs', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'state'], rows: [[10, 0, 1, 2, 3, 0.1, 0.2, 0.3, 0], [10.01, 0, 1, 2, 3, null, null, null, 0]] },
-    })
-    const ms = replayOf(text)
+  it('記録した書き出しから、生の値を流し直す形にする（印のない前のウェブの記録は、並びと iOS の符号をそろえる。axes.ts）', () => {
+    const columns = ['t', 'wallMs', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'state']
+    const rows = [[10, 0, 1, 2, 3, 0.1, 0.2, 0.3, 0], [10.01, 0, 1, 2, 3, null, null, null, 0]]
+    // 印のある記録（いまの決まり）はそのまま
+    const ms = replayOf(JSON.stringify({ log: { columns, rows, motion: { axes: 2, accSign: 1 }, device: { userAgent: 'test' } } }))
     expect(ms[0]).toEqual({ t: 0, ax: 1, ay: 2, az: 3, gx: 0.1, gy: 0.2, gz: 0.3 })
     expect(ms[1].t).toBeCloseTo(0.01)
     expect(ms[1].gx).toBeUndefined()
+    // 印のない iPhone のウェブの記録：gx〜gz は本当の y・z・x 軸まわり、加速度は符号が逆
+    const old = replayOf(JSON.stringify({ log: { columns, rows, device: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Bluefy/3.9.3' } } }))
+    expect(old[0]).toEqual({ t: 0, ax: -1, ay: -2, az: -3, gx: 0.3, gy: 0.1, gz: 0.2 })
+    // 印のないネイティブの記録はそのまま
+    const nat = replayOf(JSON.stringify({ log: { columns, rows, device: { userAgent: 'Mozilla/5.0 (iPhone) RunFormCoachApp/0.1' } } }))
+    expect(nat[0]).toEqual({ t: 0, ax: 1, ay: 2, az: 3, gx: 0.1, gy: 0.2, gz: 0.3 })
   })
 })

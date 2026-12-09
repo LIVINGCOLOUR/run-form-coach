@@ -4,7 +4,8 @@ import { PHONE } from './params'
 //
 // 入力は DeviceMotionEvent の accelerationIncludingGravity と同じ決まり：スマホの向きの座標（x・y・z）で、
 // 重力を含む加速度（m/s²）。止まっているときは、上向きに約 9.8 になる（W3C DeviceOrientation Event の決まり）。
-// iOS のネイティブ（Core Motion）は単位が g で、重力の向きが逆なので、渡す前にそろえる
+// iOS のネイティブ（Core Motion）は単位が g で、重力の向きが逆なので、渡す前にそろえる（Swift の側）。iOS のウェブも符号が逆なので sensor.ts でそろえる（axes.ts）。
+// 角速度は端末の x・y・z 軸まわり（rad/s）
 //
 // スマホがどの向きでベルトに入っていても測れるよう、向きは値そのものから決める：
 //   上下：数歩ぶんの平均の加速度の向き（一定の速さで走っていれば、平均には重力だけが残る）

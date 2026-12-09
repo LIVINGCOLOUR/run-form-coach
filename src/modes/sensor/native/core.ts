@@ -84,7 +84,7 @@ export class NativeSensorRun {
     this.rec.event(t0, 'phase:sensorRun')
     this.rec.event(t0, 'host:ios-app')
     // 腰のスマホ：ウェブの動きのセンサーは使わず、ネイティブの値を sample で受ける
-    this.waist = new WaistPhone(this.rec.event, () => () => {}, () => performance.now() / 1000)
+    this.waist = new WaistPhone(this.rec.event, () => () => {}, () => performance.now() / 1000, 1) // 値はネイティブで W3C の向きにそろえてある（phone/axes.ts）
     // 心拍計：heart.ts の heart は読み込んだときに navigator.bluetooth を見るので、代わりを入れたあとで作り直す
     this.heart = new HeartMonitor()
     this.ready = this.connect(o)

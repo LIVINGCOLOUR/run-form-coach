@@ -21,7 +21,8 @@ import { refineFreq, resample, stepCuts, stepPeriod, type PhoneMeasure, type Vec
 //     ここでは左右の小さな差を見るので、コマの間を直線でつないで細かく数える。毎秒50回だと1コマが 20ms で、左右の差〔数 ms〕より粗いため）
 //   着地の山：区切りの中の上下の加速度（重力を含む）のいちばん大きい値（g）
 // 左右の差の割合（左右差の指数）は Mac で出す：(左 − 右) ÷ 左右の平均 × 100（asymPct）。Garmin の「接地時間のバランス」は 左 ÷ (左 + 右) × 100
-// 加速度の3つの軸の符号がそろって逆の機種では、上向きが逆になり、左右の名前が入れ替わる（差の大きさは変わらない）
+// 加速度の3つの軸の符号がそろって逆の値を渡すと、上向きが逆になり、左右の名前が入れ替わる（差の大きさは変わらない）。そのため iOS のウェブの値は sensor.ts で
+// W3C の向きにそろえてから渡す（axes.ts）。2026-12-07 より前の iOS のウェブの記録の左右（sideOk〜peakR）は、名前がほぼ逆（足首のセンサーと 2〜5% しか合わない。sim/result-phone-axes.md の ⑤）
 
 export type Side = 'L' | 'R'
 export interface SideStep {

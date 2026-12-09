@@ -164,7 +164,8 @@ describe('腰のスマホ（WaistPhone）の腰落ちと生の値', () => {
     const raw = w.takeRaw()
     expect(raw).toHaveLength(ms.length)
     expect(raw[0]).toHaveLength(WAIST_RAW_COLUMNS.length)
-    expect(raw[0][4]).toBeCloseTo(Math.PI / 2, 3) // beta 90 deg/s → gx 1.5708 rad/s
+    expect(raw[0][4]).toBe(0) // alpha（x 軸まわり）0 → gx 0
+    expect(raw[0][5]).toBeCloseTo(Math.PI / 2, 3) // beta（y 軸まわり）90 deg/s → gy 1.5708 rad/s
     expect(w.takeRaw()).toHaveLength(0)
     // ctx を渡さなければ、前と同じ（向きだけ）
     expect(w.second(now).gait).toBeNull()

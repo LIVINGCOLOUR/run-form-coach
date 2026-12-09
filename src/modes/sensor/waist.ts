@@ -1,5 +1,6 @@
 import type { SensorWaistLog } from '../../core/types'
 import { listenMotion, motionPermission, toMeasure, type MotionLike } from '../phone/sensor'
+import { browserAccSign, type AccSign } from '../phone/axes'
 import type { PhoneMeasure } from '../phone/signal'
 import { hipSink, type SinkEst } from '../phone/sink'
 import { LeanDetector } from './lean'
@@ -18,6 +19,7 @@ import { median, waistGait, WaistSit, type WaistGait, type WaistSitSec } from '.
 //   waistSit.ts の WaistSit で、同じ速さのふつうの走りと比べる（events の waist:ref・waist:sit・waist:sitOk）
 // 腰の沈み込み（記録だけ。phone/sink.ts、腰スマホのモードと同じ計算）：同じ窓の値から、1歩ごとの「着地から接地中のいちばん低いところまでの腰の下がり」の真ん中（cm）を出す
 // テスト期間：届いた値すべて（t・加速度・角速度）を WAIST_RAW_COLUMNS の行で残す（session.ts が記録の sensors.waistRaw へ移す。60秒ごとに端末へ書き出す）
+//   値の決まりはスマホ版と同じ（phone/axes.ts：端末の x・y・z 軸、加速度は W3C の向き）。2026-12-07 より前の記録は違う（印 sensors.motion がない）
 export type WaistSec = { tilt: number | null; g: Vec3 | null; n: number; gait: WaistGait | null; sit: WaistSitSec | null; sink: SinkEst | null }
 // 1秒ごとのまとめに渡す、そのときの走りのようす。running：走っているか。chestOver：胸の猫背の見張りが線を越えているか。
 // v：いまの速さ（km/h。足首のセンサーの見積もり、なければ GPS。分からなければ null）
@@ -43,14 +45,19 @@ export class WaistPhone {
   private raw: (number | null)[][] = [] // まだ記録へ移していない生の値
   private vs: { t: number; v: number }[] = [] // 直近 WAIST_SIT.speedSec 秒の速さ
   readonly sit = new WaistSit((t, text) => this.onEvent(t, text))
+  // ブラウザの加速度にかける数（W3C の向きにそろえる。iOS のウェブは −1。phone/axes.ts）。記録の印 motion.accSign にも残す（session.ts）。
+  // iPhone アプリ（native/core.ts）は Swift の側でそろえた値を sample に渡すので、1 を渡す
+  readonly accSign: AccSign
 
   // listen：動きのセンサーの受け口（テストで差し替える）。now：いまの t（秒、performance.now() の時計）
-  constructor(onEvent: (t: number, text: string) => void, listen: (cb: (e: MotionLike) => void) => () => void = listenMotion, now = () => performance.now() / 1000) {
+  // accSign：ブラウザの加速度にかける数（既定は、いまのブラウザの UA から。axes.ts の browserAccSign）
+  constructor(onEvent: (t: number, text: string) => void, listen: (cb: (e: MotionLike) => void) => () => void = listenMotion, now = () => performance.now() / 1000, accSign: AccSign = browserAccSign()) {
     this.onEvent = onEvent
+    this.accSign = accSign
     this.startAt = now()
     if (motionPermission) onEvent(this.startAt, `waist:permission ${motionPermission}`)
     this.off = listen((e) => {
-      const m = toMeasure(e, now())
+      const m = toMeasure(e, now(), this.accSign)
       if (m) this.sample(m.t, [m.ax, m.ay, m.az], m.gx === undefined ? undefined : [m.gx, m.gy!, m.gz!])
     })
   }

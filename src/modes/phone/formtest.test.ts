@@ -3,7 +3,7 @@ import { PHRASES } from '../../core/phrases'
 import type { PhoneSample } from './analyzer'
 import { compareFormTests, formTestOf, prevFormTest, type FormTestResult } from './formtest'
 import { FORM_TEST } from './params'
-import { toMeasure } from './sensor'
+import { toMeasure, toMotionLike } from './sensor'
 import { PhoneRun, type PhoneSession } from './session'
 import { simulateRun, simulateStanding } from './simulate'
 
@@ -111,7 +111,7 @@ describe('テストの走り', () => {
     const said: string[] = []
     let tones = 0
     for (const d of data) {
-      const m = toMeasure({ accelerationIncludingGravity: { x: d.ax, y: d.ay, z: d.az }, rotationRate: d.gx === undefined ? null : { alpha: (d.gz! * 180) / Math.PI, beta: (d.gx * 180) / Math.PI, gamma: (d.gy! * 180) / Math.PI } }, 1000 + d.t)!
+      const m = toMeasure(toMotionLike(d), 1000 + d.t)!
       for (const e of run.feed(m)) {
         if (e.type === 'speak') said.push(e.text)
         if (e.type === 'tone') tones++

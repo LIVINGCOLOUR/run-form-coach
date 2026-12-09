@@ -3,7 +3,8 @@ import { metronome } from '../../../core/metronome'
 import { loadSettings } from '../../../core/storage'
 import { preloadVoice, speak, stopVoice } from '../../../core/voice'
 import type { MountIssue } from '../mount'
-import { keepAwake, listenMotion, toMeasure, watchLocation, type LocationPermission, type MotionLike } from '../sensor'
+import { keepAwake, listenMotion, toMeasure, toMotionLike, watchLocation, type LocationPermission, type MotionLike } from '../sensor'
+import { browserAccSign, MOTION_AXES } from '../axes'
 import { PhoneRun, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
 import { FORM_TEST, PRACTICE } from '../params'
 import { practiceOnShare } from '../practice'
@@ -59,7 +60,6 @@ const MOUNT_TEXT: Record<MountIssue, string> = {
 }
 
 const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
-const DEG = 180 / Math.PI
 
 export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }: { sim?: number; where: PhoneWhere; location?: LocationPermission; kind?: PhoneKind; sessions?: PhoneSession[]; onDone: (id?: string) => void }) {
   // テスト：前のテストの速さに合わせてもらう
@@ -94,6 +94,9 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
     let finished = false
     const perf0 = performance.now()
     const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind)
+    // 加速度を W3C の向きにそろえる数（iOS のウェブは −1。axes.ts）。模擬データは W3C の向きで作ってあるので 1。記録の印にも残す
+    const accSign = sim ? 1 : browserAccSign()
+    run.log.motion = { axes: MOTION_AXES, accSign }
     let caption = ''
     let captionAt = -1e9
     let arrivals: number[] = [] // 値が届いた時刻（直近1秒）
@@ -157,7 +160,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
 
     const onMotion = (e: MotionLike, t: number, interval: number | null) => {
       if (disposed || finished) return
-      const m = toMeasure(e, t)
+      const m = toMeasure(e, t, accSign)
       if (!m) return
       if (interval !== null && run.log.device.intervalMs === null) run.log.device.intervalMs = interval
       arrivals.push(t)
@@ -177,10 +180,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
         while (i < data.length && base + data[i].t <= until) {
           const d = data[i++]
           // センサーと同じ形（角速度は deg/s）にしてから、同じ道を通す
-          const e: MotionLike = {
-            accelerationIncludingGravity: { x: d.ax, y: d.ay, z: d.az },
-            rotationRate: d.gx === undefined ? null : { alpha: d.gz! * DEG, beta: d.gx * DEG, gamma: d.gy! * DEG },
-          }
+          const e = toMotionLike(d)
           onMotion(e, base + d.t, 1000 / 60)
         }
       }, 50)

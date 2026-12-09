@@ -28,7 +28,7 @@
 - 記録の events には、アプリの印 `host:ios-app` と、アプリの様子の変わり目（`app:background`・`app:active`・`app:locked`・`app:unlocked`・`audio:interrupted:began|ended`・`location:auth:…`・`web:terminated`）が入る。画面を消している間に測れていたかを、記録で確かめられる。
 - 記録の `device.userAgent` には `RunFormCoachApp/<版>` が入る。
 - 外のリンク（/theory/ の論文など）は、アプリの中で開かず Safari で開く。`alert`・`confirm`・`prompt` はネイティブの確かめの画面で出す。
-- 送る鍵の決まりはウェブと同じ：`/lab/` で開いたときはテスト期間の既定の鍵、ふつうのアプリ（`/`）は手で鍵を入れたときだけ。`/lab/` を開くと、端末に残っている直近14日の記録（`/` で走ったものも）を送る。
+- 送る鍵：`build.sh` で作った開発用のアプリ（`RFCShowLab` が YES＝`window.__rfcApp.lab` が true）は、ふつうのページ（`/`）でもテスト期間の既定の鍵で送る（2026-12-07 本人「自動で送られるようにしてほしい」。それまでは `/` で走った記録が、`/lab/` を開くまで送られなかった）。開くたびに、端末に残っている直近14日の記録も送る。App Store に出すアプリ（`RFCShowLab` が NO）は、ウェブのふつうのアプリと同じく手で鍵を入れたときだけ。
 - 記録の events には、音の種類の切り替え（`audio:duck`・`audio:unduck`・`audio:mix`。それぞれ `other:1|0` は切り替える前にほかのアプリの音が鳴っていたか、しくじったときは `audio:duck:error <文>` など）も入る。腰スマホ・センサーランはアプリの側の記録、トレッドミルはウェブの画面の記録（`camera/screens/Live.tsx`）。
 
 ### 音の種類（ほかのアプリの音を止めない）
@@ -98,7 +98,7 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 
 - 書類のフォルダ（`xcrun simctl get_app_container $SIM dev.runformcoach.app data` の `Documents/`）に、`app-check.jsonl`（鳴らした声・ウェブの画面とのやりとり・確かめの結果）と、
   `check-<記録の id>.json`（ウェブの入れ物に入った記録を、Mac へ送るのと同じ形で書き出したもの）ができる。`/__check/<名前>` で書類のフォルダのファイルをページから読める（`-selfcheck` のときだけ）。
-- シミュレータでは `/api/…`（記録を送る口）を止めてある（503）。`-checkProxy YES` か `-allowApi YES` のときだけ通す。罠：止めている間に `/lab/` で入った記録は送る順番待ちに残るので、通したときにまとめて本物の送り先（Vercel Blob）へ送られる。シミュレータで通すのは、順番待ちが空のときだけ。
+- シミュレータでは `/api/…`（記録を送る口）を止めてある（503）。`-checkProxy YES` か `-allowApi YES` のときだけ通す。罠：止めている間に入った記録（開発用のアプリは `/` で走った記録も）は送る順番待ちに残るので、通したときにまとめて本物の送り先（Vercel Blob）へ送られる。シミュレータで通すのは、順番待ちが空のときだけ。
   （2026-12-02 に、止める前の `-page /lab/` の確かめで、模擬の記録が2本送られた：`rfc-phone-20261202-1933_phone-log-1796207613226`・`rfc-phone-20261202-1935_phone-log-1796207700166`。`device.sim` が 10・20）
 - 罠：起動の引数に JSON（`{…}`）を渡すと、設定の値として読まれて文字列にならない。だから短い名前で渡す。
 - シミュレータの結果で「画面を消しても動く」とは言わない（後ろに回ったときのふるまいが実機と違う）。

@@ -54,6 +54,14 @@ describe('記録を送るしくみ（uploads）', () => {
     expect(u.getUploadKey()).toBe(u.TEST_UPLOAD_KEY)
   })
 
+  it('開発用の iPhone アプリ（__rfcApp.lab が true）は、ふつうのページ（/）でも既定の鍵で送る。App Store に出すアプリ（false）は送らない', async () => {
+    vi.stubGlobal('location', { pathname: '/' })
+    vi.stubGlobal('window', { __rfcApp: { lab: true } })
+    expect((await load()).getUploadKey()).toBe('run')
+    vi.stubGlobal('window', { __rfcApp: { lab: false } })
+    expect((await load()).getUploadKey()).toBeNull()
+  })
+
   it('鍵を入れていなければテスト期間の既定の鍵を使い、手で入れた鍵があればそちらを使う', async () => {
     const u = await load()
     expect(u.TEST_UPLOAD_KEY).toBe('run')

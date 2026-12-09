@@ -1,4 +1,7 @@
-// 確かめ（腰のスマホの角速度の並びと、スマホの向き）。アプリのコードは変えない。結果は sim/result-phone-axes.md（手で直さない）
+// 確かめ（腰のスマホの角速度の並びと、スマホの向き）。結果は sim/result-phone-axes.md（手で直さない）
+// 2026-12-07 に、この結果からアプリの読み方を直した（src/modes/phone/sensor.ts の toMeasure・axes.ts）。①〜⑧は前の読みで書いた記録（印 motion のないもの）を見る。
+//   ⑨で、同じ記録を新しい読みのアプリ（ブラウザが出したはずの値を toMeasure に通す道と、Mac の道具が使う axes.ts の currentPhoneLog の道）に流し、
+//   ⑤⑥の「直す」側の数と同じになるかと、付け方の確認の「腰以外」が何回出るかを数える
 //
 // 1つ目：ウェブの道（DeviceMotionEvent の rotationRate）で記録した gx・gy・gz は、本当は端末の y・z・x 軸まわりか（別の係の主張）。
 //   間違っていると仮定して、次の材料で反証を探す：
@@ -24,8 +27,10 @@ import { join } from 'node:path'
 import { estimate, isRunning, resample, type PhoneMeasure } from '../src/modes/phone/signal'
 import { mountFeatures, mountVerdict } from '../src/modes/phone/mount'
 import { sideSteps } from '../src/modes/phone/side'
-import { PHONE, SIDE } from '../src/modes/phone/params'
-import { toMeasure } from '../src/modes/phone/sensor'
+import { MOUNT, PHONE, SIDE } from '../src/modes/phone/params'
+import { toMeasure, type MotionLike } from '../src/modes/phone/sensor'
+import { currentPhoneLog, currentSensorWaist, legacyPhonePath, legacySensorPath, MOTION_AXES, webAccSign, type MotionMark } from '../src/modes/phone/axes'
+import { PhoneRun } from '../src/modes/phone/session'
 import { decodeBlock } from '../src/modes/sensor/log'
 import { StepDetector } from '../src/modes/sensor/contact'
 import { loadPelvisRun, mul, rotY, smoothRun, virtualPhone, type Mat, type Place, type PhoneOpts } from './phone-data'
@@ -84,7 +89,7 @@ const SOURCES = [
   '- Chromium（Android の Chrome）。main（2026-12-07 に取得）：',
   '  - `third_party/blink/renderer/modules/device_orientation/device_motion_event_pump.cc` 165〜168行：`DeviceMotionEventRotationRate::Create(RadToDeg(gyro.x), RadToDeg(gyro.y), RadToDeg(gyro.z))`、`device_motion_event_rotation_rate.cc` 35行 `Create(double alpha, double beta, double gamma)`。→ **alpha = x、beta = y、gamma = z**。https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/modules/device_orientation/device_motion_event_pump.cc',
   '- W3C の仕様（Editor\'s Draft、https://w3c.github.io/deviceorientation/ の 6.3.2 DeviceMotionEventRotationRate）：「alpha の getter は x axis rotation rate を返す」「beta は y」「gamma は z」。→ 仕様も **alpha = x**',
-  '- MDN（https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEventRotationRate/alpha）は「alpha は Z 軸まわり」と書いていて、仕様と実装に合わない。アプリの `src/modes/phone/sensor.ts` の説明（alpha が z 軸、beta が x 軸、gamma が y 軸）はこちらと同じ読み方',
+  '- MDN（https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEventRotationRate/alpha）は「alpha は Z 軸まわり」と書いていて、仕様と実装に合わない。2026-12-07 より前のアプリの `src/modes/phone/sensor.ts` の説明（alpha が z 軸、beta が x 軸、gamma が y 軸）はこちらと同じ読み方だった（いまは直した。⑨）',
   '- ネイティブの道：`ios/RunFormCoach/RunFormCoach/RunEngine.swift` 187〜188行・`SensorEngine.swift` 206〜207行は `gx: m.rotationRate.x, gy: m.rotationRate.y, gz: m.rotationRate.z`（並びはそのまま）、加速度は 229・259行で −9.80665 をかける（W3C の向きにそろう）',
 ]
 
@@ -100,6 +105,8 @@ interface Rec {
   gps?: { t: number; speed: number | null }[]
   ankle?: { L: [number, number][]; R: [number, number][] } // 足首の接地（着地・離地。スマホの時計、秒）
   kind: 'phone' | 'sensor'
+  marked: boolean // 新しい決まりの印（motion.axes ≥ 2）がある記録。①〜⑧の前の読みの確かめには使わず、⑨だけで使う
+  raw: { rows: (number | null)[][]; cols: string[]; ua?: string; events: [number, string][]; motion?: MotionMark } // 記録の生の値のまま（⑨で使う）
 }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined)
@@ -183,7 +190,8 @@ function loadRecs(): { recs: Rec[]; skipped: string[] } {
       const ms = rowsToMs(L.rows, L.columns)
       const gi = L.gpsColumns ? { t: L.gpsColumns.indexOf('t'), s: L.gpsColumns.indexOf('speed') } : null
       const gps = gi && L.gps ? (L.gps as (number | null)[][]).map((r) => ({ t: r[gi.t] as number, speed: (r[gi.s] as number | null) ?? null })) : undefined
-      recs.push({ name, path, ua, ms, accSign: path === 'ios-web' ? -1 : 1, events: L.events ?? [], gps, kind: 'phone' })
+      const marked = (L.motion?.axes ?? 0) >= MOTION_AXES
+      recs.push({ name, path, ua, ms, accSign: marked ? 1 : path === 'ios-web' ? -1 : 1, events: L.events ?? [], gps, kind: 'phone', marked, raw: { rows: L.rows, cols: L.columns, ua, events: L.events ?? [], motion: L.motion } })
     } else {
       const s = L.sensors ?? {}
       const nodes: { place: string; name: string }[] = s.nodes ?? []
@@ -194,10 +202,12 @@ function loadRecs(): { recs: Rec[]; skipped: string[] } {
       const A = { L: ankle('左足首').sort((p, q) => p[0] - q[0]), R: ankle('右足首').sort((p, q) => p[0] - q[0]) }
       if (s.waistRaw && s.waistRawCols) {
         // センサーランの腰の iPhone。記録に機種の欄はないが、ウェブ（Bluefy）で動かした（iPhone アプリは 2026-12-02 から）
-        recs.push({ name, path: 'ios-web', ua: '（記録になし。Bluefy の見込み）', ms: rowsToMs(s.waistRaw, s.waistRawCols), accSign: -1, events: L.events ?? [], kind: 'sensor', ankle: A })
+        const marked = (s.motion?.axes ?? 0) >= MOTION_AXES
+        const path: Path = legacySensorPath(L.events) === 'native' ? 'native' : 'ios-web'
+        recs.push({ name, path, ua: '（記録になし。Bluefy の見込み）', ms: rowsToMs(s.waistRaw, s.waistRawCols), accSign: marked || path === 'native' ? 1 : -1, events: L.events ?? [], kind: 'sensor', ankle: A, marked, raw: { rows: s.waistRaw, cols: s.waistRawCols, events: L.events ?? [], motion: s.motion } })
       } else if (A.L.length > 50 && A.R.length > 50) {
         // 腰のスマホのモードと同時に動かしたセンサーの記録（同じページ・同じ時計）：あとで腰スマホの記録に足首を付ける
-        recs.push({ name, path: 'ios-web', ua: '', ms: [], accSign: -1, events: L.events ?? [], kind: 'sensor', ankle: A })
+        recs.push({ name, path: 'ios-web', ua: '', ms: [], accSign: -1, events: L.events ?? [], kind: 'sensor', ankle: A, marked: false, raw: { rows: [], cols: [], events: L.events ?? [] } })
       }
     }
   }
@@ -525,12 +535,191 @@ const axisName = (v: V3) => {
   return `${v[k] < 0 ? '−' : '+'}${'xyz'[k]}（${f(Math.abs(v[k]), 2)}）`
 }
 
+// 同じ時刻の名前の記録が2本ある（2026-10-19 15:12 の Huawei と iPhone）ので、道も合わせて区別する
+const keyOf = (r: Rec) => `${r.name}|${r.path}|${r.kind}`
+
+// ---- ⑨ 新しい読みのアプリ（2026-12-07 に直した toMeasure・axes.ts）に、同じ記録を流す ----
+// 前の読みの記録から、ブラウザが出したはずの値（DeviceMotionEvent）を作る：前の toMeasure は gx = beta・gy = gamma・gz = alpha（rad/s に直した）、加速度はブラウザの値のまま
+function browserEventOf(m: PhoneMeasure): MotionLike {
+  const D = 180 / Math.PI
+  return { accelerationIncludingGravity: { x: m.ax, y: m.ay, z: m.az }, rotationRate: m.gx === undefined ? null : { alpha: m.gz! * D, beta: m.gx * D, gamma: m.gy! * D } }
+}
+// アプリの道：ブラウザが出したはずの値を、いまの toMeasure に、そのブラウザの加速度の符号（axes.ts の webAccSign）で通す。ネイティブ・印のある記録はそのまま
+function appMs(r: Rec): PhoneMeasure[] {
+  if (r.marked || r.path === 'native') return r.ms
+  // センサーランの記録は機種の欄がないので、axes.ts の legacySensorPath と同じく iOS のウェブとみる（推測）
+  const sign = r.kind === 'sensor' ? -1 : webAccSign(r.ua)
+  return r.ms.map((m) => toMeasure(browserEventOf(m), m.t, sign)!)
+}
+// Mac の道具の道：axes.ts の currentPhoneLog・currentSensorWaist で生の値をそろえてから読む
+function toolMs(r: Rec): PhoneMeasure[] {
+  if (r.kind === 'phone') {
+    const L = currentPhoneLog({ rows: r.raw.rows, columns: r.raw.cols, device: { userAgent: r.raw.ua }, motion: r.raw.motion })
+    return rowsToMs(L.rows, L.columns)
+  }
+  const S = currentSensorWaist({ waistRaw: r.raw.rows, waistRawCols: r.raw.cols, motion: r.raw.motion }, r.raw.events).sensors
+  return rowsToMs(S.waistRaw ?? [], S.waistRawCols ?? [])
+}
+const maxDiff = (a: PhoneMeasure[], b: PhoneMeasure[]) => {
+  if (a.length !== b.length) return Infinity
+  let d = 0
+  for (let i = 0; i < a.length; i++) {
+    const p = a[i]
+    const q = b[i]
+    d = Math.max(d, Math.abs(p.t - q.t), Math.abs(p.ax - q.ax), Math.abs(p.ay - q.ay), Math.abs(p.az - q.az))
+    if ((p.gx === undefined) !== (q.gx === undefined)) return Infinity
+    if (p.gx !== undefined) d = Math.max(d, Math.abs(p.gx - q.gx!), Math.abs(p.gy! - q.gy!), Math.abs(p.gz! - q.gz!))
+  }
+  return d
+}
+
+// 腰スマホのモードのアプリ（PhoneRun）に、ふつうの走り・トレッドミル（GPS で止めない）として通し、1秒ごとの付け方の見立てと、決まった付け方の問題を出す
+function mountReplay(ms: PhoneMeasure[], ua: string) {
+  const run = new PhoneRun({ perfMs: ms[0].t * 1000, epochMs: 0 }, { userAgent: ua, intervalMs: null }, 'treadmill')
+  let last: number | null = null
+  for (const m of ms) {
+    if (last !== null && m.t - last > 0.5) for (let u = last + 0.25; u < m.t; u += 0.25) run.tick(u)
+    run.feed(m)
+    last = m.t
+    if (run.coach.state === 'ended') break
+  }
+  const L = run.rec.log
+  const c = (n: string) => L.secondColumns.indexOf(n)
+  const [ig, isw, ihf] = ['gravity', 'gyroSwing', 'gyroHf'].map(c)
+  let n = 0
+  let notWaist = 0
+  let loose = 0
+  let swing = 0 // ゆるいを先に見なかったとしたら腰以外になる秒（平均の加速度が手の線より下で、gyroSwing ≥ MOUNT.swingGyro）
+  for (const r of L.seconds) {
+    const g = r[ig]
+    const sw = r[isw]
+    const hf = r[ihf]
+    if (typeof g !== 'number' || typeof sw !== 'number' || typeof hf !== 'number') continue
+    n++
+    const v = mountVerdict({ stepHz: 0, gravity: g, up: [0, 0, 1], gyroSwing: sw, gyroHf: hf })
+    if (v === 'notWaist') notWaist++
+    if (v === 'loose') loose++
+    if (g < MOUNT.handGravity && sw >= MOUNT.swingGyro) swing++
+  }
+  const m = run.analyzer.mount
+  return { n, notWaist, loose, swing, issue: m.issue, issueAt: m.issueAt === null ? null : m.issueAt - ms[0].t }
+}
+
+function newReading(
+  allRecs: Rec[],
+  fixed: Map<string, { brake: number[]; sw: number[]; nw: number; ag: number[]; side: number; wins: number }>,
+  fixedAnkle: Map<string, number>,
+  say: (s?: string) => void,
+) {
+  say('## ⑨ 新しい読みのアプリに、同じ記録を流す（2026-12-07 に直した sensor.ts の toMeasure・axes.ts）')
+  say()
+  say('- アプリの道：前の読みの記録から、ブラウザが出したはずの値を作り（前の toMeasure の逆：alpha ← gz・beta ← gx・gamma ← gy、加速度はそのまま）、いまの `toMeasure` に `webAccSign`（UA が iPhone・iPad なら −1）で通した。センサーランの記録は機種の欄がないので −1（axes.ts の legacySensorPath と同じ推測）。ネイティブ・印のある記録はそのまま')
+  say('- Mac の道具の道：axes.ts の `currentPhoneLog`・`currentSensorWaist`（scripts/treadmill/replay.ts・labValues.ts・native/core.ts の replayOf・sim/no-chest-lib.ts が使う）で、記録の生の値をそろえた')
+  say('- ⑥の「直す」は、角速度の並びだけ直して加速度は記録のまま。新しい読みは iOS のウェブで加速度の符号も逆にするので、加速度の符号に依存しないはずの値（brakingMs・gyroSwing・agree・窓の数）が同じかも、ここで確かめる')
+  say()
+  say('| 記録 | 道 | 2つの道の差（いちばん大きい値の差） | 窓（⑥ / 新） | brakingMs 真ん中（⑥の直す / 新） | gyroSwing 真ん中（⑥ / 新） | 1.5 以上（⑥ / 新） | 腰以外の見立ての窓（⑥ / 新） | side agree 真ん中（⑥ / 新） | side の窓（⑥ / 新） | 足首と同じ（⑤の直す / 新） |')
+  say('|---|---|---|---|---|---|---|---|---|---|---|')
+  const mismatch: string[] = []
+  const newMs = new Map<string, PhoneMeasure[]>()
+  for (const r of allRecs) {
+    if (!r.ms.length) continue
+    const a = appMs(r)
+    const b = toolMs(r)
+    const dd = maxDiff(a, b)
+    if (!(dd < 1e-9)) mismatch.push(`${r.name}：2つの道の差 ${dd}`)
+    newMs.set(keyOf(r), a)
+    const fx = fixed.get(keyOf(r))
+    const hasGyro = a.some((x) => x.gx !== undefined)
+    if (!hasGyro) continue
+    const wins = runWindows(a)
+    if (wins.length < 5 && !fx) {
+      say(`| ${r.name} | ${r.path}${r.marked ? '（印あり）' : ''} | ${dd.toExponential(1)} | – / ${wins.length} | – | – | – | – | – | – | – |`)
+      continue
+    }
+    const brake: number[] = []
+    const sw: number[] = []
+    let nw = 0
+    const ag: number[] = []
+    let side = 0
+    for (const w of wins) {
+      const e = estimate(w)
+      if (e && e.gyroLevel) brake.push(e.brakingMs)
+      const mf = mountFeatures(w, e ? e.cadence / 60 : undefined)
+      if (mf?.gyroSwing !== undefined) {
+        sw.push(mf.gyroSwing)
+        if (mountVerdict(mf) === 'notWaist') nw++
+      }
+      const prev = SIDE.minAgree
+      SIDE.minAgree = 0
+      try {
+        const x = sideSteps(w)
+        if (x) ag.push(x.agree)
+      } finally {
+        SIDE.minAgree = prev
+      }
+      if (sideSteps(w)) side++
+    }
+    let ank = NaN
+    if (r.ankle && r.ankle.L.length >= 50 && r.ankle.R.length >= 50) {
+      const x = sideVsAnkle(runWindows(a, PHONE.window), r.ankle, ID, 1)
+      ank = x.n ? x.same / x.n : NaN
+    }
+    const s15 = (xs: number[]) => xs.filter((x) => x >= 1.5).length / xs.length
+    if (fx) {
+      const same = (p: number, q: number, tol = 1e-9) => (Number.isFinite(p) || Number.isFinite(q) ? Math.abs(p - q) <= tol : true)
+      const checks: [string, boolean][] = [
+        ['窓', fx.wins === wins.length],
+        ['brakingMs', same(median(fx.brake), median(brake), 1e-6)],
+        ['gyroSwing', same(median(fx.sw), median(sw), 1e-6)],
+        ['1.5 以上', same(s15(fx.sw), s15(sw))],
+        ['腰以外の窓', fx.nw === nw],
+        ['agree', same(median(fx.ag), median(ag), 1e-6)],
+        ['side の窓', fx.side === side],
+      ]
+      if (fixedAnkle.has(keyOf(r))) checks.push(['足首', same(fixedAnkle.get(keyOf(r))!, ank)])
+      for (const [k, ok] of checks) if (!ok) mismatch.push(`${r.name}：${k}`)
+    }
+    say(
+      `| ${r.name} | ${r.path}${r.marked ? '（印あり）' : ''} | ${dd.toExponential(1)} | ${fx?.wins ?? '–'} / ${wins.length} | ${fx ? f(median(fx.brake), 4) : '–'} / ${f(median(brake), 4)} | ${fx ? f(median(fx.sw), 3) : '–'} / ${f(median(sw), 3)} | ${fx ? pct(s15(fx.sw)) : '–'} / ${pct(s15(sw))} | ${fx?.nw ?? '–'} / ${nw} | ${fx ? f(median(fx.ag)) : '–'} / ${f(median(ag))} | ${fx?.side ?? '–'} / ${side} | ${fixedAnkle.has(keyOf(r)) ? pct(fixedAnkle.get(keyOf(r))!, 1) : '–'} / ${pct(ank, 1)} |`,
+    )
+  }
+  say()
+  say(mismatch.length ? `合わなかったもの：${mismatch.join('、')}` : '2つの道の値は同じ（差 1e-9 未満）で、⑤⑥の「直す」側の数（窓・brakingMs・gyroSwing・1.5 以上・腰以外の窓・agree・side の窓・足首との一致）はどの記録でも同じだった（真ん中は 1e-6 以内）。')
+  say()
+  expect(mismatch).toEqual([])
+
+  // 付け方の確認の「腰以外」
+  say('### 付け方の確認の「腰以外」が何回出るか（線は変えていない：MOUNT.swingGyro ' + MOUNT.swingGyro + '・looseGyroHf ' + MOUNT.looseGyroHf + '・handGravity ' + MOUNT.handGravity + '）')
+  say()
+  say('腰スマホのモードのアプリ（PhoneRun）に、ふつうの走り・トレッドミル扱い（GPS の速さで止めない）で、記録の全部の値を通した。1秒ごとの見立て（mountVerdict。ゆるいを腰以外より先に見る）と、走りの中で決まった付け方の問題（MountCheck：直近 ' + MOUNT.window + ' 秒の ' + MOUNT.share * 100 + '% 以上。決まると声をかけ、その走りの判定を止める）を、前の読み（記録のまま）と新しい読みで数えた。')
+  say('「ゆるいを先に見なければ」は、1秒ごとの gyroSwing ≥ ' + MOUNT.swingGyro + '（平均の加速度が手の線より下）の秒。いまのアプリでは使わない数（線の扱いを決める材料）。')
+  say('センサーランの記録（rfc-sensor-…）では、アプリは付け方の確認をしない。腰スマホのモードで同じ値が来たとしたら、の数。')
+  say('2026-12-02 19:33・19:35（device.sim、シミュレータの作りもの）は数えていない。')
+  say()
+  say('| 記録 | 道 | 見立ての秒 | 腰以外の秒（前 → 新） | ゆるいの秒（前 → 新） | ゆるいを先に見なければ腰以外の秒（前 → 新） | 決まった問題（前 → 新） |')
+  say('|---|---|---|---|---|---|---|')
+  let totNew = 0
+  let totIssues = 0
+  for (const r of allRecs) {
+    if (!r.ms.length || !r.ms.some((x) => x.gx !== undefined)) continue
+    const before = mountReplay(r.ms, r.ua)
+    const after = mountReplay(newMs.get(keyOf(r))!, r.ua)
+    const issue = (x: ReturnType<typeof mountReplay>) => (x.issue ? `${x.issue}（${f(x.issueAt!, 0)} 秒）` : 'なし')
+    totNew += after.notWaist
+    if (after.issue === 'notWaist') totIssues++
+    say(`| ${r.name} | ${r.path}${r.kind === 'sensor' ? '（センサーラン）' : ''} | ${after.n} | ${before.notWaist} → ${after.notWaist} | ${before.loose} → ${after.loose} | ${before.swing}（${pct(before.n ? before.swing / before.n : NaN)}）→ ${after.swing}（${pct(after.n ? after.swing / after.n : NaN)}） | ${issue(before)} → ${issue(after)} |`)
+  }
+  say()
+  say(`新しい読みで、1秒ごとに「腰以外」と見立てた秒は全部で ${totNew}、走りの中で「腰以外」と決まった記録は ${totIssues} 本。`)
+  say()
+}
+
 it('角速度の並びとスマホの向き', () => {
   const L: string[] = []
   const say = (s = '') => L.push(s)
   say('# 腰のスマホの角速度の並びと、横向きのスマホの向き（確かめ）')
   say()
-  say('`sim/phone-axes.sim.ts` が書き出したもの。手で直さない。アプリのコードは変えていない。')
+  say('`sim/phone-axes.sim.ts` が書き出したもの。手で直さない。①〜⑧は前の読み（2026-12-07 より前のアプリ。記録に印 motion がない）で書いた記録を見たもの。この結果からアプリの読み方を直し（sensor.ts の toMeasure・axes.ts）、⑨で同じ記録を新しい読みで流した。')
   say()
 
   // ① 一次情報と、アプリの読み方を合わせると
@@ -543,12 +732,18 @@ it('角速度の並びとスマホの向き', () => {
   const w: V3 = [0.1, 0.2, 0.3]
   const m = toMeasure({ accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 }, rotationRate: { alpha: w[0] * DEG, beta: w[1] * DEG, gamma: w[2] * DEG } }, 0)!
   const got: V3 = [m.gx!, m.gy!, m.gz!]
-  say(`アプリの \`toMeasure\` に、実装の決まり（alpha = ωx・beta = ωy・gamma = ωz）で ω = (0.1, 0.2, 0.3) rad/s を入れると、gx・gy・gz = (${got.map((x) => f(x, 2)).join(', ')})。`)
-  say(`→ 記録の gx は ωy、gy は ωz、gz は ωx（主張と同じ並び）。この表の「主張」は x ← gz、y ← gx、z ← gy。ネイティブの道は並びそのまま（x ← gx …）。`)
-  expect(got.map((x) => Math.round(x * 10) / 10)).toEqual([0.2, 0.3, 0.1])
+  // 前の読み（2026-12-07 より前の toMeasure：gx = beta、gy = gamma、gz = alpha）。印のない記録はこの読みで書かれている
+  const old: V3 = [w[1], w[2], w[0]]
+  say(`前のアプリ（2026-12-07 より前）の \`toMeasure\` は gx = beta・gy = gamma・gz = alpha と読んでいたので、実装の決まり（alpha = ωx・beta = ωy・gamma = ωz）で ω = (0.1, 0.2, 0.3) rad/s が来ると、記録の gx・gy・gz = (${old.map((x) => f(x, 2)).join(', ')})。`)
+  say(`→ 印のない記録の gx は ωy、gy は ωz、gz は ωx（主張と同じ並び）。この表の「主張」は x ← gz、y ← gx、z ← gy。ネイティブの道は並びそのまま（x ← gx …）。`)
+  say(`いまの \`toMeasure\` に同じ値を入れると gx・gy・gz = (${got.map((x) => f(x, 2)).join(', ')})（並びそのまま。⑨）。`)
+  expect(got.map((x) => Math.round(x * 10) / 10)).toEqual([0.1, 0.2, 0.3])
   say()
 
-  const { recs, skipped } = loadRecs()
+  const { recs: allRecs, skipped } = loadRecs()
+  // ①〜⑧は前の読みの記録だけ（印のある記録は、もう並びが直っている）
+  const recs = allRecs.filter((r) => !r.marked)
+  if (allRecs.length > recs.length) say(`印（motion.axes ≥ ${MOTION_AXES}）のある新しい読みの記録 ${allRecs.length - recs.length} 本は、①〜⑧では使わず ⑨だけで使う。`)
   say(`記録：${recs.length} 本（${RUNS}）。使わなかったもの：${skipped.join('・') || 'なし'}`)
   say()
   say('| 記録 | 道 | 機種（UA の一部） | 秒 | 角速度あり |')
@@ -612,6 +807,7 @@ it('角速度の並びとスマホの向き', () => {
   say('| 記録 | 足首の接地（左 / 右） | 角速度 | 加速度の向き | 歩（数えた / 数えない） | 足首と同じ | agree（真ん中） |')
   say('|---|---|---|---|---|---|---|')
   const ankleRows: { name: string; cur: number; fixW3c: number }[] = []
+  const fixedAnkle = new Map<string, number>() // ⑨で比べる：並びを直し、加速度を W3C の向きにしたときの足首との一致
   for (const r of recs) {
     if (!r.ankle || r.ankle.L.length < 50 || r.ankle.R.length < 50) continue
     const wins = runWindows(r.ms, PHONE.window)
@@ -629,6 +825,7 @@ it('角速度の並びとスマホの向き', () => {
       say(`| ${r.name} | ${r.ankle.L.length} / ${r.ankle.R.length} | ${nm} | ${acc} | ${x.n} / ${x.none} | ${pct(x.n ? x.same / x.n : NaN, 1)} | ${f(x.agree)} |`)
     }
     ankleRows.push({ name: r.name, cur: res['記録のまま1'], fixW3c: res['主張で直す-1'] })
+    fixedAnkle.set(keyOf(r), res['主張で直す-1'])
   }
   say()
   say('読み方：並びが正しく、加速度の向きも W3C にそろえたときに 100% 近く、左右の名前だけ逆なら 0% 近く、並びが違って骨盤のひねりを見ていなければ 50% 前後になるはず。')
@@ -644,6 +841,7 @@ it('角速度の並びとスマホの向き', () => {
   say('| 記録 | 道 | 窓 | brakingMs 真ん中（いま → 直す） | 差の大きさ 真ん中 / 上から1割（m/s） | brakingFixed 真ん中 | gyroSwing 真ん中（いま → 直す） | 1.5 以上（いま → 直す） | 腰以外の見立て（いま → 直す） | side agree 真ん中（いま → 直す） | side の窓が出た割合（いま → 直す） |')
   say('|---|---|---|---|---|---|---|---|---|---|---|')
   const effects: { name: string; dBrake: number; relBrake: number }[] = []
+  const fixed = new Map<string, { brake: number[]; sw: number[]; nw: number; ag: number[]; side: number; wins: number }>() // ⑨で比べる「直す」側の値
   for (const r of recs) {
     if (!r.ms.some((x) => x.gx !== undefined)) continue
     const wins = runWindows(r.ms)
@@ -694,6 +892,7 @@ it('角速度の並びとスマホの向き', () => {
     const d = bc.map((x, i) => Math.abs(bf[i] - x))
     if (isSame(fm, ID)) continue
     effects.push({ name: r.name, dBrake: median(d), relBrake: median(bc.map((x, i) => Math.abs(bf[i] - x) / x)) })
+    fixed.set(keyOf(r), { brake: bf, sw: sw1, nw: nw1, ag: ag1, side: s1, wins: wins.length })
     say(
       `| ${r.name} | ${r.path} | ${wins.length} | ${f(median(bc), 3)} → ${f(median(bf), 3)} | ${f(median(d), 3)} / ${f(quant(d, 0.9), 3)} | ${f(median(bfix), 3)} | ${f(median(sw0))} → ${f(median(sw1))} | ${pct(sw0.filter((x) => x >= 1.5).length / sw0.length)} → ${pct(sw1.filter((x) => x >= 1.5).length / sw1.length)} | ${nw0} → ${nw1} | ${f(median(ag0))} → ${f(median(ag1))} | ${pct(s0 / wins.length)} → ${pct(s1 / wins.length)} |`,
     )
@@ -909,6 +1108,8 @@ it('角速度の並びとスマホの向き', () => {
   say('- 上の符号が要るもの：side.ts の左右の名前（上の軸まわりの回りの向き）。上は加速度の平均なので、iOS のウェブ（符号がそろって逆）では左右の名前が入れ替わる。上の端の左右では変わらない')
   say('- 上の端の左右を知ると新しくできること：前後の符号を毎窓推し量らずに決められる（「腰の前後の傾き」の符号、前に倒れたか後ろか、ブレーキの向きを使う計算を足すとき）')
   say()
+
+  newReading(allRecs, fixed, fixedAnkle, say)
 
   writeFileSync(OUT, L.join('\n') + '\n')
   expect(recs.length).toBeGreaterThan(0)
