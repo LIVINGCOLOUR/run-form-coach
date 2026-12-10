@@ -11,6 +11,10 @@
 //   スマホ版があれば、区間ごとの値の表（腰の沈み込み・接地の割合・上下の加速度の山・見分けの値・有効接地時間・上下動・ブレーキ・ピッチ。
 //   src/modes/phone/labValues.ts）と、自由走の試しの声（答えつきの区間で作った線と、自由走で声が出たはずの回数。src/modes/phone/free.ts）も出す。
 //   いっしょに記録したセンサー（rfc-sensor-….json）は npm run merge で並べる
+//        npm run grade -- <スマホ版.json> --at "18:06=sitmid,18:09=bouncy"
+//   （ふつうのアプリで走り、腕時計の時刻で自分で崩した記録：言った時刻で区間を切って、区間ごとの値の表を出す。
+//    「時:分:秒」「時:分-時:分=名前」も書ける。src/modes/phone/atSegments.ts。ほかのオプションは --out だけ効く）
+//   --speed-all            --at のとき、GPS の速さだけで判定しなかった秒（遅い・速い・GPS なし）も使う（崩すと遅くなりやすいので）
 //   --set 名前=値          線を上書きして、記録をもう一度判定に通す（何回でも）。例 --set head=7 --set trunkRel=4
 //                          短い名前：head・hip（LIMITS の cue）、trunkRel・bodyRel（REL_LIMITS の cue）、bodyMin・bodyMax・trunkMin・trunkMax・headNeck・headLean（正しいフォームの線 FORM）、window、
 //                          landing（着地の基準からの増えの線）・landingMax（着地の決まった線）・landingSay（1 で着地の決まった線を声にする）・speedGuard、
@@ -69,7 +73,9 @@ const levelOpt = opt('--level')
 const level = levelOpt ? LEVEL_NAME[levelOpt] ?? levelOpt : undefined
 const outFile = opt('--out')
 const settleOpt = opt('--settle')
-const USAGE = '使い方: npm run grade -- <drill-….json> <カメラ版.json> [<スマホ版.json>] [オプション]\n　　　または npm run grade -- <スマホ版.json（区間の印のある記録）> [<カメラ版.json>] [オプション]\nオプション: [--set 名前=値] [--grace 秒] [--camera-offset 秒] [--phone-offset 秒] [--items all] [--no-replay] [--thin] [--replay-from jog|start] [--running steps] [--settle 秒] [--out ファイル]'
+const atOpt = opt('--at')
+const speedAll = flag('--speed-all')
+const USAGE = '使い方: npm run grade -- <drill-….json> <カメラ版.json> [<スマホ版.json>] [オプション]\n　　　または npm run grade -- <スマホ版.json（区間の印のある記録）> [<カメラ版.json>] [オプション]\n　　　または npm run grade -- <スマホ版.json> --at "18:06=sitmid,18:09=bouncy" [--speed-all] [--out ファイル]\nオプション: [--set 名前=値] [--grace 秒] [--camera-offset 秒] [--phone-offset 秒] [--items all] [--no-replay] [--thin] [--replay-from jog|start] [--running steps] [--settle 秒] [--out ファイル]'
 if (!args.length) {
   console.error(USAGE)
   process.exit(1)
@@ -84,6 +90,23 @@ const R = await import(pathToFileURL(bundle).href)
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'))
 // 1つ目が Mac の drill の記録か。そうでなければ、全部が走りの記録で、区間はスマホの記録の印から作る
 const first = read(args[0])
+// 腕時計の時刻で区間を決めた記録（--at）：区間の印は使わず、言った時刻で切る
+if (atOpt !== undefined) {
+  if (!R.isPhone(first) || args.length !== 1) {
+    console.error('--at は、スマホ版の記録（rfc-phone-….json）1つだけに付けてください')
+    process.exit(1)
+  }
+  let md
+  try {
+    md = R.atReport(first, atOpt, args[0], { speedAll })
+  } catch (e) {
+    console.error(e.message)
+    process.exit(1)
+  }
+  console.log(md)
+  if (outFile) writeFileSync(outFile, md + '\n')
+  process.exit(0)
+}
 const fromMac = first?.kind === 'treadmill-drill'
 const drillPath = fromMac ? args[0] : null
 const logPaths = fromMac ? args.slice(1) : args

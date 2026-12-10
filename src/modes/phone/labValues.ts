@@ -160,6 +160,11 @@ const inside = (secs: LabSecond[], s: LabSection, skipSec: number) => secs.filte
 export function labBase(secs: LabSecond[], sections: LabSection[]): LabBase | null {
   const n1 = sections.find((s) => s.key === 'normal1')
   const xs = n1 ? inside(secs, n1, Math.min(BASE_SKIP, (n1.end - n1.start) / 2000)) : sections.filter((s) => s.kind === 'normal').flatMap((s) => inside(secs, s, LAB_SETTLE))
+  return labBaseOf(xs, n1 ? `最初のふつう（始めの${Math.round(Math.min(BASE_SKIP, (n1.end - n1.start) / 2000))}秒を除く）` : 'ふつうの区間すべて')
+}
+
+// 選んだ秒から基準を作る（from は何から作ったかの説明。時刻で区間を決めた採点〔atSegments.ts〕からも使う）
+export function labBaseOf(xs: LabSecond[], from: string): LabBase | null {
   if (!xs.length) return null
   const duty = median(xs.map((x) => x.duty))
   const peakG = median(xs.map((x) => x.peakG))
@@ -177,7 +182,7 @@ export function labBase(secs: LabSecond[], sections: LabSection[]): LabBase | nu
     sdC = Math.max(sdOf(dr.map((d, i) => d / sdD - pr[i] / sdP)), 0.5)
   }
   return {
-    from: n1 ? `最初のふつう（始めの${Math.round(Math.min(BASE_SKIP, (n1.end - n1.start) / 2000))}秒を除く）` : 'ふつうの区間すべて',
+    from,
     n: xs.length,
     cadence: median(xs.map((x) => x.cadence)),
     contactMs: median(xs.map((x) => x.contactMs)),
@@ -227,7 +232,7 @@ const valuesOf = (xs: LabSecond[]) => ({
   duty: median(xs.map((x) => x.duty)),
   peakG: median(xs.map((x) => x.peakG)),
 })
-const rowOf = (label: string, kind: string, sec: number, xs: LabSecond[], b: LabBase | null, nearXs: LabSecond[] | null): LabRow => {
+export const labRow = (label: string, kind: string, sec: number, xs: LabSecond[], b: LabBase | null, nearXs: LabSecond[] | null): LabRow => {
   const idx = b ? xs.map((x) => indexOf(x, b)) : []
   const rules = b ? xs.map((x) => ruleOf(x, b)).filter((r): r is boolean => r !== null) : []
   const nv = nearXs && nearXs.length ? valuesOf(nearXs) : null
@@ -263,7 +268,7 @@ export function labRows(secs: LabSecond[], sections: LabSection[], settle = LAB_
       near = [prev, next].filter((x): x is LabSection => !!x).flatMap((x) => (x.key === 'normal1' ? inside(secs, { ...x, start: Math.max(x.start, x.end - 60_000) }, 0) : inside(secs, x, Math.min(settle, (x.end - x.start) / 2000))))
     }
     const label = s.kind === 'gap' ? `${s.name}（${s.after ? nameOf(s.after) : ''}のあと）` : s.after && (s.kind === 'mnormal' || s.key === MOUNT_SIT.key) ? `${s.name}：${nameOf(s.after)}` : s.name
-    return rowOf(label, s.kind, (s.end - s.start) / 1000, xs, base, near)
+    return labRow(label, s.kind, (s.end - s.start) / 1000, xs, base, near)
   })
   // 同じ崩しをまとめる（繰り返した区間の秒を合わせる）。ふつう・戻しは1つにまとめる。自由走は別の行。
   // 付け方の区間（付け直したあとのふつう・腰を落とす）は、付け方が区間ごとに違うのでまとめない
@@ -276,7 +281,7 @@ export function labRows(secs: LabSecond[], sections: LabSection[], settle = LAB_
     const ss = shown.filter((s) => s.kind !== 'mnormal' && s.key !== MOUNT_SIT.key).filter((s) => (k === 'ふつう' ? s.kind !== 'drill' && s.kind !== 'free' : s.key === k))
     const xs = ss.flatMap((s) => (s.key === 'normal1' && base ? inside(secs, s, Math.min(BASE_SKIP, (s.end - s.start) / 2000)) : inside(secs, s, Math.min(settle, (s.end - s.start) / 2000))))
     const label = k === 'ふつう' ? 'ふつう（ふつう・戻しすべて）' : k === 'free' ? nameOf(k) : `${nameOf(k)}（${ss.length}回）`
-    return rowOf(label, k === 'ふつう' ? 'normal' : k === 'free' ? 'free' : 'drill', ss.reduce((a, s) => a + (s.end - s.start) / 1000, 0), xs, base, null)
+    return labRow(label, k === 'ふつう' ? 'normal' : k === 'free' ? 'free' : 'drill', ss.reduce((a, s) => a + (s.end - s.start) / 1000, 0), xs, base, null)
   })
   return { base, rows, groups }
 }
@@ -289,6 +294,38 @@ const sg = (x: number | null, d = 2) => (x === null || !Number.isFinite(x) ? '�
 const df = (x: number | null, b: number | null | undefined, d = 2) => (x === null || b === null || b === undefined ? '—' : `${x - b >= 0 ? '+' : '−'}${Math.abs(x - b).toFixed(d)}`)
 const KIND_NAME: Record<string, string> = { normal: 'ふつう', drill: '崩し', gap: '戻し', speed: '速さを変える', moved: '動かしたあと', free: '自由走', mnormal: '付け直したあと' }
 
+// 表の説明・基準の1行・値の表・基準からの変わりの表（時刻で区間を決めた採点〔atSegments.ts〕からも使う）
+export const labValueNote = (outdoor: boolean, hasSink: boolean) =>
+  `ピッチ・有効接地時間・上下動・ブレーキ・腰の沈み込みは、アプリが記録した1秒ごとの値（直近4秒の窓）。` +
+  `接地の割合（有効接地時間 ÷ 1歩の時間）と上下の加速度の山（重力を含む、1歩ごとのいちばん大きい値の真ん中、g）は、生の値から ${WAIST_SIT.window} 秒の窓で出し直した値（センサーランの腰の iPhone の腰落ち〔WAIST_SIT〕と同じ見方）。` +
+  `${outdoor ? '外の記録なので、GPS の速さ（km/h）も出す。速さが基準から大きく違う区間は、ほかの値も速さで変わっている。' : 'トレッドミル（速さは一定とみなす）の記録。'}` +
+  `${hasSink ? '' : '腰の沈み込みは、2026-11-17 より前の記録にはない。'}`
+
+export const labBaseLine = (base: LabBase, outdoor: boolean) =>
+  `比べる相手（基準）：${base.from}の ${base.n} 秒。ピッチ ${f(base.cadence)} 歩/分・有効接地時間 ${f(base.contactMs, 0)} ms・接地の割合 ${f(base.duty, 3)}・山 ${f(base.peakG, 2)} g・腰の沈み込み ${f(base.sinkCm)} cm・上下動 ${f(base.bounceCm)} cm・ブレーキ ${f(base.brakingMs, 2)} m/s${outdoor ? `・速さ ${f(base.kmh)} km/h` : ''}。` +
+  `見分けの値のばらつき ${base.fixedSd ? `は決めた値（基準の秒が ${WAIST_SIT.sdMinN} より少ない）` : 'はこの走りの基準から'}：接地の割合 ${f(base.sdD * 100)}%・山 ${f(base.sdP * 100)}%・合わせて ${f(base.sdC, 2)}。` +
+  `決まり：見分けの値 ≥ ${WAIST_SIT.line}、または接地の割合 +${WAIST_SIT.dutyPct}% 以上かつ山 ${WAIST_SIT.peakPct}% 以下（WAIST_SIT。記録だけで、声にはしていない）`
+
+export const labValueTable = (rows: LabRow[], outdoor: boolean): string[] => [
+  `| 区間 | 種類 | 長さ | 秒 | ${outdoor ? '速さ km/h | ' : ''}ピッチ 歩/分 | 有効接地時間 ms | 接地の割合 | 山 g | 腰の沈み込み cm | 沈み込みの接地 ms | 上下動 cm | ブレーキ m/s |`,
+  `|---|---|---|---|${outdoor ? '---|' : ''}---|---|---|---|---|---|---|---|`,
+  ...rows.map((r) => `| ${r.label} | ${KIND_NAME[r.kind] ?? r.kind} | ${f(r.sec, 0)}秒 | ${r.n} | ${outdoor ? `${f(r.v.kmh)} | ` : ''}${f(r.v.cadence)} | ${f(r.v.contactMs, 0)} | ${f(r.v.duty, 3)} | ${f(r.v.peakG, 2)} | ${f(r.v.sinkCm)} | ${f(r.v.sinkCt, 0)} | ${f(r.v.bounceCm)} | ${f(r.v.brakingMs, 2)} |`),
+]
+
+// baseOf：行ごとの比べる相手（ふつうは全部の行で同じ基準）。near：r.near と比べる列の見出し（なければ列を出さない）
+export function labChangeTable(title: string, list: LabRow[], baseOf: (i: number) => LabBase | null, outdoor: boolean, near?: string): string[] {
+  const out = [title, '', `| 区間 | 秒 | ${outdoor ? '速さ | ' : ''}接地の割合 | 山 | 見分けの値 | 決まりを満たした秒 | 腰の沈み込み | 有効接地時間 | 上下動 | ブレーキ m/s | ピッチ |${near ? ` ${near}：接地の割合・山・沈み込み |` : ''}`]
+  out.push(`|---|---|${outdoor ? '---|' : ''}---|---|---|---|---|---|---|---|---|${near ? '---|' : ''}`)
+  list.forEach((r, i) => {
+    const base = baseOf(i)
+    const nb = r.near
+    const nc = near ? ` ${nb ? `${pc(r.v.duty, nb.duty)}・${pc(r.v.peakG, nb.peakG)}・${pc(r.v.sinkCm, nb.sinkCm)}` : ''} |` : ''
+    out.push(`| ${r.label} | ${r.n} | ${outdoor ? `${pc(r.v.kmh, base?.kmh)} | ` : ''}${pc(r.v.duty, base?.duty)} | ${pc(r.v.peakG, base?.peakG)} | ${sg(r.index)} | ${r.rule === null ? '—' : `${Math.round(r.rule * 100)}%`} | ${pc(r.v.sinkCm, base?.sinkCm)} | ${pc(r.v.contactMs, base?.contactMs)} | ${pc(r.v.bounceCm, base?.bounceCm)} | ${df(r.v.brakingMs, base?.brakingMs)} | ${pc(r.v.cadence, base?.cadence)} |${nc}`)
+  })
+  out.push('')
+  return out
+}
+
 export function labReport(file: unknown, sections: LabSection[], opts: { settle?: number; title?: string } = {}): string {
   const settle = opts.settle ?? LAB_SETTLE
   const log = unwrap(file)
@@ -300,42 +337,22 @@ export function labReport(file: unknown, sections: LabSection[], opts: { settle?
   const hasSink = secs.some((x) => x.sinkCm !== null)
   p(`## ${opts.title ?? '区間ごとの値（スマホ版。腰の沈み込み・接地・上下の加速度の山・ブレーキ・上下動・ピッチ）'}`)
   p()
-  p(`値は区間の中の1秒の値の真ん中。区間の始めの ${settle} 秒は除いた（\`--settle\`）。` +
-    `ピッチ・有効接地時間・上下動・ブレーキ・腰の沈み込みは、アプリが記録した1秒ごとの値（直近4秒の窓）。` +
-    `接地の割合（有効接地時間 ÷ 1歩の時間）と上下の加速度の山（重力を含む、1歩ごとのいちばん大きい値の真ん中、g）は、生の値から ${WAIST_SIT.window} 秒の窓で出し直した値（センサーランの腰の iPhone の腰落ち〔WAIST_SIT〕と同じ見方）。` +
-    `${outdoor ? '外の記録なので、GPS の速さ（km/h）も出す。速さが基準から大きく違う区間は、ほかの値も速さで変わっている。' : 'トレッドミル（速さは一定とみなす）の記録。'}` +
-    `${hasSink ? '' : '腰の沈み込みは、2026-11-17 より前の記録にはない。'}`)
+  p(`値は区間の中の1秒の値の真ん中。区間の始めの ${settle} 秒は除いた（\`--settle\`）。${labValueNote(outdoor, hasSink)}`)
   p()
   if (!base) {
     p('比べる相手（ふつうの区間）の値がない。')
     p()
   } else {
-    p(`比べる相手（基準）：${base.from}の ${base.n} 秒。ピッチ ${f(base.cadence)} 歩/分・有効接地時間 ${f(base.contactMs, 0)} ms・接地の割合 ${f(base.duty, 3)}・山 ${f(base.peakG, 2)} g・腰の沈み込み ${f(base.sinkCm)} cm・上下動 ${f(base.bounceCm)} cm・ブレーキ ${f(base.brakingMs, 2)} m/s${outdoor ? `・速さ ${f(base.kmh)} km/h` : ''}。` +
-      `見分けの値のばらつき ${base.fixedSd ? `は決めた値（基準の秒が ${WAIST_SIT.sdMinN} より少ない）` : 'はこの走りの基準から'}：接地の割合 ${f(base.sdD * 100)}%・山 ${f(base.sdP * 100)}%・合わせて ${f(base.sdC, 2)}。` +
-      `決まり：見分けの値 ≥ ${WAIST_SIT.line}、または接地の割合 +${WAIST_SIT.dutyPct}% 以上かつ山 ${WAIST_SIT.peakPct}% 以下（WAIST_SIT。記録だけで、声にはしていない）`)
+    p(labBaseLine(base, outdoor))
     p()
   }
   p('### 値（真ん中）')
   p()
-  p(`| 区間 | 種類 | 長さ | 秒 | ${outdoor ? '速さ km/h | ' : ''}ピッチ 歩/分 | 有効接地時間 ms | 接地の割合 | 山 g | 腰の沈み込み cm | 沈み込みの接地 ms | 上下動 cm | ブレーキ m/s |`)
-  p(`|---|---|---|---|${outdoor ? '---|' : ''}---|---|---|---|---|---|---|---|`)
-  for (const r of rows) p(`| ${r.label} | ${KIND_NAME[r.kind] ?? r.kind} | ${f(r.sec, 0)}秒 | ${r.n} | ${outdoor ? `${f(r.v.kmh)} | ` : ''}${f(r.v.cadence)} | ${f(r.v.contactMs, 0)} | ${f(r.v.duty, 3)} | ${f(r.v.peakG, 2)} | ${f(r.v.sinkCm)} | ${f(r.v.sinkCt, 0)} | ${f(r.v.bounceCm)} | ${f(r.v.brakingMs, 2)} |`)
+  out.push(...labValueTable(rows, outdoor))
   p()
-  const changeTable = (title: string, list: LabRow[], withNear: boolean) => {
-    p(title)
-    p()
-    p(`| 区間 | 秒 | ${outdoor ? '速さ | ' : ''}接地の割合 | 山 | 見分けの値 | 決まりを満たした秒 | 腰の沈み込み | 有効接地時間 | 上下動 | ブレーキ m/s | ピッチ |${withNear ? ' 前後のふつうから：接地の割合・山・沈み込み |' : ''}`)
-    p(`|---|---|${outdoor ? '---|' : ''}---|---|---|---|---|---|---|---|---|${withNear ? '---|' : ''}`)
-    for (const r of list) {
-      const nb = r.near
-      const near = withNear ? ` ${nb ? `${pc(r.v.duty, nb.duty)}・${pc(r.v.peakG, nb.peakG)}・${pc(r.v.sinkCm, nb.sinkCm)}` : ''} |` : ''
-      p(`| ${r.label} | ${r.n} | ${outdoor ? `${pc(r.v.kmh, base?.kmh)} | ` : ''}${pc(r.v.duty, base?.duty)} | ${pc(r.v.peakG, base?.peakG)} | ${sg(r.index)} | ${r.rule === null ? '—' : `${Math.round(r.rule * 100)}%`} | ${pc(r.v.sinkCm, base?.sinkCm)} | ${pc(r.v.contactMs, base?.contactMs)} | ${pc(r.v.bounceCm, base?.bounceCm)} | ${df(r.v.brakingMs, base?.brakingMs)} | ${pc(r.v.cadence, base?.cadence)} |${near}`)
-    }
-    p()
-  }
   if (base) {
-    changeTable('### 基準からの変わり（区間ごと）', rows, true)
-    changeTable('### 基準からの変わり（同じ崩しをまとめて）', groups, false)
+    out.push(...labChangeTable('### 基準からの変わり（区間ごと）', rows, () => base, outdoor, '前後のふつうから'))
+    out.push(...labChangeTable('### 基準からの変わり（同じ崩しをまとめて）', groups, () => base, outdoor))
     p('見分けの値：腰落ちで正（接地の割合が増え、山が下がる）、弾むで負。ブレーキは基準との差（m/s）。「前後のふつうから」は、その崩しのすぐ前と後のふつう（戻し）の真ん中からの変わり（外で道や速さが少しずつ変わっても比べられるように）' +
       (sections.some((s) => s.kind === 'mount') ? '。付け方の区間の腰を落とすは、同じ付け方のすぐ前のふつう（付け直したあと）からの変わり' : ''))
     p()
@@ -578,3 +595,6 @@ export function labMount(file: unknown, sections: LabSection[]): LabMountRow[] {
   }
   return out
 }
+
+// 時刻で区間を決めた採点（atSegments.ts）から使う：区間の名前（drill.ts の key から）と、記録の読み方と、真ん中
+export { nameOf as labStepName, unwrap as labLog, median as labMedian }
