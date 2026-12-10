@@ -313,6 +313,48 @@ describe('見る役が自分で決める声（say・hold・score）', () => {
   })
 })
 
+// 一度だけかける声（once。スマホ：付け方がずれた・腰以外）を、onceAt の秒に見る役が出す
+class OnceAnalyzer extends LeadAnalyzer {
+  onceAt: number | null = null
+  second(b: M[], t: number, ctx: SecondContext<Item>) {
+    const out = super.second(b, t, ctx)
+    if (!out) return null
+    return { ...out, once: t === this.onceAt ? { item: 'b' as Item, back: 0 } : undefined }
+  }
+}
+
+describe('一度だけかける声（once）', () => {
+  it('声なしの見守り中に来たら、見守りが終わるのを待たずに見守りをやめて言う', () => {
+    const a = new OnceAnalyzer()
+    const e = new Toy(a)
+    run(e, 0, 400, { a: 0 })
+    expect(e.quiet).toBe(true)
+    const at = Math.floor(e.active) + 5
+    a.onceAt = at
+    const said = run(e, 400, 10, { a: 0 })
+    expect(said).toContain(ITEMS[1].cue)
+    expect(e.quiet).toBe(false)
+    const c = e.cues[e.cues.length - 1]
+    expect(c.item).toBe('b')
+    expect(c.t - at).toBeLessThanOrEqual(1)
+  })
+  it('前の声から CUE.gap あいていなければ、あくまで待ってから言う', () => {
+    const a = new OnceAnalyzer()
+    const e = new Toy(a)
+    run(e, 0, 400, { a: 0 })
+    expect(e.quiet).toBe(true)
+    // 見る役の崩れの声（見守りをやめる）の2秒あとに once が来る
+    const t0 = Math.floor(e.active) + 5
+    a.cueAt = [t0]
+    a.onceAt = t0 + 2
+    run(e, 400, 30, { a: 0 })
+    expect(e.cues.some((c) => c.item === 'a' && c.lead && c.t === t0)).toBe(true)
+    const b = e.cues.find((c) => c.item === 'b')!
+    expect(b).toBeDefined()
+    expect(b.t - t0).toBeGreaterThanOrEqual(CUE.gap)
+  })
+})
+
 describe('1時間の上限（LIMIT.perHour）', () => {
   it('同じ項目の知らせが1時間の枠で上限に達したら、その枠の残りは知らせない。次の枠で数え直す。回数と達した時刻を結果に残す', () => {
     const e = new Toy(new ToyAnalyzer())
