@@ -21,6 +21,14 @@ const MOUNT_TEXT: Record<MountIssue, string> = {
   shifted: '途中でスマホがずれたようです。見つけたところから、判定を止めました。',
 }
 
+// この画面の言葉（触ったところから集める。ほかの言葉はまだ下に散らばっている）
+// 左右差：走り全体で接地がどちらに長めかの向きだけ（side.ts の sideTendency）。大きさ（%）は当てにならないので出さない（params.ts の SIDE_RESULT）
+const TEXT = {
+  sideLabel: '左右差',
+  side: { L: '左の接地が長め', R: '右の接地が長め', none: 'はっきりした左右差は見えませんでした' },
+  sideNote: '左右差は、腰のスマホで見た傾きです。大きさは正しく測れず、ポーチの位置やベルトのゆるみでも変わります。',
+}
+
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 const fmtDate = (ms: number) => {
   const d = new Date(ms)
@@ -124,6 +132,8 @@ export function PhoneResult({ session: s, sessions, onHome }: { session: PhoneSe
         <Stat label="ピッチ" value={cad !== null ? `${Math.round(cad)}` : '—'} note={s.ref ? `基準 ${Math.round(s.ref.cadence)} 歩/分` : '歩/分'} />
         <Stat label="上下動" value={bounce !== null ? bounce.toFixed(1) : '—'} note={s.ref ? `基準 ${s.ref.bounceCm.toFixed(1)} cm` : 'cm'} />
         <Stat label="着地のブレーキ" value={braking !== null ? braking.toFixed(2) : '—'} note={s.ref ? `基準 ${s.ref.brakingMs.toFixed(2)} m/s` : 'm/s'} />
+        {/* 測れた時間が短い・ジャイロがない端末・入れる前の記録では出さない */}
+        {s.side && <Stat label={TEXT.sideLabel} value={TEXT.side[s.side.side ?? 'none']} words />}
         {s.where === 'outdoor' && (
           <Stat label="速さで判定を止めた" value={fmtMinSec(gated)} note={gatedNoGps ? `うち GPS なし ${fmtMinSec(gatedNoGps)}` : s.refSpeed ? `基準 ${(s.refSpeed * 3.6).toFixed(1)} km/h` : undefined} />
         )}
@@ -134,7 +144,10 @@ export function PhoneResult({ session: s, sessions, onHome }: { session: PhoneSe
         />
         <Stat label="知らせた回数" value={`${cues.length}`} note={`声 ${cues.filter((c) => !c.tone).length} · メトロノーム ${cues.filter((c) => c.tone).length}`} />
       </div>
-      <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">上下動とブレーキは、腰のスマホで測った目安です。カメラ版と比べて確かめるまでは、自分の基準との差だけを見てください。</div>
+      <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
+        上下動とブレーキは、腰のスマホで測った目安です。カメラ版と比べて確かめるまでは、自分の基準との差だけを見てください。
+        {s.side && <div>{TEXT.sideNote}</div>}
+      </div>
 
       {/* いつもと違う度合い・走り始めからの変化はたたむ（本人：崩れた時刻より「疲れたら崩れる」で足りる。2026-11-19 結果を短くする） */}
       {s.fatigue && (
@@ -176,12 +189,13 @@ export function PhoneResult({ session: s, sessions, onHome }: { session: PhoneSe
   )
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+// words：値が数字ではなく言葉のとき（数字の字体・大きさにしない）
+function Stat({ label, value, note, words }: { label: string; value: string; note?: string; words?: boolean }) {
   return (
-    <div className="row" style={{ padding: '14px 0', borderBottom: '1px solid var(--line)' }}>
-      <div style={{ fontSize: 14 }}>{label}</div>
+    <div className="row" style={{ padding: '14px 0', borderBottom: '1px solid var(--line)', gap: 12 }}>
+      <div style={{ fontSize: 14, flexShrink: 0 }}>{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span className="num" style={{ fontSize: 22, fontWeight: 600 }}>{value}</span>
+        {words ? <span style={{ fontSize: 15, fontWeight: 600, textAlign: 'right' }}>{value}</span> : <span className="num" style={{ fontSize: 22, fontWeight: 600 }}>{value}</span>}
         {note && <span style={{ fontSize: 12 }} className="muted">{note}</span>}
       </div>
     </div>

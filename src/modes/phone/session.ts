@@ -15,6 +15,7 @@ import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
 import { PHONE, PHONE_SUSTAIN } from './params'
 import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
+import { sideTendency, type SideSecond, type SideTendency } from './side'
 
 // スマホ版の1回の走り：センサーの値を見る役と声かけのしくみに渡し、調整用の記録を取り、走り終わったら結果をまとめる
 // 画面（screens/PhoneLive.tsx）から切り離して、模擬データでテストできるようにしている
@@ -81,6 +82,8 @@ export interface PhoneSession {
   kind?: 'practice' | 'test' | 'drill' // ないのはふつうの走り
   practice?: PracticeResult // ピッチを上げる練習の回の結果
   test?: FormTestResult // フォームのテストの値
+  // 走り全体で接地がどちらに長めか（side.ts の sideTendency。結果の画面に向きだけを出す）。測れた時間が短い・ジャイロがない端末は null。ないのは、入れる前の記録
+  side?: SideTendency | null
 }
 
 // 練習とテストで言わない言葉（しくみがかける、ほめる言葉と声なしの見守りの言葉）
@@ -129,6 +132,8 @@ export class PhoneRun {
   // 身長（cm。端末の中だけ。storage.ts の loadPhoneHeight）。走り始める前に入れる。null なら体格と速さの目安とは比べない。記録には入れない
   heightCm: number | null = null
   private bodyChecked = false
+  // 1秒ごとの左右の値（走ったあとの左右の接地の傾きに使う）。付け方の問題（腰以外・ずれた）が分かったあとの秒は入れない
+  private sideSecs: SideSecond[] = []
 
   // voiced：声にする項目（既定は PHONE_VOICED）。採点で、声にしていない項目も声にしたとして通すときだけ渡す
   constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED) {
@@ -293,6 +298,7 @@ export class PhoneRun {
       const ls = this.analyzer.lastSecond
       const s = ss[this.seen++]
       this.rec.second(t, s, ls?.est ?? null, ls?.mount ?? null, ls?.sink ?? null, ls?.side ?? null)
+      if (ls?.side && !this.analyzer.mount.issue) this.sideSecs.push({ t: s.t, agree: ls.side.agree, effL: ls.side.effL, effR: ls.side.effR })
       // 練習：1秒ごとに、鳴らす・止める・テンポを変えるを決める
       if (this.practice) {
         const p = this.practice.second(s.t, s.cadence, this.analyzer.ref?.cadence ?? null, this.coach.state === 'running')
@@ -365,6 +371,7 @@ export class PhoneRun {
     if (this.kind) session.kind = this.kind
     if (this.practice) session.practice = this.practice.result()
     if (this.kind === 'test') session.test = formTestOf(session.samples, session.mount, this.where)
+    session.side = sideTendency(this.sideSecs)
     log.fatigue = session.fatigue ?? null
     session.logId = log.id
     log.sessionId = session.id
