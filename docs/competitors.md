@@ -107,7 +107,7 @@
 | ピッチ・上下動・接地時間 | ○［2］ | ○ | ○（声はピッチだけ。上下動・接地は測って記録するだけ） |
 | 歩幅・パワー | ○（パワーは外だけ）［2］ | ○ | × |
 | 腰の沈み・左右 | × | △（左右は胸ベルトなどが要る） | △（記録だけ） |
-| 測り方の確からしさ | 手首で測る（推定のしかたと精度は調べ中） | 同左 | 腰で測る（ポーチの揺れで上下動が大きく変わった例がある：付け直しだけで 4.6→7.2cm、2026-10-19） |
+| 測り方の確からしさ（下の「手首と腰」） | ピッチは足のセンサーと誤差 4.1%。接地時間は 19% ずれた。上下動は正解の機器と比べた研究なし | 手首だけの値を正解の機器と比べた研究なし。胸ベルトは検証が厚い | ピッチは足首のセンサーとほぼ同じ（実機2本）。上下動・接地は正解の機器と比べていない。ポーチの揺れで上下動が変わった例（付け直しだけで 4.6→7.2cm、2026-10-19） |
 | 走っている最中の知らせ | 自分で決めた範囲を外れたら通知（ペース・パワー・ピッチ・心拍）［3］。音声フィードバックで主な通知を読み上げられる［4］ | 範囲を外れたら画面のメッセージ（ピッチの範囲もある）［5］ | 声とメトロノーム |
 | 直し方を言葉で言う | ×。Workout Buddy は励まし・記録の更新・ペースや距離の進み具合・走ったあとのまとめだけ［6］ | × | ○（「小さな歩幅で、軽く刻んでください」） |
 | 日本語の声 | Workout Buddy は英語とスペイン語だけ［6］［7］ | 未確認 | ○ |
@@ -118,6 +118,12 @@
 
 - ［1］[Apple newsroom 2026-09-09](https://www.apple.com/newsroom/2026/09/apple-advances-health-and-fitness-capabilities-using-apple-intelligence/)、［2］[Workout views and running metrics（watchOS 27）](https://support.apple.com/guide/watch/workout-views-and-running-metrics-apd1f24d4d35/27/watchos/27)、［3］[ワークアウトのストアのページ](https://apps.apple.com/us/app/workout/id1584215851)・[Create a Custom Workout](https://support.apple.com/guide/watch/create-a-custom-workout-apd66fcd5c5c/27/watchos/27)、［4］[Start a workout](https://support.apple.com/guide/watch/start-a-workout-apdd16e8761a/27/watchos/27)、［5］[Forerunner 165 の Activity Alerts](https://www8.garmin.com/manuals-apac/webhelp/forerunner165series/EN-SG/GUID-4643EFD8-62B6-43C8-941D-81CE31F6E2F1-2545.html)、［6］[Use Workout Buddy（watchOS 27）](https://support.apple.com/guide/watch/use-workout-buddy-apd65c7938e6/27/watchos/27)、［7］[watchOS 27 Feature Availability](https://www.apple.com/watchos/feature-availability/)、［8］[Garmin の発表](https://www.garmin.com/en-US/newsroom/press-release/sports-fitness/run-further-with-forerunner-70-and-forerunner-170-from-garmin/)
 - ［2］［6］の Workout Buddy の言語と言う中身は、司令塔も Apple のページで確かめた（Feature Availability の地域の一覧は、ページの一部を要約で読んだ）
+- **手首と腰（測り方の確からしさ、2026-12-10 調べ）**
+  - 手首と腰を同じ人・同じ正解の機器で比べた研究は見つからなかった。手首だけの上下動・接地時間を正解の機器（モーションキャプチャ・床反力）と比べた査読つきの研究も、Apple・Garmin とも見つからなかった。Apple・Garmin とも計算のしかたは公開していない（Garmin は、全部の項目には胸ベルトか腰の RD Pod が要ると書いている）
+  - Apple Watch Series 7（watchOS 9）と靴ひもの RunScribe の比べ（65人・191本、正解の機器ではない）：平均ピッチ 162.8 対 169.1 歩/分、MAE 6.8、MAPE 4.1%、CCC 0.66。接地時間 254.5 対 318.1 ms、MAE 66.6 ms、MAPE 19.0%、CCC 0.30（表1。司令塔も本文で確かめた）— [Meingast 2025](https://doi.org/10.3390/s25175553)
+  - 胸ベルトは検証が厚い（HRM-Pro のピッチ ICC 0.99、接地時間 ICC 0.83〜0.97 — [Willy 2026](https://doi.org/10.1002/ejsc.70215)）。腰はしっかり固定すれば上下動・接地がよく合う（仙骨の IMU で接地 +9〜+19 ms、100人 — Patoz 2021）が、ウエストに挟む・巻く市販品は大きくずれた例がある（Myotest の接地 34% 短い — Gindre 2016、RunScribe Sacral の上下動は時速15kmで ICC 0.37 — [Ruiz-Malagón 2023](https://doi.org/10.3390/s23052604)）
+  - このアプリの腰スマホ：ピッチは実機2本で1歩の平均時間が足首のセンサーとほぼ同じ（`sim/result-phone-side-real.md`）。上下動・有効接地時間は正解の機器と比べていない。有効接地時間は本当の接地時間ではなく（実機 140〜171 ms、足首 240〜264 ms）、左右差は大きく出すぎる。だから値そのものではなく「走り始めの自分からの変わり」で見ている
+  - 読み：上下動と接地は腰（体幹）が筋がよいが、「腰が手首より正確」と直接示した研究はない。腰の強みは、しっかり付けたときだけ。ピッチは手首でも誤差 4% ほど
 - 確かめていない：Apple Watch の通知が振動か音か、Garmin の声の日本語、時計が同じ通知を何度も鳴らすか
 - 見立て：測る項目は時計のほうが多い。違いは「日本語の声で、何をどう直すかを言い、だんだん減らす」こと。いちばんの心配は Workout Buddy が日本語とフォームの声に広がること。時計では見えない腰の沈みなどを声にするのが強みになる
 
