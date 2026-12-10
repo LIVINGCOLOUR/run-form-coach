@@ -25,7 +25,7 @@ const MOUNT_TEXT: Record<MountIssue, string> = {
 // 左右差：走り全体で接地がどちらに長めかの向きだけ（side.ts の sideTendency）。大きさ（%）は当てにならないので出さない（params.ts の SIDE_RESULT）
 const TEXT = {
   sideLabel: '左右差',
-  side: { L: '左の接地が長め', R: '右の接地が長め', none: 'はっきりした左右差は見えませんでした' },
+  side: { L: '左の接地が長め', R: '右の接地が長め', none: 'ほぼなし' },
   sideNote: '左右差は、腰のスマホで見た傾きです。大きさは正しく測れず、ポーチの位置やベルトのゆるみでも変わります。',
 }
 
