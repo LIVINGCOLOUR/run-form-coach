@@ -16,7 +16,7 @@ import { storageCopy } from '../../sensor/native/bridge'
 import type { SensorHud } from '../../sensor/native/core'
 import { demoDrill, demoRun } from '../simulate'
 import { markCopier } from '../drill'
-import { phoneLogSaver, savePhoneSession } from '../storage'
+import { loadPhoneHeight, phoneLogSaver, savePhoneSession } from '../storage'
 import { LOG_CHUNK } from '../../../core/logChunks'
 import { loadProgress } from '../../../core/storage'
 import { sensors } from '../../sensor/ble'
@@ -113,6 +113,8 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
     let finished = false
     const perf0 = performance.now()
     const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind)
+    // 身長（入れた人だけ。体格と速さの目安との比べに使う。端末の中だけで、記録には入れない）
+    run.heightCm = loadPhoneHeight()
     // 加速度を W3C の向きにそろえる数（iOS のウェブは −1。axes.ts）。模擬データは W3C の向きで作ってあるので 1。記録の印にも残す
     const accSign = sim ? 1 : browserAccSign()
     run.log.motion = { axes: MOTION_AXES, accSign }

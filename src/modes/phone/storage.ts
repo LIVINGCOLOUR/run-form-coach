@@ -3,6 +3,7 @@ import { allRecords, deleteLog, loadLog, loadLogStamps, logChunkReader, PHONE_LO
 import { LogSaver, logPieces, partCount } from '../../core/logChunks'
 import type { UploadPayload } from '../../core/upload/queue'
 import { PHONE_LOG_PATHS, type PhoneLog } from './log'
+import { heightOk } from './bodyCadence'
 import type { PhoneSession, PhoneWhere } from './session'
 
 // スマホ版の結果と調整用の記録。端末の中だけ（IndexedDB）。
@@ -62,6 +63,26 @@ export function loadPhoneWhere(): PhoneWhere {
 export function savePhoneWhere(where: PhoneWhere) {
   try {
     localStorage.setItem(WHERE_KEY, where)
+  } catch {
+    /* 保存できない環境では何もしない */
+  }
+}
+
+// 身長（cm。体格と速さの目安との比べ bodyCadence.ts に使う）。端末の中だけ（localStorage）。記録・送る中身には入れない。
+// 入れていない・範囲の外なら null（比べない）
+const HEIGHT_KEY = 'rfc.phoneHeight'
+export function loadPhoneHeight(): number | null {
+  try {
+    const v = Number(localStorage.getItem(HEIGHT_KEY))
+    return heightOk(v) ? v : null
+  } catch {
+    return null
+  }
+}
+export function savePhoneHeight(cm: number | null) {
+  try {
+    if (heightOk(cm)) localStorage.setItem(HEIGHT_KEY, String(cm))
+    else localStorage.removeItem(HEIGHT_KEY)
   } catch {
     /* 保存できない環境では何もしない */
   }

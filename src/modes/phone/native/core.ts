@@ -31,6 +31,7 @@ export interface NativeStart {
   // いっしょに記録するセンサーの記録の id（テスト用のページ /lab/。ネイティブの SensorEngine が、同じ時計で別の JS の場所に作る）。
   // ウェブの走る画面と同じく、記録の events に sensor:log <id> を書き、結果の session.sensorLogId に入れ、区間の印をセンサーの記録へ写す
   sensorLogId?: string
+  heightCm?: number | null // 身長（cm。入れた人だけ。体格と速さの目安との比べ。記録には入れない）
 }
 
 // 声：言葉と、音声ファイルの id（public/voices/<声>/<id>.m4a。ファイルがない言葉は null で、端末の読み上げで言う）
@@ -91,6 +92,7 @@ export class NativeRun {
     this.sim = o.sim && o.sim > 0 ? o.sim : null
     this.t0 = o.up
     this.run = new PhoneRun({ perfMs: o.up * 1000, epochMs: o.epochMs }, { userAgent: o.userAgent, intervalMs: o.intervalMs ?? null, ...(this.sim ? { sim: this.sim } : {}) }, o.where, o.kind)
+    this.run.heightCm = o.heightCm ?? null
     this.loop = new PhoneLoop(this.run, this.t0)
     this.run.rec.event(this.t0, replay ? 'host:ios-app:replay' : 'host:ios-app')
     // いっしょに記録するセンサー（ウェブの走る画面と同じ書き方・同じ時刻）

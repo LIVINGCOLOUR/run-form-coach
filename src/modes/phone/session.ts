@@ -14,6 +14,7 @@ import { cueText, FreeCoach, lineText } from './free'
 import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
 import { PHONE, PHONE_SUSTAIN } from './params'
+import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
 
 // スマホ版の1回の走り：センサーの値を見る役と声かけのしくみに渡し、調整用の記録を取り、走り終わったら結果をまとめる
 // 画面（screens/PhoneLive.tsx）から切り離して、模擬データでテストできるようにしている
@@ -124,6 +125,9 @@ export class PhoneRun {
   private looseLogged = false
   private speedRefKey: string | null = null
   private lastGate: string | null = null
+  // 身長（cm。端末の中だけ。storage.ts の loadPhoneHeight）。走り始める前に入れる。null なら体格と速さの目安とは比べない。記録には入れない
+  heightCm: number | null = null
+  private bodyChecked = false
 
   // voiced：声にする項目（既定は PHONE_VOICED）。採点で、声にしていない項目も声にしたとして通すときだけ渡す
   constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED) {
@@ -270,6 +274,14 @@ export class PhoneRun {
     if (speedKey !== null && speedKey !== this.speedRefKey) {
       this.speedRefKey = speedKey
       this.rec.event(t, `ref:speed:${a.refSpeed === null ? 'none' : a.refSpeed.toFixed(2)}`)
+    }
+    // 体格と速さの目安との比べ（bodyCadence.ts）：走り始めの基準ができたとき1回だけ。見なかった・言わなかったときも理由を記録に残す。
+    // 練習・テスト・崩しの撮影・答えつきの記録では言わない（ふつうの走りだけ）
+    if (!this.bodyChecked && a.ref) {
+      this.bodyChecked = true
+      const c = bodyCadenceCheck({ heightCm: this.heightCm, base: a.ref.cadence, speedMs: a.speed ? a.refSpeed : undefined, special: this.kind !== null })
+      this.rec.event(t, bodyCheckEvent(c))
+      if (c.result === 'low') ev.push({ type: 'speak', text: PHRASES.phoneCadenceBody })
     }
     if (this.coach.state !== this.lastState) {
       this.lastState = this.coach.state

@@ -171,7 +171,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
 
   func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
     guard let b = message.body as? [String: Any], let cmd = b["cmd"] as? String else { return replyHandler(nil, "bad message") }
-    if cmd != "bt" { selfcheck?.write(["ev": "web", "cmd": cmd, "args": b.filter { !["cmd", "userAgent", "storage"].contains($0.key) }]) }
+    if cmd != "bt" { selfcheck?.write(["ev": "web", "cmd": cmd, "args": b.filter { !["cmd", "userAgent", "storage", "heightCm"].contains($0.key) }]) }
     switch cmd {
     case "start":
       replyHandler(engine.start(b), nil)

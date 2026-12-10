@@ -179,6 +179,13 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     expect(nr.run.log.events.some(([, e]) => e === PHRASES.testStart)).toBe(true)
   })
 
+  it('身長（体格と速さの目安との比べ）は、始める値から走りに渡し、記録には入れない。なければ null', () => {
+    const nr = new NativeRun({ where: 'outdoor', up: UP0, epochMs: EPOCH, userAgent: 'test', heightCm: 168 })
+    expect(nr.run.heightCm).toBe(168)
+    expect(JSON.stringify(nr.run.log)).not.toMatch(/height|168/i)
+    expect(new NativeRun({ where: 'outdoor', up: UP0, epochMs: EPOCH, userAgent: 'test' }).run.heightCm).toBeNull()
+  })
+
   it('記録した書き出しから、生の値を流し直す形にする（印のない前のウェブの記録は、並びと iOS の符号をそろえる。axes.ts）', () => {
     const columns = ['t', 'wallMs', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'state']
     const rows = [[10, 0, 1, 2, 3, 0.1, 0.2, 0.3, 0], [10.01, 0, 1, 2, 3, null, null, null, 0]]

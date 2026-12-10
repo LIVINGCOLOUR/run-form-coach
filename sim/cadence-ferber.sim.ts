@@ -13,6 +13,8 @@ import { it as itAll } from 'vitest'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Run, RULES, bootCoef, cvPredict, firstPerPerson, loadRuns, mean, ols, pearson, quantile, sd } from './cadence-ferber-lib'
+import { bodyCadenceCheck } from '../src/modes/phone/bodyCadence'
+import { CADENCE_BODY } from '../src/modes/phone/params'
 
 const DIR = process.env.FERBER_DIR
 const OUT = process.env.SIM_OUT ?? 'sim/result-cadence-ferber.md'
@@ -202,6 +204,27 @@ function unitCheck(w: (s?: string) => void, rs: Run[], speedOf: Map<Run, number>
   w()
 }
 
+// ⑥ アプリの線（src/modes/phone/params.ts の CADENCE_BODY と bodyCadence.ts をそのまま使う）：年齢を固定し、式そのまま、決めた速さの範囲の人だけ。
+//   結果を見たあとに足した（2026-12-10。線は ⑤ の 5% の分位から先に決め、ここでは言われる人の割合を数えるだけ）
+const A_BANDS: [string, number, number][] = [['〜30歳', 0, 30], ['30〜40歳', 30, 40], ['40〜50歳', 40, 50], ['50歳〜', 50, 999]]
+function appLine(w: (s?: string) => void, one: Run[]) {
+  const C = CADENCE_BODY
+  const res = one.map((r) => ({ r, c: bodyCadenceCheck({ heightCm: r.heightM * 100, base: r.cad, speedMs: r.ms, special: false }) }))
+  const judged = res.filter((x) => x.c.result !== 'skip')
+  const low = (xs: typeof judged) => pct(xs.filter((x) => x.c.result === 'low').length, xs.length)
+  w(`## ⑥ アプリの線（1人1本。params.ts の CADENCE_BODY：年齢 ${C.age} 歳に固定・式そのまま・式より ${C.line}% 以上低い・時速 ${C.minKmh}〜${C.maxKmh}km）`)
+  w()
+  w('結果を見たあとに足した（言われる人の割合を数えるだけ。線は ⑤ の 5% の分位から決めた）。')
+  w()
+  w(`- 速さの範囲の外で見なかった人：${one.length - judged.length}/${one.length}。`)
+  w(`- 言われる人（全体）：${low(judged)}。`)
+  w(`- 身長の帯：${H_BANDS.map((b) => `${b[0]} ${low(judged.filter((x) => inBand(x.r.heightM, b)))}`).join('、')}。`)
+  w(`- 年齢の帯：${A_BANDS.map((b) => `${b[0]} ${low(judged.filter((x) => inBand(x.r.age, b)))}`).join('、')}。`)
+  w(`- 速さの帯：${S_BANDS.map((b) => `${b[0]} ${low(judged.filter((x) => inBand(x.r.kmh, b)))}`).join('、')}。`)
+  w(`- 性別：女 ${low(judged.filter((x) => x.r.sex === 'F'))}、男 ${low(judged.filter((x) => x.r.sex === 'M'))}。`)
+  w()
+}
+
 it('ピッチの基準を Running Injury Clinic のデータ（Ferber 2024）で確かめる', () => {
   const data = loadRuns(DIR!)
   const one = firstPerPerson(data.strict)
@@ -276,6 +299,8 @@ it('ピッチの基準を Running Injury Clinic のデータ（Ferber 2024）で
   w('## ⑤ 走ったあとの知らせに使えるか（先に決めた C1〜C4、1人1本）')
   w()
   verdict(w, one)
+
+  appLine(w, one)
 
   w('## 限り')
   w()

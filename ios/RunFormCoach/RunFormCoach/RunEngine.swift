@@ -147,6 +147,8 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     let epochMs = (Date().timeIntervalSince1970 * 1000).rounded()
     var startArgs: [String: Any] = ["where": where_, "kind": kind, "up": up0, "epochMs": epochMs, "userAgent": ua, "intervalMs": 10]
     if let sim { startArgs["sim"] = sim }
+    // 身長（cm。入れた人だけ。体格と速さの目安との比べ。JS の計算に渡すだけで、記録には入れない）
+    if let h = o["heightCm"] as? Double, h.isFinite { startArgs["heightCm"] = h }
     // いっしょに記録するセンサー（/lab/ を入れたアプリだけ。模擬データのときは使わない。ウェブの走る画面と同じ決め）
     alongId = nil
     if let so = o["sensors"] as? [String: Any], WebHost.showLab, sim == nil, let s = sensors {

@@ -8,7 +8,7 @@ import type { PhoneLog } from '../log'
 import type { Hud } from '../loop'
 import type { SensorHud } from '../../sensor/native/core'
 import type { PhoneKind, PhoneSession, PhoneWhere } from '../session'
-import { phoneLogPayload, savePhoneSession } from '../storage'
+import { loadPhoneHeight, phoneLogPayload, savePhoneSession } from '../storage'
 import { nativeCall, nativeHooks, nativeHost, onNative } from '../../../core/appHost'
 
 // iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中で開いたときの、ウェブの画面とアプリの側のやりとり。
@@ -95,7 +95,8 @@ export function startNativeRun(o: {
       })
   })
   o.finishRef.current = () => void call('stop').catch(() => {})
-  void call('start', { where: o.where, kind: o.kind ?? null, sim: o.sim ?? null, voice: loadSettings().voice, userAgent: navigator.userAgent, ...(o.sensors ? { sensors: o.sensors } : {}) }).catch(() => {})
+  // heightCm：身長（入れた人だけ。体格と速さの目安との比べ。アプリの側の計算には localStorage がないので渡す。記録には入れない）
+  void call('start', { where: o.where, kind: o.kind ?? null, sim: o.sim ?? null, heightCm: loadPhoneHeight(), voice: loadSettings().voice, userAgent: navigator.userAgent, ...(o.sensors ? { sensors: o.sensors } : {}) }).catch(() => {})
   return () => {
     disposed = true
     offHud()
