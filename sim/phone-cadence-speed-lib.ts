@@ -84,7 +84,7 @@ export function loadRun(file: string): Run {
 }
 
 // 記録に残った GPS のならした速さを、そのまま返す（SpeedTrack.at と同じ：最後に使えた点から SPEED.stale 秒より経てば null）
-class LoggedSpeed {
+export class LoggedSpeed {
   private i = -1
   constructor(private rows: GpsRow[]) {}
   at(t: number): number | null {
@@ -111,7 +111,7 @@ export interface Sec {
   gate: SpeedGate | null
   ready: boolean
 }
-class RecAnalyzer extends PhoneAnalyzer {
+export class RecAnalyzer extends PhoneAnalyzer {
   secs: Sec[] = []
   override second(bucket: PhoneMeasure[], t: number, ctx: SecondContext<PhoneItem>): SecondOut<PhoneSample, PhoneItem> | null {
     const out = super.second(bucket, t, ctx)
