@@ -14,7 +14,7 @@ describe('答えつきの記録：付け方の区間', () => {
     expect(p.phases.some((x) => x.kind === 'mount' || x.kind === 'drop')).toBe(false)
   })
 
-  it('あとに続ける：答えつきの区間（最後のふつう）のあと、付け直す6回。いつもどおり・いつもどおり・上へ・横向き・ゆるめる・しっかり。付け直すごとに 立つ → 引き下げる → 走り始める → ふつう（→ 腰を落とす）。自由走には入らず終わる', () => {
+  it('あとに続ける：答えつきの区間（最後のふつう）のあと、付け直す7回。いつもどおり・いつもどおり・上へ・横向き・ゆるめる・腰の後ろ・しっかり。付け直すごとに 立つ → 引き下げる → 走り始める → ふつう（→ 腰を落とす）。自由走には入らず終わる', () => {
     const base = drillPlan({ version: 'lab', extra: false })
     const p = drillPlan({ version: 'lab', extra: false, mount: 'with' })
     const k = p.phases.findIndex((x) => x.kind === 'mount')
@@ -22,10 +22,10 @@ describe('答えつきの記録：付け方の区間', () => {
     expect(p.phases.slice(0, k)).toEqual(base.phases.slice(0, k))
     expect(p.phases[k - 1].mark).toBe('normal2')
     const block = p.phases.slice(k)
-    expect(block.filter((x) => x.kind === 'mount').map((x) => x.mark)).toEqual(['mfix1', 'mfix2', 'mup', 'mside', 'mloose', 'mfix3'])
-    expect(block.filter((x) => x.mark === 'mstill')).toHaveLength(6)
-    expect(block.filter((x) => x.mark === 'mdrop')).toHaveLength(6)
-    expect(block.filter((x) => x.mark === 'mnormal')).toHaveLength(6)
+    expect(block.filter((x) => x.kind === 'mount').map((x) => x.mark)).toEqual(['mfix1', 'mfix2', 'mup', 'mside', 'mloose', 'mback', 'mfix3'])
+    expect(block.filter((x) => x.mark === 'mstill')).toHaveLength(7)
+    expect(block.filter((x) => x.mark === 'mdrop')).toHaveLength(7)
+    expect(block.filter((x) => x.mark === 'mnormal')).toHaveLength(7)
     expect(block.filter((x) => x.mark === 'msit')).toHaveLength(MOUNT_STOPS.filter((m) => m.sit).length)
     // 1つの付け方の並び
     expect(block.slice(0, 5).map((x) => x.kind)).toEqual(['mount', 'still', 'drop', 'start', 'run'])
@@ -50,9 +50,29 @@ describe('答えつきの記録：付け方の区間', () => {
     expect(said(sit.start - MOUNT_TIME.lead)).toEqual([PHRASES.labSitMid])
     // 時刻の順に並んでいる
     p.cues.slice(1).forEach((c, i) => expect(c.at).toBeGreaterThanOrEqual(p.cues[i].at))
-    // 付け方の区間はおよそ 18〜19分
-    expect((p.total - block[0].start) / 60).toBeGreaterThan(17)
-    expect((p.total - block[0].start) / 60).toBeLessThan(20)
+    // 付け方の区間はおよそ 22分（腰の後ろを足して、1つ分 215秒のびた）
+    expect((p.total - block[0].start) / 60).toBeGreaterThan(21)
+    expect((p.total - block[0].start) / 60).toBeLessThan(23)
+  })
+
+  it('腰の後ろ（2026-12-10）：ゆるめるのあと、しっかり戻すの前。止まって付け直す → 立つ → 引き下げる → 走り始める → ふつう → 腰を落とす。印と言葉が合図に入る', () => {
+    for (const mount of ['with', 'only'] as const) {
+      const p = drillPlan({ version: 'lab', extra: false, mount })
+      const stops = p.phases.filter((x) => x.kind === 'mount').map((x) => x.mark)
+      expect(stops.indexOf('mback')).toBe(stops.indexOf('mloose') + 1)
+      expect(stops.indexOf('mfix3')).toBe(stops.indexOf('mback') + 1)
+      expect(stops.at(-1)).toBe('mfix3')
+      const k = p.phases.findIndex((x) => x.mark === 'mback')
+      expect(p.phases.slice(k, k + 6).map((x) => x.mark ?? x.kind)).toEqual(['mback', 'mstill', 'mdrop', 'start', 'mnormal', 'msit'])
+      const back = p.phases[k]
+      expect(back.sec).toBe(MOUNT_TIME.stop + 15)
+      const marks = p.cues.filter((c) => c.mark).map((c) => c.mark)
+      expect(marks).toContain('protocol:mback:start')
+      expect(marks).toContain('protocol:mback:end')
+      expect(p.cues.find((c) => c.mark === 'protocol:mback:start')!.at).toBe(back.start)
+      expect(p.cues.find((c) => c.mark === 'protocol:mback:end')!.at).toBe(back.start + back.sec)
+      expect(p.cues.filter((c) => c.at === back.start && c.say).map((c) => c.say)).toEqual([PHRASES.labMountBack])
+    }
   })
 
   it('付け方だけ：準備・ジャンプ・立つ・走り始める・ふつう4分のあと、すぐ付け直す', () => {

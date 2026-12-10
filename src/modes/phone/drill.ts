@@ -199,7 +199,7 @@ export const LAB_HEAD_STEPS: DrillStep[] = [
 // 腰スマホの付け方のずれ（付け直し・向き・ゆるさ）が値をどれだけ動かすかを、実機で押さえる。仮想実験（Blender の体）のずれの幅の出どころと、答え合わせに使う。
 // 付け方ごとに：止まって付け直す（トレッドミルはベルトの横の台に立つ）→ 10秒じっと立つ（スマホの上向きが、前の付け方から何度変わったか）→
 // ポーチを 2cm 引き下げて放す ×3（ポーチのばねの固有の周波数と減衰）→ 走り始める → ふつう（付け直したあとの値の動き）→ 腰を落とす（中）（付け直したあとの崩れ）。
-// いつもどおりの付け直しは3回（答えつきの記録の始めの付け方を合わせて4回）。わざとのずれは、上へ 3cm（目で見てだいたい）・横向き・ゆるめる。
+// いつもどおりの付け直しは3回（答えつきの記録の始めの付け方を合わせて4回）。わざとのずれは、上へ 3cm（目で見てだいたい）・横向き・ゆるめる・腰の後ろ。
 // 区間の印は protocol:<付け方の key>（止まって付け直す間）・mstill・mdrop・mnormal・msit。付け方の区間のあとは自由走に入らず、そこで終える
 export const MOUNT_TIME = {
   stop: 30, // 止まって付け直す（言葉に約8〜9秒 ＋ 付け直す約20秒）
@@ -218,6 +218,7 @@ export interface MountStop {
   how: string
   intro: PhraseId
   sit: boolean // 付け直したあとに、腰を落とす（中）も走る
+  stopExtra?: number // 止まって付け直す間を、この秒数のばす（言葉が長い・やることが多い付け方）
 }
 const STOP_HOW = '止まって（トレッドミルはベルトの横の台に立つ）、'
 export const MOUNT_STOPS: MountStop[] = [
@@ -226,6 +227,10 @@ export const MOUNT_STOPS: MountStop[] = [
   { key: 'mup', name: '付け直す（上へ 3cm）', how: `${STOP_HOW}スマホを、いつもより 3cm くらい上に付け直す`, intro: 'labMountUp', sit: true },
   { key: 'mside', name: '付け直す（横向き）', how: `${STOP_HOW}スマホを横向きにして付け直す`, intro: 'labMountSide', sit: true },
   { key: 'mloose', name: 'ゆるめる', how: `${STOP_HOW}ベルトをゆるめて、スマホが少し揺れるくらいにする`, intro: 'labMountLoose', sit: true },
+  // 腰の後ろ（2026-12-10 本人の決め。後ろに付ける人が多く、後ろの実機の記録がないため）。スマホはポーチから出さず、ベルトを回すだけ。
+  // 後ろでのスマホの向きは、ベルトを回した結果のまま（上の端は体の右を向く見込み。確かめていない）。
+  // 言葉が約14.5秒と長く、締め直して回すので、止まる間を 15秒のばす（45秒）
+  { key: 'mback', name: '付け直す（腰の後ろ）', how: `${STOP_HOW}ベルトをいつもの強さに締め直し、ベルトを回してポーチを腰の後ろの真ん中にする（スマホはポーチから出さない）`, intro: 'labMountBack', sit: true, stopExtra: 15 },
   { key: 'mfix3', name: '付け直す（いつもどおり、しっかり）', how: `${STOP_HOW}スマホをいつもの場所に、しっかり付け直す`, intro: 'labMountTight', sit: false },
 ]
 // 付け方の区間の中の印（立つ・引き下げる）と、走る区間
@@ -288,7 +293,7 @@ export function labPlan(mount0?: 'with' | 'only', order: LabOrder = 'hip'): { ph
     const M = MOUNT_TIME
     MOUNT_STOPS.forEach((m, k) => {
       const last = k === MOUNT_STOPS.length - 1
-      add({ kind: 'mount', name: m.name, how: m.how, sec: k === 0 ? M.stop + M.firstExtra : M.stop, mark: m.key }, k === 0 ? [PHRASES.labMountBegin, PHRASES[m.intro]] : [PHRASES[m.intro]])
+      add({ kind: 'mount', name: m.name, how: m.how, sec: (k === 0 ? M.stop + M.firstExtra : M.stop) + (m.stopExtra ?? 0), mark: m.key }, k === 0 ? [PHRASES.labMountBegin, PHRASES[m.intro]] : [PHRASES[m.intro]])
       add({ kind: 'still', name: MOUNT_STILL.name, how: MOUNT_STILL.how, sec: M.still, mark: MOUNT_STILL.key }, [PHRASES.drillStill])
       add({ kind: 'drop', name: MOUNT_DROP.name, how: MOUNT_DROP.how, sec: M.drop, mark: MOUNT_DROP.key }, [PHRASES.labDrop])
       add({ kind: 'start', name: '走り始める', how: '手すりを持ってベルトに戻り、さっきと同じ速さで走り始める', sec: M.restart }, [PHRASES.labRestart])
