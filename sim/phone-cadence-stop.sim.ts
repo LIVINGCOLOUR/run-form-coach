@@ -83,7 +83,9 @@ function collect(L: string[]): R[] {
     const base = app.secs.find((s) => s.refSpeed !== null)?.refSpeed ?? null
     const appEv = run.events.filter((e) => e[1] === PHRASES.phoneCadence || e[1].startsWith('tone:on:cadence')).length
     let why: string | null = null
-    if (live.length < MIN_LIVE) why = `基準のあと走った秒 ${live.length}（記録の秒 ${app.secs.length}、使える GPS の点 ${used}）`
+    // シミュレータの模擬の走り（device.sim。12-02 の /lab/ の確かめが誤って Blob に送られた）は本物ではないので使わない（2026-12-10 に見つけて外した）
+    if (J.device?.sim != null) why = `シミュレータの模擬の走り（device.sim ${J.device.sim}）`
+    else if (live.length < MIN_LIVE) why = `基準のあと走った秒 ${live.length}（記録の秒 ${app.secs.length}、使える GPS の点 ${used}）`
     else if (!tm && base === null) why = '基準の速さができない'
     const kind = tm ? (J.where !== 'outdoor' ? 'トレッドミル' : 'drill（トレッドミル。GPS は屋内）') : '外'
     L.push(`| ${stamp} | ${why ? `使わない：${kind}・${why}` : `使う：${kind}${tm ? '（止まる直前だけ）' : ''}`} | ${live.length} | ${judged} | ${tm ? '—' : f1(base ?? NaN)} | ${appEv}／${app.cues.length} |`)
