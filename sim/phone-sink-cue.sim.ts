@@ -19,10 +19,11 @@ import { LAB_SETTLE } from '../src/modes/phone/labValues'
 import { RUNS } from './phone-cadence-speed-lib'
 import { findJump } from '../scripts/treadmill/replay'
 import {
-  MEASURES, M_NAME, RUN_BASE, SUSTAIN, auc, baseOf, judgeable, loadPhone, loadSensorWaist, median, quantile, runBase, runMin, sdOf, secondsOf, valueOf, valuesOf, voices,
+  MEASURES, M_NAME, RUN_BASE, SUSTAIN, auc, baseOf, judgeable, loadPhone, median, quantile, runBase, runMin, sdOf, secondsOf, valueOf, valuesOf, voices,
   type Measure, type Rec, type Sec1,
 } from './phone-sink-cue-lib'
 import type { LabBase } from '../src/modes/phone/labValues'
+import { isSensorRun, readLog } from './phone-contact-cue-lib'
 
 const OUT = process.env.SIM_OUT ?? 'sim/result-phone-sink-cue.md'
 const LAG = WAIST_SIT.window // 区間が終わってからも、窓に崩しの歩が残る秒
@@ -55,7 +56,9 @@ const PLAN = `## 先に決めたこと（数える前に書いた）
 3. **取り違え**：ほかの崩し（猫背・胸を開く・頭・弾む ほか）と戻しの区間（始まり〜終わり ＋${LAG} 秒）で声が 0。
 4. **走りによらない**：1 と 2 が、iPhone（11-09）と Huawei（10-19）の両方で成り立つ（11-09 は 2 回のうち 1 回以上、10-19 は 1 回）。
 - 合格しても「声にしてよい」とは言わない（区間が3つだけ・本人1人・見分けの値は循環）。言えるのは、いまの材料で落ちたか、落ちなかったか。
-- 人ごとの線（4）：/lab/ の自由走と同じ作り方（ふつうの 95% の分位と、腰落ちの真ん中の間の真ん中）で、1本の記録で作った線を、**別の記録**で確かめる（同じ記録で作って確かめた数は、循環として分けて書く）。`
+- 人ごとの線（4）：/lab/ の自由走と同じ作り方（ふつうの 95% の分位と、腰落ちの真ん中の間の真ん中）で、1本の記録で作った線を、**別の記録**で確かめる（同じ記録で作って確かめた数は、循環として分けて書く）。
+
+あとから足したこと（2026-12-10、本人の決め）：センサーランの記録は、腰スマホのモードとは別のものとして、ふつうの走りから外した（外した記録は「0. 使った記録」）。先に決めた合格の線は変えていない。`
 
 const f = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '—')
 const sg = (x: number, d = 1) => (Number.isFinite(x) ? `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(d)}` : '—')
@@ -123,7 +126,7 @@ function normalRun(rec: Rec, gps: boolean, L: string[]): Run | null {
   const speedRef = gps ? rb.speed : null
   const ok = judgeable(secs, rb.end, speedRef)
   const judgedMin = ok.filter(Boolean).length / 60
-  L.push(`| ${rec.name} | ${rec.kind === 'sensor' ? 'センサーランの腰の iPhone・外（速さで止めない）' : `外・${rec.device.includes('Bluefy') ? 'Bluefy' : 'iPhone アプリ'}`} | 走った ${f(runMinTot)} 分、基準の速さ ${speedRef === null ? '—' : `${f(speedRef * 3.6)} km/h`} | ${f(judgedMin)} 分 | — |`)
+  L.push(`| ${rec.name} | 外・${rec.device.includes('Bluefy') ? 'Bluefy' : 'iPhone アプリ'} | 走った ${f(runMinTot)} 分、基準の速さ ${speedRef === null ? '—' : `${f(speedRef * 3.6)} km/h`} | ${f(judgedMin)} 分 | — |`)
   return { name: rec.name, label: rec.name, rec, secs, base: rb.base, from: rb.end, speedRef, ok, normal: secs.map(() => true), sects: [], labelled: false }
 }
 
@@ -142,7 +145,7 @@ function checkLogged(r: Run): string {
     }
     return d.length ? `${a} ${d.length} 秒・差の真ん中 ${f(median(d) * 100, 2)}%・90% ${f(quantile(d, 0.9) * 100, 1)}%` : null
   }
-  const out = r.rec.kind === 'sensor' ? [pairs('wDuty', (s) => s.duty), pairs('wPeak', (s) => s.peakG), pairs('wCad', (s) => s.cad)] : [pairs('cadence', (s) => s.cad), pairs('sinkCm', (s) => s.sink), pairs('bounceCm', (s) => s.bounce)]
+  const out = [pairs('cadence', (s) => s.cad), pairs('sinkCm', (s) => s.sink), pairs('bounceCm', (s) => s.bounce)]
   return `${r.name}：${out.filter(Boolean).join('／') || '比べられる列がない'}`
 }
 
@@ -259,13 +262,13 @@ it('腰スマホの腰落ちを声にできるか', () => {
     const r = normalRun(loadPhone(file), true, L)
     if (r) runs.push(r)
   }
-  for (const file of files.filter((f) => /^rfc-sensor-.*\.json$/.test(f))) {
-    const rec = loadSensorWaist(file)
-    if (!rec) continue
-    const r = normalRun(rec, false, L)
-    if (r) runs.push(r)
-  }
-  L.push('', `- 使わなかった腰スマホの記録：${skipped.join('、')}。センサーランの記録は、腰の生の値（waistRaw）があるものだけ（2026-11-14 18:53 の1本）。`)
+  // センサーランの記録（腰の iPhone の生の値 waistRaw があるもの）は、前はふつうの走りに入れていた。2026-12-10 の本人の決めで外す
+  const sensorRuns = files.filter((f) => /^rfc-sensor-.*\.json$/.test(f)).filter((f) => {
+    const Lg = readLog(f)
+    return isSensorRun(Lg) && Lg.sensors?.waistRaw
+  }).map((f) => f.slice(11, 24))
+  L.push('', `- 使わなかった腰スマホの記録：${skipped.join('、')}。`)
+  L.push(`- 使わなかったセンサーランの記録（腰の iPhone の値つき）：${sensorRuns.join('、') || 'なし'}。2026-12-10 の本人の決め：センサーランの記録は、腰スマホのモードとは別のものとして分ける（記録の phase:sensorRun の印で見分けた）。`)
   L.push('- 答えつきの記録は、崩しの区間の時刻を Mac の drill の記録から取り、スマホの時計とのずれは 0 とした。11-09 はジャンプの合図から跳んだのが見つかるまでの秒（ふつう 0.3〜0.8 秒）を上の表に出した。10-19 は、スマホの記録がジャンプのあとから始まるので確かめていない。')
   L.push('- 付け方の確認（腰以外・ずれた）とスマホの上向きの傾きでは止めていない（アプリより判定する秒が多い）。', '', '通し直した値と、アプリが走ったときに記録した1秒ごとの値の比べ（同じ見る役のはずなので、ほぼ同じなら読み込みが合っている）：', '')
   for (const r of runs) L.push(`- ${checkLogged(r)}`)
@@ -339,8 +342,6 @@ it('腰スマホの腰落ちを声にできるか', () => {
   L.push('', '## 5. いまの WAIST_SIT（センサーランの腰落ち）を、そのまま声にしたら', '', '`WaistSit` をそのまま（基準は走って2分から1分・6〜10分で置き換え、決まりを満たした走りが10秒〔続けて5秒〕で1回）、胸なし・外は GPS の速さで通した waist:sit の回数（ふつうの走りだけ。答えつきの記録は最後の長いふつうより前も走りとして通すが、数えるのは最後の長いふつうの間）。', '')
   L.push('| 記録 | waist:sit | 判定した分（上の項目の見分けの値と同じ秒） |', '|---|---|---|')
   for (const r of normals) L.push(`| ${r.label} | ${waistSitReplay(r)} | ${f(falseOn(r, 'idx', 3).judgedMin, 0)} |`)
-  const s1114 = runs.find((r) => r.rec.kind === 'sensor')
-  if (s1114) L.push('', `- アプリで走ったとき（${s1114.name}、胸あり・速さは足首のセンサー）の記録の waist:sit：${s1114.rec.events.filter(([, t]) => t.startsWith('waist:sit ')).map(([t, x]) => `${f(t, 0)}秒 \`${x}\``).join('、') || 'なし'}（崩しの指示のない走り。本人がわざと崩した時間があったかは記録にない）`)
 
   L.push('', '## 6. 合格した項目と線', '')
   const ok = Object.entries(pass).filter(([, p]) => p.p1 && p.p2 && p.p3 && p.p4)
@@ -358,7 +359,7 @@ it('腰スマホの腰落ちを声にできるか', () => {
     '- 見分けの値と接地の割合・山の線の目安（WAIST_SIT）は、この3区間から置いた。ここで並べた線（接地の割合 +5・8・12% など）も、その数を読んだあとで決めたので、当たりの数は別の証拠にならない（循環）。',
     '- 10-19 は、基準をあとの長いふつうから作った（走ったときのアプリにはできない）。区間の替わり目で走りと見なされない秒が多い（わけは確かめていない）。',
     '- 崩しの区間が短く（15〜26 秒）、窓（6 秒）と続ける秒（5 秒）を引くと、声が出られるのは区間の終わりの数秒だけ。ほかの崩しで声が出なかったのは、そのためかもしれない。',
-    '- ふつうの走りは、外 3 本（11-26・12-03・11-14）とトレッドミル 2 本の長いふつうで、判定した時間は合わせて約1時間。本人1人だけ。ほかの人で天井がどれだけ違うかは分からない。',
+    `- ふつうの走りは、外 ${normals.filter((r) => !r.labelled).length} 本（${normals.filter((r) => !r.labelled).map((r) => r.name).join('・')}）とトレッドミル ${lab.length} 本の長いふつうで、判定した時間は合わせて ${f(normals.reduce((a, r) => a + falseOn(r, 'idx', 3).judgedMin, 0), 0)} 分。本人1人だけ。ほかの人で天井がどれだけ違うかは分からない。センサーランの記録は入れていない（2026-12-10 本人の決め）。`,
     '- 付け方の確認（腰以外・ずれた）とスマホの上向きの傾きで止める秒を入れていない（アプリより判定する秒が多い）。外でわざと腰を落とすと遅くなり、速さの止め（±10%）で判定されない秒が出るはずだが、外の腰落ちの記録がないので数えていない。')
   writeFileSync(OUT, L.join('\n') + '\n')
   console.log(`書いた：${OUT}`)

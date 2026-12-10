@@ -11,7 +11,6 @@ import { PhoneAnalyzer, PHONE_ITEMS, PHONE_SAY, dutyOf, type PhoneItem, type Pho
 import { PHONE, PHONE_LIMITS, PHONE_SUSTAIN } from '../src/modes/phone/params'
 import type { PhoneMeasure } from '../src/modes/phone/signal'
 import type { SpeedTrack } from '../src/modes/phone/speed'
-import { currentSensorWaist } from '../src/modes/phone/axes'
 import { decodeBlock } from '../src/modes/sensor/log'
 import { StepDetector } from '../src/modes/sensor/contact'
 import { RUNS, LoggedSpeed, mean, quantile, type GpsRow } from './phone-cadence-speed-lib'
@@ -230,20 +229,13 @@ export function ankleSteps(L: { sensors?: { nodes?: { place: string; name?: stri
   return out
 }
 
-// 腰のスマホと両足首がそろった走り：rfc-phone-<stamp> と rfc-sensor-<stamp>（同じ名前）、またはセンサーランの腰の生の値（waistRaw）
+// 腰のスマホと両足首がそろった走り：rfc-phone-<stamp> と rfc-sensor-<stamp>（同じ名前）
 export interface PairRun { name: string; where: string; ms: PhoneMeasure[]; ankle: AStep[]; sections: Section[] }
 export function readLog(file: string) {
   const j = JSON.parse(readFileSync(join(RUNS, file), 'utf8'))
   return j.log ?? j
 }
-export function sensorWaist(L: { sensors?: Record<string, unknown>; events?: [number, string][] }): PhoneMeasure[] {
-  const { sensors } = currentSensorWaist(L.sensors as never, L.events) as { sensors: { waistRaw?: (number | null)[][]; waistRawCols?: string[] } }
-  const rows = sensors.waistRaw ?? []
-  const cols = sensors.waistRawCols ?? []
-  const ix = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map((n) => cols.indexOf(n))
-  const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
-  return rows.filter((r) => ix.slice(0, 4).every((i) => num(r[i]))).map((r) => ({
-    t: r[ix[0]] as number, ax: r[ix[1]] as number, ay: r[ix[2]] as number, az: r[ix[3]] as number,
-    ...(ix.slice(4).every((i) => i >= 0 && num(r[i])) ? { gx: r[ix[4]] as number, gy: r[ix[5]] as number, gz: r[ix[6]] as number } : {}),
-  })).sort((a, b) => a.t - b.t)
-}
+// センサーランの記録か：走り始めに phase:sensorRun の印がある（sensor/screens/SensorLive.tsx・sensor/native/core.ts が書く。
+//   カメラ版・腰スマホといっしょに付けたセンサーの記録には付かない）。
+//   2026-12-10 本人の決め：センサーランの記録は、腰スマホのモードのことを決めるのに使わない（別のものとして分ける）
+export const isSensorRun = (L: { events?: [number, string][] }) => (L.events ?? []).some(([, x]) => x === 'phase:sensorRun')

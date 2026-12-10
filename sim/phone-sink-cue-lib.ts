@@ -7,13 +7,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CUE } from '../src/core/params'
-import { currentSensorWaist } from '../src/modes/phone/axes'
 import { labBaseOf, type LabBase, type LabSecond } from '../src/modes/phone/labValues'
 import { FREE, SPEED } from '../src/modes/phone/params'
 import type { PhoneMeasure } from '../src/modes/phone/signal'
 import { appSecs } from './form-phone'
 import { LoggedSpeed, RUNS, loadRun } from './phone-cadence-speed-lib'
-import { rawOf } from './sway-band'
 
 export const SUSTAIN = 5 // 線の外に続く秒（ピッチの声の PHONE_SUSTAIN と同じ）
 export const RUN_BASE = { from: 60, to: 240 } // ふつうの走りの基準：走った時間のこの間（秒）。走り始めの1分は落ち着かない（FREE.baseSkip）
@@ -32,7 +30,7 @@ export interface Sec1 {
 }
 
 // 記録の読み込み：生の値・時計・GPS
-export interface Rec { name: string; kind: 'phone' | 'sensor'; where: string; device: string; ms: PhoneMeasure[]; toWall: (t: number) => number; speedAt: ((t: number) => number | null) | null; events: [number, string][]; logged: Record<string, number | null>[] }
+export interface Rec { name: string; kind: 'phone'; where: string; device: string; ms: PhoneMeasure[]; toWall: (t: number) => number; speedAt: ((t: number) => number | null) | null; events: [number, string][]; logged: Record<string, number | null>[] }
 
 export function loadPhone(file: string): Rec {
   const run = loadRun(file)
@@ -45,19 +43,6 @@ export function loadPhone(file: string): Rec {
     name: file.slice(10, 23), kind: 'phone', where: L.where, device: L.device?.userAgent ?? '', ms: run.ms,
     toWall: (t) => c.epochMs + t * 1000 - c.perfMs, speedAt: run.gps.some((g) => g.used) ? (t) => sp.at(t) : null, events: run.events, logged,
   }
-}
-
-// センサーランの腰の iPhone（生の値 waistRaw がある記録だけ）。GPS は1秒ごとの最後の値だけなので、ならした速さは作れない（速さでは止めない）
-export function loadSensorWaist(file: string): Rec | null {
-  const J = JSON.parse(readFileSync(join(RUNS, file), 'utf8'))
-  const L = J.log ?? J
-  if (!L.sensors) return null
-  const s = currentSensorWaist(L.sensors, L.events).sensors as { waistRaw?: (number | null)[][]; waistRawCols?: string[]; secCols?: string[]; sec?: (number | null)[][] }
-  if (!s.waistRaw || !s.waistRawCols || s.waistRaw.length < 1000) return null
-  const c = L.clock
-  const sc = s.secCols ?? []
-  const logged = (s.sec ?? []).map((r) => Object.fromEntries(sc.map((k, i) => [k, r[i] ?? null])))
-  return { name: file.slice(11, 24), kind: 'sensor', where: 'outdoor', device: 'iPhone（センサーラン）', ms: rawOf(s.waistRaw, s.waistRawCols), toWall: (t) => c.epochMs + t * 1000 - c.perfMs, speedAt: null, events: L.events ?? [], logged }
 }
 
 export function secondsOf(r: Rec, gps: boolean): Sec1[] {

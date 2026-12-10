@@ -13,7 +13,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PHONE, PHONE_REF, PHONE_SUSTAIN, SPEED } from '../src/modes/phone/params'
 import { RUNS, listOutdoor, loadRun, mean, ols, sd } from './phone-cadence-speed-lib'
-import { ankleSteps, contactSeries, corr, drillSections, labSections, median, readLog, replayContact, replayCue, sensorWaist, type AStep, type CSec, type Section } from './phone-contact-cue-lib'
+import { ankleSteps, contactSeries, corr, drillSections, isSensorRun, labSections, median, readLog, replayContact, replayCue, type AStep, type CSec, type Section } from './phone-contact-cue-lib'
 
 const OUT = process.env.SIM_OUT ?? 'sim/result-phone-contact-cue.md'
 const LINES = [10, 15, 20, 25]
@@ -40,11 +40,12 @@ const PLAN = `## 先に決めたこと（数を出す前に書いた）
 - 線（走り始めの自分からの接地の割合の増え）：${LINES.join('・')}%。声のしくみはアプリのまま（6秒の平均、1秒ごとの値が線の外に ${PHONE_SUSTAIN} 秒続いたら、前の声から12秒・同じ項目は30秒あける、声なしの見守りなど）。声にする項目はピッチと接地（ピッチが線より下がった秒は接地を判定しない）。
 - **① 合格**：足首とそろった走りそれぞれで、60秒の窓の「接地の割合：スマホ と 足首」の相関が 0.5 以上、「有効接地時間（スマホ）と 足首の接地時間」の相関が 0.5 以上、窓から次の窓への変化どうしの相関が 0.3 以上。足首の窓どうしのばらつきが、偶然のぶれ（1歩ずつのばらつき ÷ √歩数）の2倍に届かない走りは「判定できない」。わざと崩した区間のうち、足首の接地時間が前の ${PRE} 秒から 5% 以上変わった区間の 80% 以上で、スマホの接地の割合が同じ向きに動く（そういう区間が4つ未満なら「数が足りない」）。
 - **② 合格**：腰スマホのモードの記録のふつうの走り（外は GPS の速さで止める、トレッドミルは止めない）で、接地の声が合わせて 10 分あたり 0.1 回以下、かつどの走りも 0.5 回以下（sim/result-blender-mount-shift.md の (c) と同じ線）。センサーランの腰の記録（GPS の速さが作り直せない）は参考に並べ、合否に入れない。
+- **あとから足したこと（2026-12-10、本人の決め）**：センサーランの記録は、腰スマホのモードとは別のものとして、① の足首との比べからも ② の参考からも外した（外した記録は「0. 使った記録」）。先に決めた合格の線は変えていない。
 - **③ 合格**：ふつうの走りの1秒ごとの接地の割合に、作った崩れ（× (1 + X/100)、${BLOCK}秒、${EVERY}秒ごと。基準が決まったあとの秒だけ）を掛けて通し、X が線 +5 以上の崩れの区間で、どの走りでも 90% 以上で声が出る。わざとの区間（/lab/・drill）は数が少なく、正解は 11-09 の足首だけなので、合否に入れずに並べる。
 - **④ 合格**：外の走りそれぞれで、30秒の窓の接地の割合の速さへの傾き（% ÷ %）× 速さで止める幅（±${SPEED.band * 100}%）の大きさが、線の 1/3 以下。
 - **推し**：①〜④ をすべて通った線のうち、いちばん低い線。どれかが通らなければ「まだ声にしない」。`
 
-interface PR { name: string; kind: 'outdoor' | 'treadmill' | 'sensor'; secs: CSec[]; refLaterAt: number | null; sections: Section[] }
+interface PR { name: string; kind: 'outdoor' | 'treadmill'; secs: CSec[]; refLaterAt: number | null; sections: Section[] }
 // tRaw がふつうの走りか（区間がなければ全部ふつう）
 const normalAt = (r: PR, t: number) => {
   if (!r.sections.length) return true
@@ -67,6 +68,8 @@ function drillFor(file: string, ms: { t: number }[]): Section[] {
 
 // 模擬の走り（iPhone アプリの模擬データ。記録の device.sim がある）は本物の走りではないので使わない
 const SIMS: string[] = []
+// センサーランの記録（2026-12-10 本人の決め：腰スマホのモードとは別なので使わない）。記録の phase:sensorRun の印で見分ける（lib の isSensorRun）
+const SENSOR_RUNS = new Set<string>()
 const isSim = (file: string) => {
   const d = readLog(file).device
   if (d?.sim === undefined || d?.sim === null) return false
@@ -86,13 +89,10 @@ function collect(L: string[]): PR[] {
     const lab = labSections(run.events)
     out.push({ name: run.name, kind: gps ? 'outdoor' : 'treadmill', secs, refLaterAt, sections: lab.length ? lab : drillFor(file, run.ms) })
   }
+  // センサーランの腰の iPhone の値（waistRaw）がある記録は、前は外の走りとして並べていた。いまは外す（外したことを結果に書く）
   for (const file of readdirSync(RUNS).filter((x) => /^rfc-sensor-.*\.json$/.test(x)).sort()) {
-    if (isSim(file)) continue
     const Lg = readLog(file)
-    const ms = Lg.sensors?.waistRaw ? sensorWaist(Lg) : []
-    if (ms.length < 50 * 600) continue
-    const { secs, refLaterAt } = replayContact(ms, null)
-    out.push({ name: `${file.slice(11, 24)}（センサーランの腰）`, kind: 'sensor', secs, refLaterAt, sections: [] })
+    if (isSensorRun(Lg) && Lg.sensors?.waistRaw) SENSOR_RUNS.add(file.slice(11, 24))
   }
   L.push('## 0. 使った記録', '', '| 記録 | 種類 | 基準のあと走った秒 | うちふつうの走り | 接地を判定した秒（ふつう） | わざとの区間 | 作り直した接地の値とアプリの値が違った秒 |', '|---|---|---|---|---|---|---|')
   const used = out.filter((r) => afterReady(r).length >= 60)
@@ -103,8 +103,9 @@ function collect(L: string[]): PR[] {
     const bad = r.secs.filter((s, i) => (c[i] === undefined) !== (s.values.contact === undefined) || (c[i] !== undefined && Math.abs(c[i]! - s.values.contact!) > 1e-9)).length
     const judged = nn.filter((s) => c[r.secs.indexOf(s)] !== undefined).length
     const kinds = r.sections.filter((s) => s.kind === 'drill').map((s) => s.name)
-    L.push(`| ${r.name} | ${r.kind === 'outdoor' ? '外' : r.kind === 'sensor' ? '外（速さで止めない）' : 'トレッドミル'} | ${a.length} | ${nn.length} | ${pc(judged, nn.length)} | ${kinds.length ? kinds.join('・') : '—'} | ${bad} |`)
+    L.push(`| ${r.name} | ${r.kind === 'outdoor' ? '外' : 'トレッドミル'} | ${a.length} | ${nn.length} | ${pc(judged, nn.length)} | ${kinds.length ? kinds.join('・') : '—'} | ${bad} |`)
   }
+  L.push('', `**使わなかったセンサーランの記録**（2026-12-10 本人の決め：センサーランの記録は、腰スマホのモードとは別のものとして分ける。① の足首との比べと ② の参考から外した）：${[...SENSOR_RUNS].sort().join('、') || 'なし'}。`)
   L.push('', `**使わなかった模擬の走り**（iPhone アプリの模擬データで、本物の走りではない）：${SIMS.length ? SIMS.join('、') : 'なし'}。`, '', `使わなかった記録：腰の生の値が2分より短い・基準のあと走った秒が60より少ない記録（${out.length - used.length}本を含む）。トレッドミルのうち drill・/lab/ の記録は、区間の印の「ふつう」だけをふつうの走りと数える（わざと崩した区間・戻す区間のあと ${GUARD} 秒も除く）。`, '')
   return used
 }
@@ -134,12 +135,14 @@ function q1(L: string[]): { pass: boolean | null; note: string } {
     if (!['左足首', '右足首'].every((p) => nodes.some((n) => n.place === p && n.name))) continue
     const stamp = file.slice(11, 24)
     if (isSim(file)) continue
+    if (isSensorRun(Lg)) continue // センサーランは使わない（2026-12-10 本人の決め）
+    // 腰スマホのモードの記録（同じ名前の rfc-phone-）がそろったものだけ
     const pf = readdirSync(RUNS).find((x) => x.startsWith(`rfc-phone-${stamp}_`) && !isSim(x) && loadRun(x).ms.length > 50 * 600)
-    const ms = Lg.sensors?.waistRaw ? sensorWaist(Lg) : pf ? loadRun(pf).ms : []
+    if (!pf) continue
+    const ms = loadRun(pf).ms
     const A = ankleSteps(Lg)
     if (ms.length < 50 * 600 || A.length < 200) continue
-    const sections = pf ? drillFor(pf, ms) : []
-    pairs.push({ name: `${stamp}（${pf ? 'トレッドミル、腰スマホのモード' : '外、センサーランの腰'}）`, secs: replayContact(ms, null).secs, A, sections })
+    pairs.push({ name: `${stamp}（トレッドミル、腰スマホのモード）`, secs: replayContact(ms, null).secs, A, sections: drillFor(pf, ms) })
   }
   L.push(`使った走り：${pairs.map((p) => p.name).join('、')}。足首の値も推定（sensor/contact.ts）で、本当の値（床反力）ではない。スマホの有効接地時間は決め方が違う別物なので、大きさではなく動きを比べる。`, '')
   L.push('| 走り | 窓 | 窓の数 | 足首の接地時間 窓どうしのばらつき／偶然のぶれ（%） | 相関：接地の割合（スマホ・足首） | 有効接地時間・足首の接地時間 | ならした有効接地時間・足首 | 1歩の時間（スマホ）・足首の接地時間（ピッチだけで分かる分） | 1歩の時間を除いた相関：有効接地時間／ならした値 | 足首の接地の割合 窓どうしのばらつき（%） | 変化どうしの相関：割合／時間 | 傾き：スマホの割合 ÷ 足首の割合（%/%） |', '|---|---|---|---|---|---|---|---|---|---|---|---|')
@@ -208,12 +211,15 @@ function q2(L: string[], runs: PR[]): Map<number, boolean> {
       const n = voicesIn(r, out.contact, (t) => normalAt(r, t)).length
       if (l === 15) cad = voicesIn(r, out.cadence, (t) => normalAt(r, t)).length
       cells.push(`${n}（${f1((n / min) * 10, 2)}）`)
-      if (r.kind !== 'sensor') { const x = tot.get(l)!; x.n += n; x.min += min; x.worst = Math.max(x.worst, (n / min) * 10) }
+      const x = tot.get(l)!
+      x.n += n
+      x.min += min
+      x.worst = Math.max(x.worst, (n / min) * 10)
     }
     const c0 = contactSeries(r.secs)
     const vs = r.secs.map((s, i) => (normalAt(r, s.tRaw) ? c0[i] : undefined)).filter((x): x is number => x !== undefined).sort((a, b) => a - b)
     const q = (p: number) => vs[Math.min(vs.length - 1, Math.floor(p * vs.length))]
-    L.push(`| ${r.name} | ${r.kind === 'outdoor' ? '外' : r.kind === 'sensor' ? '外（参考）' : 'トレッドミル'} | ${f1(min)} | ${cells.join(' | ')} | ${sg(q(0.5))}／${sg(q(0.99))}／${sg(vs[vs.length - 1])} | ${cad} |`)
+    L.push(`| ${r.name} | ${r.kind === 'outdoor' ? '外' : 'トレッドミル'} | ${f1(min)} | ${cells.join(' | ')} | ${sg(q(0.5))}／${sg(q(0.99))}／${sg(vs[vs.length - 1])} | ${cad} |`)
   }
   const pass = new Map<number, boolean>()
   L.push('')
@@ -247,7 +253,7 @@ function q3(L: string[], runs: PR[]): Map<number, boolean> {
   }
   L.push('', `### 作った崩れ（ふつうの走りの接地の割合に掛けた。作りもの）`, '', `基準が決まったあと（5〜12分の基準に置き換えた走りは置き換えた30秒後、12分より短い走りは基準ができた60秒後）から、${EVERY}秒ごとに${BLOCK}秒、ふつうの走りの秒だけに掛けた。各欄：声が出た区間／区間（始まりから最初の声までの秒の中央値）。`, '', `| 記録 | 崩れ | ${LINES.map((l) => `線 ${l}%`).join(' | ')} |`, `|---|---|${LINES.map(() => '---|').join('')}`)
   const ok = new Map(LINES.map((l) => [l, true]))
-  for (const r of runs.filter((x) => x.kind !== 'sensor')) {
+  for (const r of runs) {
     const ready = afterReady(r)
     const last = r.secs[r.secs.length - 1].t
     const start = last > PHONE_REF.laterTo ? (r.refLaterAt ?? PHONE_REF.laterTo) + 30 : ready[0].t + 60
@@ -313,7 +319,7 @@ it('腰スマホの接地の声', () => {
     '', `- 推し（先に決めた決め方）：${passLines.length ? `線 ${passLines[0]}%` : 'まだ声にしない（すべてを通った線がない）'}`, `- ①：${r1.note}`, '']
   L.splice(sumAt, 0, ...sum)
   L.push('## 限り（この実験で言えないこと）', '',
-    '- 記録はすべて本人1人。足首とそろった走りは2本、外の走りは2本（本人の楽な走りだけ。速さの幅は ④ の表）。',
+    '- 記録はすべて本人1人。足首とそろった走りは1本（11-09 のトレッドミル。センサーランの外の1本は 2026-12-10 の本人の決めで外した）、外の走りは2本（本人の楽な走りだけ。速さの幅は ④ の表）。',
     '- 足首の接地時間も推定（StepDetector）で、本当の値（床反力・速いカメラ）ではない。① の「合わない」は、スマホ・足首のどちらが外れているかを分けられない。',
     '- ③ の作った崩れは、スマホの接地の割合が本当の接地と同じだけ動く（傾き 1）と仮定して掛けたもの。① でその仮定は確かめられていないので、③ の合格は「しくみの決め方（窓・5秒続く・6秒の平均）が線を越えた値を拾えるか」だけを言う。',
     `- わざとの区間は 15〜30 秒と短く、しくみが声を出すには、窓の平均（6秒）・線の外に ${PHONE_SUSTAIN} 秒・form の ${PHONE.formHold} 秒（直近の値のいちばん小さい値）が要る。区間が短いせいで声が出なかった区間がある見込み（区間の中のいちばん大きい値の列で見る）。`,
