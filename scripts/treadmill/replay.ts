@@ -58,7 +58,7 @@ export const ALIASES: Record<string, string> = {
   window: 'CUE.window', // 声をかける窓（秒）
   cadence: 'PHONE_LIMITS.cadence.cue', // スマホ：ピッチの下がり（%）
   bounce: 'PHONE_LIMITS.bounce.cue', // スマホ：上下動の増え（%）。いまは声にしない（--items all で声にしたとして通す）
-  contact: 'PHONE_LIMITS.contact.cue', // スマホ：接地の割合の増え（%）。いまは声にしない（--items all で声にしたとして通す）
+  contact: 'PHONE_LIMITS.contact.cue', // スマホ：接地の割合の増え（%）。「腰が沈んでいる」と言う試し（2026-12-10 から声にする）
   braking: 'PHONE_LIMITS.braking.cue', // スマホ：ブレーキ（声にしない）
 }
 

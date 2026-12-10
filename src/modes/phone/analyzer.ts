@@ -43,7 +43,7 @@ export interface PhoneSample {
 // 崩れたとき・付け方がおかしいときの言葉
 export const PHONE_CUE: Record<PhoneItem, string> = {
   cadence: PHRASES.phoneCadence,
-  contact: PHRASES.phoneContact,
+  contact: PHRASES.phoneSink, // 腰の沈みと接地が長いのを見分けられないので、腰が沈んでいると言う（2026-12-10 本人の決め。params.ts の PHONE_LIMITS.contact）
   bounce: PHRASES.phoneBounce,
   braking: PHRASES.phoneBraking,
   mount: PHRASES.phoneMount,
@@ -67,8 +67,8 @@ const NEVER = { full: 0, zero: 1, cue: 1 }
 // ピッチを先にするのは、ピッチを変えると上下動・ブレーキもまとめて変わるため（Heiderscheit 2011。接地の割合は ±10% でだけ
 // 少し変わり、ピッチを下げると研究ではむしろ少し減った）。接地は上下動より先
 // （上下動は付け方で値が大きく変わり、外れやすい。2026-10-19 の記録で、付け直しただけで 4.6cm → 7.2cm）。
-// いま声にするのはピッチだけ（session.ts の PHONE_VOICED）。接地・上下動は仮の線で測って記録するだけで、
-// 腰の iPhone の記録が3本そろって線を決め直したら声にする（この並びはそのときの優先順）。ブレーキは測るだけで声にしない
+// いま声にするのはピッチと接地（session.ts の PHONE_VOICED。接地は「腰が沈んでいる」と言う試し。2026-12-10 本人の決め）。
+// 上下動は仮の線で測って記録するだけ（声にするときは、この並びの優先順）。ブレーキは測るだけで声にしない
 export const PHONE_ITEMS: ItemSpec<PhoneItem>[] = [
   { key: 'cadence', limits: PHONE_LIMITS.cadence, cue: PHONE_CUE.cadence, tone: true },
   { key: 'contact', limits: PHONE_LIMITS.contact, cue: PHONE_CUE.contact },

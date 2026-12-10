@@ -29,17 +29,18 @@ import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
 //   state が ended なら終える
 //   終えるとき：run.finish() → 結果（短すぎれば null）と記録
 
-// 声にする項目：ピッチだけ（docs/phone-spec.md 機能2・6）。線は params.ts の PHONE_LIMITS。
-// 接地の割合・上下動は、測って記録し、結果の画面に出すだけ（PHONE_MEASURED）。仮の線（PHONE_LIMITS.contact・bounce）は
-// 実機の記録がそろうまで声にしない（本人の決め 2026-11-07）：どちらの線も Huawei の1本（崩しは1区間）だけから置いたもので、
-// 接地は、増えたら悪いという研究の根拠もない（Lussiana 2019 は人と人の比べで、同じ人の中で増えたときのことは調べていない。docs/research/phone-methods.md）。腰の iPhone の記録が3本以上
-// （ふつうの走りと、わざと腰を落とす・弾む区間）そろって線を決め直したら、PHONE_VOICED に足す。採点（npm run grade -- … --items all）では、
+// 声にする項目：ピッチと接地（docs/phone-spec.md 機能2・6）。線は params.ts の PHONE_LIMITS。
+// 接地（接地の割合の増え）は「腰が沈んでいる」と言う試し（2026-12-10 本人の決め。腰のスマホでは腰の沈みと接地が長いのを見分けられないので、
+// 言い切ってよい）。線・根拠・限りは params.ts の PHONE_LIMITS.contact。ピッチが線より下がっている秒は接地を判定しない（analyzer.ts）。
+// ふつうの走り（外・トレッドミル）と崩しの撮影（drill の version 'lab' 以外）で声にする。練習・テスト・答えつきの記録（/lab/）は、下の quiet で声にしない。
+// 上下動は、測って記録し、結果の画面に出すだけ（PHONE_MEASURED）。仮の線（PHONE_LIMITS.bounce）は
+// 実機の記録がそろうまで声にしない（本人の決め 2026-11-07）：Huawei の1本（崩しは1区間）だけから置いたもの。採点（npm run grade -- … --items all）では、
 // 声にしたとして通して「声が出たはずか」を確かめられる。
 // ブレーキは、前と後ろの見分けの仮定を確かめるまで声にしない。声にしない項目は、大きく崩れても声をかけない（しくみの muteOthers）。
 // 付け方の確認の声（mount・place）は、見る役の「一度だけかける声」なので、これとは別にかかる。ゆるい（loose）は記録だけで声にしない
-export const PHONE_VOICED: PhoneItem[] = ['cadence']
-// 仮の線で測るが、声にしない項目（上の3本の条件がそろったら声にする候補）
-export const PHONE_MEASURED: PhoneItem[] = ['contact', 'bounce']
+export const PHONE_VOICED: PhoneItem[] = ['cadence', 'contact']
+// 仮の線で測るが、声にしない項目（実機の記録がそろったら声にする候補）
+export const PHONE_MEASURED: PhoneItem[] = ['bounce']
 
 // フォームの崩れの声（崩しの撮影で、区間に入ってすぐは出さない声）。採点で声にしたとして通すときのために、声にしない項目の言葉も入れる
 const FORM_CUES = new Set<string>([...PHONE_VOICED, ...PHONE_MEASURED].map((k) => PHONE_CUE[k]))
@@ -247,7 +248,7 @@ export class PhoneRun {
           this.held = this.held.filter((h) => !(h.e.type === 'tone' && h.e.item === e.item))
           continue
         }
-        // フォームの崩れの声（いまはピッチだけ。採点で声にしたとして通す接地・上下動も）とメトロノームは、走る区間に入って DRILL_SETTLE 秒たってから
+        // フォームの崩れの声（ピッチ・接地。採点で声にしたとして通す上下動も）とメトロノームは、走る区間に入って DRILL_SETTLE 秒たってから
         // （しくみの窓は休みをまたぐので、前の区間の値で次の区間の始めに言わないように）。それより前に来たものは捨てる
         const at = this.drill.at(t)
         const pitch = (e.type === 'tone' && e.on) || (e.type === 'speak' && FORM_CUES.has(e.text))
