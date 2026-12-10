@@ -187,7 +187,7 @@ export class CueEngine<M, S, K extends string> {
   //   鳴らしている音も止める。窓の平均だけで決めると、判定を止めた直後に、止める前の秒の値で知らせてしまうため
   //   （スマホ：速さが基準から外れた秒を判定しない）。一度だけかける声は、これとは別にかける
   // sustain：窓の平均が線を越えたうえに、1秒ごとの値が線の外にこの秒数（CUE.sustain）続いていなければ声をかけない（sustained）。
-  //   0 なら見ない（窓の平均だけ）。カメラ版は CUE.sustain、スマホ版は 0（姿勢ではなく、ピッチなどの窓の値で見ているため）
+  //   0 なら見ない（窓の平均だけ）。カメラ版は CUE.sustain、スマホ版は PHONE_SUSTAIN（src/modes/phone/params.ts。止まる直前の落ち込みで言わないため）
   constructor(analyzer: ModeAnalyzer<M, S, K>, opts: { pause?: boolean; items?: K[]; muteOthers?: boolean; holdUnjudged?: boolean; sustain?: number } = {}) {
     this.analyzer = analyzer
     this.order = analyzer.items.map((s) => s.key)

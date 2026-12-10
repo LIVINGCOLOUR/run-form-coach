@@ -13,7 +13,7 @@ import { Drill, type DrillOptions } from './drill'
 import { cueText, FreeCoach, lineText } from './free'
 import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
-import { PHONE } from './params'
+import { PHONE, PHONE_SUSTAIN } from './params'
 
 // スマホ版の1回の走り：センサーの値を見る役と声かけのしくみに渡し、調整用の記録を取り、走り終わったら結果をまとめる
 // 画面（screens/PhoneLive.tsx）から切り離して、模擬データでテストできるようにしている
@@ -133,7 +133,8 @@ export class PhoneRun {
     // 崩しの撮影では、ふつうの走りと同じくピッチで知らせる。答えつきの記録（drill の version 'lab'）は、わざと崩している間に
     // 直す声がかかると崩し方が変わるので知らせない（採点の --items all は、ふつうの走りとして通し直して「声が出たはずか」を見る）
     const quiet = !!kind && (kind.kind !== 'drill' || kind.drill.version === 'lab')
-    this.coach = new PhoneCoach(this.analyzer, { pause: true, items: quiet ? [] : voiced, muteOthers: true, holdUnjudged: true })
+    // sustain：1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ知らせる（止まる直前の1〜2秒の落ち込みで言わないため。params.ts）
+    this.coach = new PhoneCoach(this.analyzer, { pause: true, items: quiet ? [] : voiced, muteOthers: true, holdUnjudged: true, sustain: PHONE_SUSTAIN })
     this.lastState = this.coach.state
     if (kind?.kind === 'practice') this.practice = new PracticeRun(kind.plan)
     if (kind?.kind === 'drill') this.drill = new Drill(kind.drill, clock.perfMs / 1000)

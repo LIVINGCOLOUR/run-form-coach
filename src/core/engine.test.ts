@@ -450,7 +450,7 @@ describe('一瞬の崩れは言わない（CUE.sustain）', () => {
     b.push(...run(f, 42, 20, { a: 0 }))
     expect(b).not.toContain(CUE_A)
   })
-  it('sustain を渡さない入り口（スマホ版）は、いままでどおり窓の平均だけで決める', () => {
+  it('sustain を渡さない入り口は、窓の平均だけで決める', () => {
     const e = new Toy(new ToyAnalyzer(), { pause: false })
     run(e, 0, 20, { a: 0 })
     expect(spike(e, 20, 2)).toContain(CUE_A)

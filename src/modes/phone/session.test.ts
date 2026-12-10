@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { CUE, TONE } from '../../core/params'
 import { RECOVER } from '../../core/phrases'
 import { PHONE_CUE, PHONE_SAY } from './analyzer'
-import { PHONE_REF } from './params'
+import { PHONE_LIMITS, PHONE_REF, PHONE_SUSTAIN } from './params'
 import { PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS, PHONE_STATES } from './log'
 import { toMeasure, toMotionLike, type MotionLike } from './sensor'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from './session'
 import { estimate, type PhoneMeasure } from './signal'
-import { demoRun, simulateRun } from './simulate'
+import { demoRun, simulateRun, simulateStanding } from './simulate'
 
 // スマホ版の画面の裏側（センサーの値の直し方、1回の走り、記録の書き出し）を、模擬データで確かめる
 
@@ -296,6 +296,65 @@ describe('スマホ：ピッチの声とメトロノーム', () => {
     expect(ev.filter((x) => x.startsWith('tone:on:cadence:17')).length).toBe(ons.length)
     expect(ev.filter((x) => x === 'tone:off:cadence').length).toBe(offs.length)
   })
+})
+
+// 信号などで止まる直前の1〜2秒に、ピッチが一気に落ちて6秒の平均が線を越えることがある。1秒ごとの値が線の外に
+// PHONE_SUSTAIN 秒続いたときだけ言う（2026-12-10 本人の決め。params.ts の PHONE_SUSTAIN、sim/result-phone-cadence-stop.md）
+describe('スマホ：ピッチの声は、1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ', () => {
+  const o: [number, number, number] = [90, 0, 0]
+  const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, bounceCm: 8, brakingMs: 0.3, orientation: o }
+  // 172 で4分走って基準を作り、ピッチを cadence に seconds 秒だけ落として、172 に戻す
+  const withDip = (cadence: number, seconds: number) =>
+    feedAll([
+      ...simulateStanding({ seconds: 5, orientation: o, noise: 0.05 }),
+      ...simulateRun({ ...real, cadence: 172, seconds: 240, seed: 11, t0: 5 }),
+      ...simulateRun({ ...real, cadence, seconds, seed: 12, t0: 245 }),
+      ...simulateRun({ ...real, cadence: 172, seconds: 40, seed: 13, t0: 245 + seconds }),
+    ])
+  const cue = PHONE_LIMITS.cadence.cue
+  // ピッチを判定した秒の、1秒ごとの値（基準からの下がり %）から：線の外に続いたいちばん長い秒数（判定しなかった秒は飛ばす。しくみの
+  // sustained と同じ数え方）、線の外の最初の秒、6秒（CUE.window）の平均のいちばん大きい値
+  function shape(run: PhoneRun) {
+    const ss = run.coach.samples.filter((s) => s.values.cadence !== undefined).map((s) => ({ t: s.t, v: s.values.cadence! }))
+    let longest = 0
+    let from: number | null = null
+    for (const s of ss) {
+      from = s.v > cue ? (from ?? s.t) : null
+      if (from !== null) longest = Math.max(longest, s.t - from + 1)
+    }
+    const means = ss.map((s) => {
+      const w = ss.filter((x) => x.t > s.t - CUE.window && x.t <= s.t)
+      return w.reduce((a, x) => a + x.v, 0) / w.length
+    })
+    return { longest, firstOver: ss.find((s) => s.v > cue)?.t ?? null, maxMean: Math.max(...means) }
+  }
+
+  it.each([
+    [140, 3],
+    [130, 2],
+    [135, 2],
+  ])('ピッチが %i に %i 秒だけ落ちる（1秒ごとの値が線の外に2〜4秒）と、6秒の平均が線を越えても、声もメトロノームも出さない', (cadence, seconds) => {
+    const { run, said, tones } = withDip(cadence, seconds)
+    const s = shape(run)
+    // 待たなければ声が出る落ち込みであること（6秒の平均が線を越えた）と、線の外が PHONE_SUSTAIN 秒に届かないこと
+    expect(s.maxMean).toBeGreaterThan(cue)
+    expect(s.longest).toBeGreaterThanOrEqual(2)
+    expect(s.longest).toBeLessThan(PHONE_SUSTAIN)
+    expect(said.filter((x) => x.text === PHONE_CUE.cadence)).toEqual([])
+    expect(tones.filter((x) => x.on)).toEqual([])
+  }, 30000)
+
+  it('ピッチが落ちたままなら、線の外が PHONE_SUSTAIN 秒続いたところで1回言い、メトロノームを鳴らす', () => {
+    const { run, said, tones } = withDip(158, 20)
+    const s = shape(run)
+    expect(s.longest).toBeGreaterThanOrEqual(15)
+    expect(said.filter((x) => x.text === PHONE_CUE.cadence).length).toBe(1)
+    expect(tones.filter((x) => x.on).length).toBeGreaterThanOrEqual(1)
+    const c = run.coach.cues.filter((x) => x.item === 'cadence')
+    expect(c.length).toBeGreaterThanOrEqual(1)
+    // 線の外の最初の秒から数えて PHONE_SUSTAIN 秒目より前には言わない
+    expect(c[0].t - s.firstOver! + 1).toBeGreaterThanOrEqual(PHONE_SUSTAIN)
+  }, 30000)
 })
 
 describe('スマホ：走り始めの基準を後ろへ置き換える', () => {
