@@ -101,11 +101,13 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     debugLaunch(d)
     #endif
 
-    // 開くページ：前に開いていたページ（ふつうのアプリ / か、テスト用のページ /lab/）。Debug では起動の引数 -page で決めてもよい
+    // 開くページ：開発用のアプリ（showLab）は、いつもテスト用のページ /lab/ で開く（2026-12-16 本人「開発段階なので、スマホのアプリでは基本的に /lab/ の走りに」。
+    // /lab/ の中から / へ移っても、次に開いたときは /lab/ に戻る）。App Store に出すアプリは、前に開いていたページ。Debug では起動の引数 -page で決めてもよい
+    let lastOrDefault = Self.showLab ? "/lab/" : (d.string(forKey: "lastPage") ?? "/")
     #if DEBUG
-    let page = d.string(forKey: "page") ?? d.string(forKey: "lastPage") ?? "/"
+    let page = d.string(forKey: "page") ?? lastOrDefault
     #else
-    let page = d.string(forKey: "lastPage") ?? "/"
+    let page = lastOrDefault
     #endif
     webView.load(URLRequest(url: URL(string: "\(AppScheme.name)://localhost\(page == "/lab/" && Self.showLab ? "/lab/" : "/")")!))
   }
