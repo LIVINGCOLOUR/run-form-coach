@@ -35,3 +35,6 @@ ios/BackgroundSpike/BackgroundSpike/phone-core.js
 # iPhone アプリ：アプリに入れるウェブの束と計算の JS（ios/RunFormCoach/build.sh が作り直す）
 ios/RunFormCoach/web/
 xcuserdata/
+
+# Claude Code の自分だけの設定（走った記録をセッションの始めに取ってくるフックなど）
+.claude/settings.local.json
