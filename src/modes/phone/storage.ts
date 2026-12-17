@@ -4,6 +4,7 @@ import { LogSaver, logPieces, partCount } from '../../core/logChunks'
 import type { UploadPayload } from '../../core/upload/queue'
 import { PHONE_LOG_PATHS, type PhoneLog } from './log'
 import { heightOk } from './bodyCadence'
+import { effortPayload } from './effort'
 import type { PhoneSession, PhoneWhere } from './session'
 
 // スマホ版の結果と調整用の記録。端末の中だけ（IndexedDB）。
@@ -44,6 +45,9 @@ export async function phoneLogPayload(logId?: string): Promise<UploadPayload | u
   const parts = partCount(r.meta)
   return { name: phoneLogName(r.meta.startedAt), parts, pieces: (k) => logPieces(r.meta, session, r.get, parts > 1 ? k : undefined) }
 }
+
+// 走ったあとに答えたきつさ（effort.ts）の、Mac へ送る中身
+export const phoneEffortPayload = async (uploadId: string) => effortPayload(uploadId, await loadPhoneSessions(), phoneLogName)
 
 export function phoneLogName(startedAt: number): string {
   const d = new Date(startedAt)

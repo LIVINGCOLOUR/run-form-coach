@@ -84,6 +84,19 @@ describe('記録を送るしくみ（uploads）', () => {
     expect(u.findUpload('phone', 'phone-log-1')?.state).toBe('sent')
   })
 
+  it('送っている途中に入れたものも、いまの分が終わったら続けて送る', async () => {
+    const u = await load()
+    let release = () => {}
+    const held = new Promise<void>((r) => (release = r))
+    u.registerUploadSource('phone', async (id) => (await held, payload(id)()))
+    u.registerUploadSource('effort', (id) => payload(id)())
+    u.queueUpload('phone', 'phone-log-1', 1)
+    u.queueUpload('effort', 'phone-log-1-e2', 1)
+    release()
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(u.findUpload('effort', 'phone-log-1-e2')?.state).toBe('sent')
+  })
+
   it('開いたとき、端末に残っていて順番待ちにない記録を入れて送る。送れたものは送り直さない', async () => {
     const now = Date.now()
     // 前に送れた記録が1件ある

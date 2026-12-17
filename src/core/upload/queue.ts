@@ -7,7 +7,7 @@ export type UploadState = 'waiting' | 'sent' | 'gone'
 
 export interface UploadEntry {
   id: string // `${kind}:${logId}`
-  kind: string // 'phone'（スマホ版）か 'camera'（カメラ版）
+  kind: string // 'phone'（スマホ版）・'camera'（カメラ版）・'sensor'（センサー）・'effort'（腰スマホの走ったあとに答えたきつさ）
   logId: string
   startedAt: number
   state: UploadState // waiting：まだ送れていない。sent：送れた。gone：端末から記録が消えていて送れない
@@ -102,10 +102,11 @@ export const resetWaits = (list: UploadEntry[]): UploadEntry[] => list.map((e) =
 // 送り先の名前。runs/<kind>/<書き出しと同じ名前>_<記録の id>.json(.gz)
 // Mac の npm run logs は、この名前から .gz と記録の id を外して、書き出しと同じ名前で保存する
 // 長い記録を分けて送るときは、記録の id のうしろに -p<何番目>of<いくつ> を付ける（part は 1 から）。npm run logs が全部そろってからつなぐ
+// 置き場所は kind の名前のフォルダ。'effort' だけは 'phone' に置く（公開中の api/upload.ts は phone・camera・sensor の3つしか受けない）
 export function uploadPathname(kind: string, name: string, logId: string, gzip: boolean, part?: [number, number]): string {
   const base = name.replace(/\.json$/, '')
   const id = logId.replace(/[^A-Za-z0-9-]/g, '-') + (part && part[1] > 1 ? `-p${part[0]}of${part[1]}` : '')
-  return `runs/${kind}/${base}_${id}.json${gzip ? '.gz' : ''}`
+  return `runs/${kind === 'effort' ? 'phone' : kind}/${base}_${id}.json${gzip ? '.gz' : ''}`
 }
 
 // 送る記録の中身。name は書き出しのファイル名（rfc-phone-年月日-時分.json など）。

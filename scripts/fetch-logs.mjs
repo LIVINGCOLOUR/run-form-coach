@@ -7,6 +7,8 @@
 //   - VERCEL_OIDC_TOKEN と BLOB_STORE_ID（vercel env pull .env.local で入る。OIDC の鍵は半日ほどで切れるので、切れたら取り直す）
 // 置く名前は rfc-phone-年月日-時分_<記録の id>.json（カメラ版は rfc-年月日-時分_<id>.json）。gzip はほどいて、
 // 書き出し（{ log, session }）と同じ JSON で置くので、npm run compare -- <スマホ版> <カメラ版> にそのまま渡せる
+// 走ったあとに答えたきつさは、走りの記録とは別の小さいファイル（rfc-effort-年月日-時分_<記録の id>-e<答えた時刻>.json）で届く。
+// log.id が走りの記録の id。選び直すと2つ以上届くので、effort.at の新しいほうを使う
 // 2時間より長い記録は、2時間ごとのファイル（名前の id のうしろに -p<何番目>of<いくつ>）に分けて届く（src/core/logChunks.ts）。
 // 全部そろってから取ってきて、log.chunks.paths の配列（rows・sensors.blocks・sensors.sec）をつないで1つのファイルにする。そろうまでは「途中」と出して取らない
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
@@ -127,7 +129,12 @@ for (const g of fresh) {
   try {
     const dest = join(out, g.name)
     let text
-    if (g.of <= 1) text = (await fetchJson(g.parts[0])).text
+    let effort // 走ったあとに答えたきつさ（rfc-effort-….json。src/modes/phone/effort.ts）
+    if (g.of <= 1) {
+      const r = await fetchJson(g.parts[0])
+      text = r.text
+      effort = r.data.effort
+    }
     else {
       // 分けたファイルを番号順に取ってきて、1番目に2番目からの配列を足す（ほかの中身は1番目のもの）
       const sorted = [...new Map(g.parts.map((b) => [partOf(b.pathname)[0], b])).entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1])
@@ -149,7 +156,7 @@ for (const g of fresh) {
     }
     writeFileSync(`${dest}.part`, text)
     renameSync(`${dest}.part`, dest)
-    console.log(`取ってきた: ${g.name}（${mb(text.length)}${g.of > 1 ? `、${g.of} つをつないだ` : ''}）`)
+    console.log(`取ってきた: ${g.name}（${mb(text.length)}${g.of > 1 ? `、${g.of} つをつないだ` : ''}）${effort ? `  きつさ：${effort.label}（${effort.rpe}/10）` : ''}`)
   } catch (e) {
     failed++
     console.error(`取ってこられなかった: ${g.name}（${e instanceof Error ? e.message : e}）`)

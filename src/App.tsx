@@ -10,7 +10,8 @@ import { Posture } from './modes/camera/screens/Posture'
 import { Slow } from './modes/camera/screens/Slow'
 import { PhoneLive } from './modes/phone/screens/PhoneLive'
 import { PhoneResult } from './modes/phone/screens/PhoneResult'
-import { deletePhoneLog, loadPhoneLogStamps, loadPhoneSessions, phoneLogPayload } from './modes/phone/storage'
+import { deletePhoneLog, loadPhoneLogStamps, loadPhoneSessions, phoneEffortPayload, phoneLogPayload } from './modes/phone/storage'
+import { EFFORT_UPLOAD } from './modes/phone/effort'
 import { deleteSensorLog, loadSensorLogStamps, sensorLogPayload } from './modes/sensor/runLog'
 import { SensorLive } from './modes/sensor/screens/SensorLive'
 import { SensorResult } from './modes/sensor/screens/SensorResult'
@@ -34,6 +35,7 @@ export type Screen = { name: 'home' } | { name: 'live'; video?: File } | { name:
 // どの入り口の記録をどう取り出すかと、端末に残っている記録の一覧（開いたときに、まだ送っていないものを入れる）
 // remove：端末に残す数（uploads.ts の KEEP_RUNS）を超えて、送れた記録を消すとき
 registerUploadSource('phone', (id) => phoneLogPayload(id), loadPhoneLogStamps, deletePhoneLog)
+registerUploadSource(EFFORT_UPLOAD, phoneEffortPayload)
 registerUploadSource('camera', (id) => cameraLogPayload(id), () => loadLogStamps(), (id) => deleteLog(CAMERA_LOGS, id))
 registerUploadSource('sensor', (id) => sensorLogPayload(id), loadSensorLogStamps, deleteSensorLog)
 
@@ -113,7 +115,7 @@ export default function App() {
       )
     case 'phoneResult': {
       const s = phoneSessions.find((x) => x.id === screen.id)
-      return s ? <PhoneResult session={s} sessions={phoneSessions} onHome={() => setScreen({ name: 'home' })} /> : home()
+      return s ? <PhoneResult session={s} sessions={phoneSessions} onHome={() => setScreen({ name: 'home' })} onSaved={() => void reload()} /> : home()
     }
     case 'sensorRun':
       return <SensorLive onDone={(logId) => setScreen(logId ? { name: 'sensorResult', logId } : { name: 'home' })} />

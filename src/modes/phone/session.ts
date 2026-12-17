@@ -16,6 +16,7 @@ import { WAIST_SIT } from '../sensor/params'
 import { PHONE, PHONE_SUSTAIN } from './params'
 import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
 import { sideTendency, type SideSecond, type SideTendency } from './side'
+import type { Effort } from './effort'
 
 // スマホ版の1回の走り：センサーの値を見る役と声かけのしくみに渡し、調整用の記録を取り、走り終わったら結果をまとめる
 // 画面（screens/PhoneLive.tsx）から切り離して、模擬データでテストできるようにしている
@@ -84,6 +85,7 @@ export interface PhoneSession {
   test?: FormTestResult // フォームのテストの値
   // 走り全体で接地がどちらに長めか（side.ts の sideTendency。結果の画面に向きだけを出す）。測れた時間が短い・ジャイロがない端末は null。ないのは、入れる前の記録
   side?: SideTendency | null
+  effort?: Effort // 走ったあとに本人が答えたきつさ（effort.ts。/lab/ だけで聞く）。ないのは、答えていないか、入れる前の記録
 }
 
 // 練習とテストで言わない言葉（しくみがかける、ほめる言葉と声なしの見守りの言葉）

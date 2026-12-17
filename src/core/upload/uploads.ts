@@ -150,7 +150,9 @@ export const findUpload = (kind: string, logId: string) => view.list.find((e) =>
 export function queueUpload(kind: string, logId: string, startedAt: number) {
   if (!getUploadKey() || isImported(kind, logId)) return
   setList(addEntry(getList(), kind, logId, startedAt))
-  void flushUploads()
+  // 送っている途中に入れたもの（走りの記録を送っている間に答えたきつさなど）は、いまの分が終わってから送る
+  if (running) void running.then(() => flushUploads(), () => flushUploads())
+  else void flushUploads()
 }
 
 let running: Promise<void> | null = null

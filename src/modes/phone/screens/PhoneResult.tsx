@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { SlipNote } from '../../sensor/SlipNote'
 import { SENSOR_LOGS } from '../../../core/storage'
 import { fmtMinSec, quietDelta, QUIET_NONE, splitMinSec } from '../../../core/quiet'
@@ -8,6 +9,7 @@ import { FATIGUE } from '../params'
 import type { PhoneSession } from '../session'
 import { exportPhoneLog } from '../storage'
 import { UploadState } from '../../../ui/Upload'
+import { EffortCard } from './EffortCard'
 import { FormTestCard, PracticeCard } from './PhoneProgress'
 import { IN_LAB } from '../../../core/lab'
 
@@ -35,7 +37,12 @@ const fmtDate = (ms: number) => {
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
-export function PhoneResult({ session: s, sessions, onHome }: { session: PhoneSession; sessions: PhoneSession[]; onHome: () => void }) {
+export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session: PhoneSession; sessions: PhoneSession[]; onHome: () => void; onSaved: () => void }) {
+  // 前の画面を下まで送っていても、いちばん上から見せる（上のきつさの1問を見落とさないように）
+  // {} で包む：新しいブラウザでは scrollTo が値（Promise）を返し、そのまま返すと画面が落ちる
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [s.id])
   const idx = sessions.findIndex((x) => x.id === s.id)
   const prev = sessions[idx + 1]
   const held = splitMinSec(s.quietHeldSec)
@@ -62,6 +69,9 @@ export function PhoneResult({ session: s, sessions, onHome }: { session: PhoneSe
         </div>
         <div style={{ width: 44 }} />
       </div>
+
+      {/* きつさの1問はテスト用のページ（/lab/）だけ（effort.ts） */}
+      {IN_LAB && <EffortCard key={s.id} session={s} onSaved={onSaved} />}
 
       {s.mount && <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>{MOUNT_TEXT[s.mount]}</div>}
 
