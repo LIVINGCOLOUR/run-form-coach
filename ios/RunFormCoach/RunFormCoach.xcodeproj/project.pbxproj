@@ -132,13 +132,14 @@
 			files = (
 			);
 			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 			);
-			name = "/lab/ を出すアプリから除く";
+			name = "出すアプリの束を整える";
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# テスト用のページ /lab/ は、RFC_SHOW_LAB=YES で作ったアプリ（build.sh の sim・device）だけに入れる。出すアプリ（NO）からは束から除く（docs/ios-app.md）\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web/lab\"\nif [ \"${RFC_SHOW_LAB}\" = \"YES\" ]; then\n  [ -d \"$DEST\" ] || cp -R \"${SRCROOT}/web/lab\" \"$DEST\"\nelse\n  rm -rf \"$DEST\"\nfi\n";
+			shellScript = "# App Store に出すアプリ（RFC_SHOW_LAB=NO）の形にする：束からテスト用のページ /lab/・カメラ版の骨格の推定（mediapipe・models）を除き、字の形を Google Fonts から読まない（release-web.sh）。\n# Info.plist から使わない許可の文（カメラ・マイク・Bluetooth）と後ろで動く理由 bluetooth-central を消す（release-plist.sh）。\n# 開発用のアプリ（YES。build.sh の sim・device）は今までどおり。くわしくは docs/ios-app.md\nset -e\n\"${SRCROOT}/release-web.sh\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\" \"${SRCROOT}/web\" \"${RFC_SHOW_LAB}\"\n\"${SRCROOT}/release-plist.sh\" \"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\" \"${RFC_SHOW_LAB}\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

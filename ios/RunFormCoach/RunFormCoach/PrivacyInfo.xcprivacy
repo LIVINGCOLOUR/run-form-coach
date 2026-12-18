@@ -6,7 +6,11 @@
   ・理由を書く決まりのある API：
       UserDefaults（CA92.1：このアプリの中だけで読み書きする。前に開いていたページ・確かめ用の設定）
       ProcessInfo.systemUptime（35F9.1：アプリの中の出来事どうしの間の時間を測る。記録に入れるのはアプリを開いてからの秒だけ＝AppClock.swift）
-  ・集めるデータの種類（NSPrivacyCollectedDataTypes）は、記録を送るかどうかの決め（本人の決め待ち。docs/ios-appstore.md）のあとで書く
+  ・集めるデータの種類（NSPrivacyCollectedDataTypes）はなし：App Store に出すアプリ（RFCShowLab が NO）は、記録を端末の外に出さない
+    （2026-12-19 本人の決め。ウェブの画面は送らず＝src/core/upload/uploads.ts の getUploadKey、アプリの側も公開先への中継を止める＝WebHost.swift。
+    字の形も Google から読まない＝release-web.sh）。
+    開発用のアプリ（build.sh で作り、本人の iPhone にだけ入れる。RFCShowLab が YES）は本人の記録を Mac へ送るので、
+    これを TestFlight などでほかの人に配るなら、ここと App Privacy を書き直す
 -->
 <plist version="1.0">
 <dict>

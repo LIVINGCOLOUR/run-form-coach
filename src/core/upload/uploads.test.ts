@@ -62,6 +62,20 @@ describe('記録を送るしくみ（uploads）', () => {
     expect((await load()).getUploadKey()).toBeNull()
   })
 
+  it('App Store に出すアプリ（__rfcApp.lab が false）は、手で入れた鍵があっても・?full=1 でも、順番待ちに入れず送らない', async () => {
+    vi.stubGlobal('location', { pathname: '/', search: '?full=1' })
+    vi.stubGlobal('window', { __rfcApp: { lab: false } })
+    store.set('rfc.uploadKey', JSON.stringify('mine')) // 開発用のアプリで入れた鍵が残っていても
+    const u = await load()
+    expect(u.getUploadKey()).toBeNull()
+    u.registerUploadSource('phone', payload('a'), async () => [{ logId: 'log-old', startedAt: Date.UTC(2026, 11, 18) }])
+    u.queueUpload('phone', 'log-a', Date.UTC(2026, 11, 19))
+    await u.backfillUploads()
+    await u.flushUploads(true)
+    expect(sent).toEqual([])
+    expect(u.uploadView()).toMatchObject({ list: [], hasKey: false })
+  })
+
   it('鍵を入れていなければテスト期間の既定の鍵を使い、手で入れた鍵があればそちらを使う', async () => {
     const u = await load()
     expect(u.TEST_UPLOAD_KEY).toBe('run')

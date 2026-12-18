@@ -41,6 +41,10 @@ import type { Effort } from './effort'
 // ブレーキは、前と後ろの見分けの仮定を確かめるまで声にしない。声にしない項目は、大きく崩れても声をかけない（しくみの muteOthers）。
 // 付け方の確認の声（mount・place）は、見る役の「一度だけかける声」なので、これとは別にかかる。ゆるい（loose）は記録だけで声にしない
 export const PHONE_VOICED: PhoneItem[] = ['cadence', 'contact']
+// App Store に出すアプリ（core/appShape.ts の storeApp）で声にする項目：ピッチだけ（2026-12-19 本人の決め：最初に出すのは腰スマホ・ピッチの声だけ）。
+// 接地は試しの声なので、出すアプリでは測って記録するだけにする。ウェブと開発用のアプリは PHONE_VOICED のまま（本人がデータを集め続ける）
+export const PHONE_VOICED_STORE: PhoneItem[] = ['cadence']
+export const phoneVoiced = (storeApp: boolean): PhoneItem[] => (storeApp ? PHONE_VOICED_STORE : PHONE_VOICED)
 // 仮の線で測るが、声にしない項目（実機の記録がそろったら声にする候補）
 export const PHONE_MEASURED: PhoneItem[] = ['bounce']
 

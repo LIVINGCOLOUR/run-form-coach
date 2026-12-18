@@ -1,0 +1,22 @@
+/* App Store に出すアプリだけで使う字の形（Google Fonts から読まない。端末の外へ通信を出さない）。
+   ios/RunFormCoach/release-web.sh が、出すアプリの束の index.html・theory/index.html で、Google Fonts の行の代わりにこれを読む。
+   数字の Barlow Condensed（SIL Open Font License 1.1。OFL.txt。google/fonts の ofl/barlowcondensed から 2026-12-19 に取った）だけを入れる。
+   日本語の Zen Kaku Gothic New は4つの太さで約9MBあるので入れず、端末の字（src/index.css の次の候補 Hiragino Sans）で出す */
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/BarlowCondensed-Medium.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');
+}

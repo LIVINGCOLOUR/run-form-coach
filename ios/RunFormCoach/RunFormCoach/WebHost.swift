@@ -38,6 +38,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     #if targetEnvironment(simulator)
     scheme.blockApi = !(d.bool(forKey: "checkProxy") || d.bool(forKey: "allowApi"))
     #endif
+    // App Store に出すアプリ（RFCShowLab が NO）は、記録を端末の外に出さない（2026-12-19 本人の決め）。
+    // ウェブの画面も送らない（core/upload/uploads.ts の getUploadKey）が、念のためアプリの側でも公開先への中継を止める
+    if !Self.showLab { scheme.blockApi = true }
     scheme.checkFiles = selfcheck != nil
     engine = RunEngine(webRoot: Self.webRoot)
     sensorEngine = SensorEngine(webRoot: Self.webRoot, sound: engine.sound)
@@ -51,8 +54,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     let info = "window.__rfcApp = { lab: \(Self.showLab ? "true" : "false") };"
     cfg.userContentController.addUserScript(WKUserScript(source: info, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     cfg.userContentController.addUserScript(WKUserScript(source: Self.wakeLockShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。ble.ts・heart.ts より先に入れる
-    if let bt = try? String(contentsOf: Self.webRoot.appendingPathComponent("bt-shim.js"), encoding: .utf8) {
+    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。ble.ts・heart.ts より先に入れる。
+    // App Store に出すアプリ（腰スマホだけ）には入れない：Bluetooth の許可の文を Info.plist から消すので（release-plist.sh）、使うと落ちる
+    if Self.showLab, let bt = try? String(contentsOf: Self.webRoot.appendingPathComponent("bt-shim.js"), encoding: .utf8) {
       cfg.userContentController.addUserScript(WKUserScript(source: bt, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
     // 動画（カメラ・スロー分析）は、押さなくても音なしで流せるように
@@ -181,6 +185,8 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       engine.stop()
       replyHandler(true, nil)
     case "sensorStart":
+      // センサーラン：App Store に出すアプリにはない（Bluetooth を使わない。上の bt-shim と同じ）
+      guard Self.showLab else { return replyHandler(nil, "no sensor run in this app") }
       replyHandler(sensorEngine.start(b), nil)
     case "sensorStop":
       sensorEngine.stop()
@@ -201,6 +207,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       let file = b["file"] as? String ?? ""
       replyHandler(RunFiles.read(id, file) ?? NSNull(), nil)
     case "bt":
+      guard Self.showLab else { return replyHandler(nil, "no bluetooth in this app") }
       BLEHub.shared.handle("web", b)
       replyHandler(true, nil)
     case "say":
@@ -300,8 +307,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
   private static func ours(_ o: WKSecurityOrigin) -> Bool { o.protocol == AppScheme.name && o.host == "localhost" }
 
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-    // カメラだけ（声は録らない。detector.ts の openCamera は audio: false）
-    decisionHandler(Self.ours(origin) && type == .camera ? .grant : .deny)
+    // カメラだけ（声は録らない。detector.ts の openCamera は audio: false）。
+    // App Store に出すアプリ（腰スマホだけ）はカメラも使わない（カメラの許可の文を Info.plist から消すので。release-plist.sh）
+    decisionHandler(Self.showLab && Self.ours(origin) && type == .camera ? .grant : .deny)
   }
 
   func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
@@ -472,6 +480,7 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
     case "mp4": return "video/mp4"
     case "wasm": return "application/wasm"
     case "woff2": return "font/woff2"
+    case "ttf": return "font/ttf" // 出すアプリの字の形（fonts/。release-web.sh）
     default: return "application/octet-stream"
     }
   }

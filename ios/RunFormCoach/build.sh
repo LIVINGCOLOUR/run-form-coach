@@ -3,9 +3,10 @@
 #   ./ios/RunFormCoach/build.sh sim      シミュレータで作って入れる（動きのセンサーはない。模擬データで試す）
 #   ./ios/RunFormCoach/build.sh device   ケーブルでつないだ iPhone に作って入れる（無料の個人チーム。7日で切れる）
 #   ./ios/RunFormCoach/build.sh web      ウェブの束（web/）だけ作り直す
-# 1. ウェブのアプリを作り（npm run build）、紹介動画（promo）を除いて web/ に写す（カメラ版の骨格の推定 mediapipe・models は入れる。電波のない所でも使えるように）
+# 1. ウェブのアプリを作り（npm run build）、紹介動画（promo）とプライバシーポリシー（privacy。アプリは公開先のページを Safari で開く）を除いて web/ に写す（カメラ版の骨格の推定 mediapipe・models は入れる。電波のない所でも使えるように）
 # 2. 腰スマホ・センサーランの計算を JavaScriptCore 用の1つの JS（web/phone-core.js・web/sensor-core.js。前置きは js/jsc-prelude.js）に、
 #    navigator.bluetooth の代わりをウェブの画面用の1つの JS（web/bt-shim.js）にする（js/vite.config.mjs）
+#    App Store に出すアプリ（RFC_SHOW_LAB=NO）は、Xcode のビルドの段で lab/・mediapipe/・models/ を除き、字の形を fonts/ から読む（release-web.sh）
 # 3. Xcode で作って入れる。作ったものは $OUT（既定は /tmp の下）。チームの ID は鍵束の開発用の証明書から読み、表示もファイルへの書き込みもしない
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,10 +17,13 @@ MODE=${1:-sim}
 
 (cd "$ROOT" && npm run build --silent)
 mkdir -p web
-rsync -a --delete --exclude promo --exclude phone-core.js --exclude bt-shim.js --exclude sensor-core.js --exclude jsc-prelude.js "$ROOT/dist/" web/
+rsync -a --delete --exclude promo --exclude privacy --exclude phone-core.js --exclude bt-shim.js --exclude sensor-core.js --exclude jsc-prelude.js "$ROOT/dist/" web/
+rm -rf web/privacy # 前の作りで入ったもの（--exclude したものは --delete で消えないため）
 for E in phone bt sensor; do (cd "$ROOT" && RFC_ENTRY=$E npx vite build --config ios/RunFormCoach/js/vite.config.mjs --logLevel warn); done
 cp js/jsc-prelude.js web/jsc-prelude.js
-[ -f web/index.html ] && [ -f web/lab/index.html ] && [ -f web/phone-core.js ] && [ -f web/bt-shim.js ] && [ -f web/sensor-core.js ] && [ -d web/voices/female ] && [ -f web/models/pose_landmarker_full.task ] && [ -f web/mediapipe/vision_wasm_internal.wasm ] || { echo "web/ に必要なものがそろっていません"; exit 1; }
+# App Store に出すアプリが Google Fonts の代わりに読む字の形（fonts/fonts.css。使うのは出すアプリだけ＝release-web.sh）
+rsync -a --delete fonts/ web/fonts/
+[ -f web/fonts/fonts.css ] && [ -f web/index.html ] && [ -f web/lab/index.html ] && [ -f web/phone-core.js ] && [ -f web/bt-shim.js ] && [ -f web/sensor-core.js ] && [ -d web/voices/female ] && [ -f web/models/pose_landmarker_full.task ] && [ -f web/mediapipe/vision_wasm_internal.wasm ] || { echo "web/ に必要なものがそろっていません"; exit 1; }
 echo "web/ $(du -sh web | cut -f1)"
 [ "$MODE" = web ] && exit 0
 

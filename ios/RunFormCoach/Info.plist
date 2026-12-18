@@ -11,7 +11,7 @@
 		<string>bluetooth-central</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>外で走る速さを測るのと、画面を消したあとも走りを測り続けるために使います。走りの記録に残すのは速さと高さ（と、その確からしさ）だけで、緯度・経度は残しません。</string>
+	<string>外で走る速さを測るのと、画面を消したあとも走りを測り続けるために使います。走りの記録には、速さ・高さ・前の点からの距離（と、その確からしさ）だけを、この端末の中に残します。緯度・経度は残しません。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>体に付けたセンサー（自作の動きのセンサー）と心拍計につなぎ、走っている間の動きと心拍を受け取り、センサーを震わせて知らせるために使います。</string>
 	<key>NSCameraUsageDescription</key>
@@ -20,6 +20,8 @@
 	<string>スロー分析の動画をその場で撮るときに、動画の音を録るために使います。走っている間の声かけでは使いません。</string>
 	<key>NSMotionUsageDescription</key>
 	<string>腰に付けたスマホの動きで、走り方（ピッチなど）を測ります。坂の上り下りを確かめるため、気圧計の高さの変わりも記録します。</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>RFCShowLab</key>
 	<string>$(RFC_SHOW_LAB)</string>
 	<key>RFCApiOrigin</key>

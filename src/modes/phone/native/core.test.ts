@@ -4,8 +4,9 @@ import { PHRASES, phraseId } from '../../../core/phrases'
 import { LAB_TIME, labPlan } from '../drill'
 import { PHONE_LOG_PATHS, type PhoneLog } from '../log'
 import { PhoneLoop } from '../loop'
+import { PHONE_LIMITS } from '../params'
 import { PhoneRun } from '../session'
-import { demoRun } from '../simulate'
+import { demoRun, simulateRun } from '../simulate'
 import { NativeRun, replayOf, type NativeSpeak, type NativeTone } from './core'
 
 // iPhone アプリの中の計算（JavaScriptCore で動かす native/core.ts）を、模擬データで確かめる。
@@ -201,4 +202,36 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     const nat = replayOf(JSON.stringify({ log: { columns, rows, device: { userAgent: 'Mozilla/5.0 (iPhone) RunFormCoachApp/0.1' } } }))
     expect(nat[0]).toEqual({ t: 0, ax: 1, ay: 2, az: 3, gx: 0.1, gy: 0.2, gz: 0.3 })
   })
+  // 4分ふつうに走って基準を作り、そのあと同じピッチで上下動を 9cm → 7cm（接地の割合が約2割増える）にして90秒。
+  // ウェブの PhoneRun なら「腰が沈んで…」と言う走り（session.test.ts の接地の声）を、アプリの計算に値として流す
+  const sinkRun = (store: boolean | undefined) => {
+    const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: [90, 0, 0] as [number, number, number], cadence: 172, brakingMs: 0.3 }
+    const data = [...simulateRun({ ...real, bounceCm: 9, seconds: 240, seed: 21 }), ...simulateRun({ ...real, bounceCm: 7, seconds: 90, seed: 22, t0: 240 })]
+    const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', ...(store === undefined ? {} : { store }) })
+    const said: string[] = []
+    let i = 0
+    for (let k = 1; i < data.length; k++) {
+      const until = k * 0.25
+      const flat: number[] = []
+      for (; i < data.length && data[i].t < until; i++) {
+        const d = data[i]
+        flat.push(UP0 + d.t, d.ax, d.ay, d.az, d.gx ?? 0, d.gy ?? 0, d.gz ?? 0)
+      }
+      nr.feed(flat)
+      said.push(...nr.step(UP0 + until, host).speak.map((x) => x.text))
+    }
+    return { nr, said }
+  }
+
+  it('App Store に出すアプリ（store）は、接地が線を越えても「腰が沈んで…」と言わない。接地は測って記録する。ウェブ・開発用のアプリは言う', () => {
+    const dev = sinkRun(undefined)
+    expect(dev.said).toContain(PHRASES.phoneSink)
+    const store = sinkRun(true)
+    expect(store.said).not.toContain(PHRASES.phoneSink)
+    expect(store.nr.run.coach.cues.some((c) => c.item === 'contact')).toBe(false)
+    // 測ってはいる（1秒ごとの値に接地の増えが入り、線を越えている）
+    const late = store.nr.run.coach.samples.slice(-30)
+    expect(Math.min(...late.map((x) => x.values.contact ?? 0))).toBeGreaterThan(PHONE_LIMITS.contact.cue)
+    expect(sinkRun(false).said).toContain(PHRASES.phoneSink)
+  }, 60000)
 })

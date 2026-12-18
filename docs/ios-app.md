@@ -1,6 +1,7 @@
 # iPhone アプリ
 
 ウェブのアプリ（腰スマホ・トレッドミル〔カメラ版〕・センサーラン・結果・スロー分析・フォームの見方 /theory/・テスト用のページ /lab/）を、そのまま iPhone アプリにしたもの（`ios/RunFormCoach/`）。App Store に出す前提で作っている（出すまでに要ることは `docs/ios-appstore.md`）。
+最初に App Store に出すアプリは、腰スマホだけ・日本語だけ・ピッチの声だけ・記録を端末の外に出さない形にする（2026-12-19 本人の決め。下の「App Store に出すアプリの形」）。開発用のアプリ（`/lab/` あり）とウェブは今までどおり。
 腰スマホとセンサーランは、画面を消してウエストポーチに入れても、測る・声・振動・記録が続く。
 作り方は、試しのアプリ（`docs/ios-spike.md`。本人の iPhone 12 mini で画面を消して53分、Core Motion・JavaScriptCore・ネイティブの音が続き、ウェブの画面の JS は2秒に1回に落ち、Web Audio は鳴らなかった）の結果で決めた。
 
@@ -8,7 +9,7 @@
 
 | 役 | どこで動くか | ファイル |
 |---|---|---|
-| 画面 | 今のウェブのアプリ（`npm run build` の束から、紹介動画 promo を除いたもの。カメラ版の mediapipe・モデルも入れる）を、アプリの中のウェブの画面で開く。電波のない外でも開ける。`rfcapp://localhost/…` から読み込む | `RunFormCoach/WebHost.swift`（`AppScheme`） |
+| 画面 | 今のウェブのアプリ（`npm run build` の束から、紹介動画 promo とプライバシーポリシー privacy を除いたもの。カメラ版の mediapipe・モデルも入れる。App Store に出すアプリでは除く）を、アプリの中のウェブの画面で開く。電波のない外でも開ける。`rfcapp://localhost/…` から読み込む | `RunFormCoach/WebHost.swift`（`AppScheme`） |
 | 腰スマホの計算 | `PhoneRun` と見回り（`src/modes/phone/loop.ts`）を、ウェブの画面の外の JS（JavaScriptCore）で動かす（`web/phone-core.js`。`src/modes/phone/native/core.ts`） | `RunFormCoach/RunEngine.swift` |
 | センサーランの計算 | `SensorRunner`・`SensorRunLog`・`ble.ts`・`heart.ts` をそのまま JavaScriptCore で動かす（`web/sensor-core.js`。`src/modes/sensor/native/core.ts`）。走りごとに新しい JS の場所を作り、ブラウザにある時計・localStorage・base64 などは前置き（`js/jsc-prelude.js`）で入れる | `RunFormCoach/SensorEngine.swift` |
 | センサー・心拍計 | ネイティブの CoreBluetooth。ウェブの画面と JavaScriptCore には `navigator.bluetooth` の代わり（`src/modes/sensor/native/btShim.ts`。ウェブの画面には `web/bt-shim.js` をページを開く前に入れる）を入れ、`ble.ts`・`heart.ts` は変えずに動く。くわしくは `docs/sensor-mode.md` の「iPhone アプリの中で」 | `RunFormCoach/BLEHub.swift` |
@@ -19,17 +20,17 @@
 | メトロノーム | ネイティブで拍の音を作って鳴らす（腰スマホは計算の側から、トレッドミルはウェブの画面から `metronome`。`METRONOME` は計算の側から受け取る） | `Sound.swift` |
 | 起こしておく | バックグラウンドの位置情報（外の走り）・音・Bluetooth（センサーラン） | `Info.plist` の `UIBackgroundModes` |
 | 記録 | 60秒ごとに、記録のかたまりと記録の頭をアプリの中のファイルに書く（`Application Support/native-runs/<記録の id>/`。腰スマホ `phone-log-…`・センサーラン `sensor-log-…`）。落ちても、そこまでは残る | `RunFormCoach/RunFiles.swift` |
-| 送る | 走り終わったら、ウェブの画面がファイルを読み、ウェブと同じ入れ物（IndexedDB の `PHONE_LOGS`・`SENSOR_LOGS`）に入れ、同じしくみ（`src/core/upload/`）で Mac へ送る。`/api/upload` はアプリが公開先（`Info.plist` の `RFCApiOrigin`）へ中継する。落ちた走りは、次に開いたときに入れる | `src/modes/phone/native/bridge.ts` |
+| 送る | 走り終わったら、ウェブの画面がファイルを読み、ウェブと同じ入れ物（IndexedDB の `PHONE_LOGS`・`SENSOR_LOGS`）に入れ、同じしくみ（`src/core/upload/`）で Mac へ送る。`/api/upload` はアプリが公開先（`Info.plist` の `RFCApiOrigin`）へ中継する。落ちた走りは、次に開いたときに入れる。App Store に出すアプリは入れ物に入れるだけで送らず、中継もしない | `src/modes/phone/native/bridge.ts` |
 
 - アプリの中かどうかは `window.webkit.messageHandlers.rfc` があるかで見分ける（`nativeHost()`）。Safari・Bluefy では今までどおりで、走る画面が自分で測って声を出す。
-- ホームはウェブと同じ（3つの走り方・センサーの枠・心拍計の枠）。違うのは、腰スマホとセンサーランの説明（画面を消してよい）だけ。センサーにつなぐ口（`navigator.bluetooth` の代わり）がないときは、センサーランとセンサーの枠を出さない。
+- ホームはウェブと同じ（3つの走り方・センサーの枠・心拍計の枠。App Store に出すアプリは腰スマホだけ）。違うのは、腰スマホとセンサーランの説明（画面を消してよい）だけ。センサーにつなぐ口（`navigator.bluetooth` の代わり）がないときは、センサーランとセンサーの枠を出さない。
 - ふつうのアプリ（`/`）の腰スマホのモードでは、センサーをつないでいても使わない（腰スマホの計算だけをアプリの側で動かしているため）。
   テスト用のページ `/lab/` の腰スマホの走りでは、ウェブと同じく、つながっているセンサー（答えつきの記録は心拍計も）を別の記録に残す（下の「テスト用のページ /lab/」）。
 - 走る画面（腰スマホの `PhoneLive`、センサーランの `SensorLiveApp`）は、始める・終える（長押し）を頼み、1/4秒ごとに届く画面の値を出すだけ。画面を消している間は値を渡さない（ウェブの画面の JS は2秒に1回しか動かないため）。ウェブの画面が開き直されたら、走っている走りの画面に戻る（`active`）。
 - 記録の events には、アプリの印 `host:ios-app` と、アプリの様子の変わり目（`app:background`・`app:active`・`app:locked`・`app:unlocked`・`audio:interrupted:began|ended`・`location:auth:…`・`web:terminated`）が入る。画面を消している間に測れていたかを、記録で確かめられる。
 - 記録の `device.userAgent` には `RunFormCoachApp/<版>` が入る。
 - 外のリンク（/theory/ の論文など）は、アプリの中で開かず Safari で開く。`alert`・`confirm`・`prompt` はネイティブの確かめの画面で出す。
-- 送る鍵：`build.sh` で作った開発用のアプリ（`RFCShowLab` が YES＝`window.__rfcApp.lab` が true）は、ふつうのページ（`/`）でもテスト期間の既定の鍵で送る（2026-12-07 本人「自動で送られるようにしてほしい」。それまでは `/` で走った記録が、`/lab/` を開くまで送られなかった）。開くたびに、端末に残っている直近14日の記録も送る。App Store に出すアプリ（`RFCShowLab` が NO）は、ウェブのふつうのアプリと同じく手で鍵を入れたときだけ。
+- 送る鍵：`build.sh` で作った開発用のアプリ（`RFCShowLab` が YES＝`window.__rfcApp.lab` が true）は、ふつうのページ（`/`）でもテスト期間の既定の鍵で送る（2026-12-07 本人「自動で送られるようにしてほしい」。それまでは `/` で走った記録が、`/lab/` を開くまで送られなかった）。開くたびに、端末に残っている直近14日の記録も送る。App Store に出すアプリ（`RFCShowLab` が NO）は、手で入れた鍵があっても送らない（2026-12-19。下の「App Store に出すアプリの形」）。
 - 記録の events には、音の種類の切り替え（`audio:duck`・`audio:unduck`・`audio:mix`。それぞれ `other:1|0` は切り替える前にほかのアプリの音が鳴っていたか、しくじったときは `audio:duck:error <文>` など）も入る。腰スマホ・センサーランはアプリの側の記録、トレッドミルはウェブの画面の記録（`camera/screens/Live.tsx`）。
 
 ### 音の種類（ほかのアプリの音を止めない）
@@ -51,7 +52,7 @@
 ### テスト用のページ /lab/ と、確かめ用のもの
 
 - `/lab/` は、`RFC_SHOW_LAB=YES` で作ったアプリ（`build.sh` の `sim`・`device`。既定で YES）だけに入れる。ホームの下に「テスト用のページ」を出し、`/lab/` の「アプリ」から `/` へ戻る。開発用のアプリ（`/lab/` を入れたもの）は、いつも `/lab/` で開く（2026-12-16 本人「開発段階なので、基本的に /lab/ の走りに」）。App Store に出すアプリは、前に開いていたページで開く。
-- App Store に出すアプリ（`RFC_SHOW_LAB=NO`。Xcode のプロジェクトの既定）は、`Info.plist` の `RFCShowLab` が NO になり、ホームに入り口を出さず、`/lab` へ行くのも止め、作るときに `web/lab/` を束から除く（ビルドの段「/lab/ を出すアプリから除く」）。テストの機能をふつうのアプリに出さない決まり（`CLAUDE.md`）と、隠れた機能を禁じる審査の決まりのため。
+- App Store に出すアプリ（`RFC_SHOW_LAB=NO`。Xcode のプロジェクトの既定）は、`Info.plist` の `RFCShowLab` が NO になり、ホームに入り口を出さず、`/lab` へ行くのも止め、作るときに `web/lab/` を束から除く（ビルドの段「出すアプリの束を整える」＝`release-web.sh`）。テストの機能をふつうのアプリに出さない決まり（`CLAUDE.md`）と、隠れた機能を禁じる審査の決まりのため。
 - 確かめ用の起動の引数（`-selfcheck`・`-replay`・`-autostart`・`-page`・`-fakeMotion` など）と、Mac の Safari から中を見る `isInspectable` は、Debug で作ったアプリ（シミュレータ）だけ。`device` は Release で作るので入らない。
 - `/lab/` の腰スマホの走り（答えつきの記録・崩しの撮影・開発中の機能）では、つながっているセンサーと、答えつきの記録の心拍計を、腰スマホとは別の記録（`sensor-log-…`、`with: 'phone'`）に残す（2026-12-09。それまでアプリの中ではウェブの道にしかなく、センサーの記録が取れなかった）。
   - 決めはウェブの走る画面（`PhoneLive.tsx`）と同じ：センサーが1つでもつながっているか、答えつきの記録で心拍計がつながっていれば記録する。答えつきの記録は震わせない・心拍も記録、ほかの走りは震わせる。模擬データでは記録しない。声と2つの立ち方の案内はない。
@@ -63,8 +64,25 @@
   - 開き直したウェブの画面は、腰スマホの走る画面に戻る（いっしょの記録はセンサーランの画面に戻さない）。
   - `RFCShowLab` が NO のアプリ（出すアプリ）では、ネイティブの側でも受けない。
 - トレッドミルの腰スマホ（`/lab/` だけ）で位置情報を「画面を消しても続けるためだけ」に使うのは、`/lab/` のあるアプリだけ。出すアプリでは、外の走り（腰スマホ・センサーラン）だけで位置情報を使う。
-- `PrivacyInfo.xcprivacy`：追跡なし、理由を書く決まりのある API は UserDefaults（CA92.1）と systemUptime（35F9.1）。集めるデータの種類は、記録を送るかの決め（本人の決め待ち）のあとで書く。
+- `PrivacyInfo.xcprivacy`：追跡なし、理由を書く決まりのある API は UserDefaults（CA92.1）と systemUptime（35F9.1）。集めるデータの種類はなし（App Store に出すアプリは記録を送らない。2026-12-19）。開発用のアプリを TestFlight などでほかの人に配るなら書き直す。
 - アイコンは、ホームの左上の印（二重の丸と上下の線、`--accent` の色・`--bg` の地）を 1024 の四角にしたもの（`Assets.xcassets/AppIcon.appiconset`）。
+
+### App Store に出すアプリの形（2026-12-19 本人の決め）
+
+最初に出すのは、腰スマホだけ・日本語だけ・ピッチの声だけ・記録を端末の外に出さない形。見分けは `RFCShowLab`（NO が出すアプリ）だけで、ウェブの画面では `src/core/appShape.ts`（`window.__rfcApp.lab` が false なら `storeApp`）。
+
+| こと | 出すアプリ | どこで |
+|---|---|---|
+| ホーム | 腰スマホだけ。走り方を選ぶボタン・センサーと心拍計の枠・テスト用のページ・フォームの見方（カメラ版の説明がほとんどのため）は出さない。いちばん下に「プライバシーポリシー」（公開先の https の `/privacy/` を Safari で開く。ウェブと開発用のアプリにも出す） | `src/screens/homeParts.ts`、`src/ui/Privacy.tsx`、`src/core/site.ts` |
+| 声 | ピッチだけ（接地の「腰が沈んで…」は言わない。接地は測って記録する）。JavaScriptCore の計算に、`RunEngine.swift` が `store`（`!RFCShowLab`）を渡す。ウェブの画面からは決めない | `src/modes/phone/session.ts` の `phoneVoiced`、`native/core.ts` |
+| 送らない | 手で入れた鍵があっても送らない（順番待ちに入れず、送る画面も出ない）。アプリの側も `/api/…` の中継を止める | `src/core/upload/uploads.ts` の `getUploadKey`、`WebHost.swift`（`blockApi`） |
+| 字の形 | Google Fonts を読まない。数字の Barlow Condensed（SIL OFL 1.1、約0.3MB）だけ `fonts/` から入れ、日本語は端末の字（Hiragino Sans）。束に Google Fonts の読み込みが残っていたら作るのを止める | `ios/RunFormCoach/fonts/`、`release-web.sh` |
+| 束 | `web/lab/`・`web/mediapipe/`・`web/models/` を除く（作ったアプリ 60MB → 12MB、シミュレータの Debug で測った） | `release-web.sh` |
+| Info.plist | カメラ・マイク・Bluetooth の許可の文と、`UIBackgroundModes` の `bluetooth-central` を消す（location・audio は残す）。`ITSAppUsesNonExemptEncryption` は NO（どちらのアプリも） | `release-plist.sh`、`Info.plist` |
+| アプリの側 | `bt-shim.js` を入れず、`bt`・`sensorStart` の頼みを断り、カメラの許可を出さない（許可の文がないまま使うと落ちるため） | `WebHost.swift` |
+| 位置情報 | 外の走りだけ（前から） | `RunEngine.swift` |
+
+- Xcode のビルドの段「出すアプリの束を整える」が `release-web.sh` と `release-plist.sh` を呼ぶ。`RFC_SHOW_LAB=YES` では何も変えず、同じ作り先で NO のあとに YES で作っても、除いたもの・消したものが戻る（シミュレータで確かめた）。
 
 ## 作る・入れる
 
@@ -166,6 +184,13 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 - センサーラン：作り物の相手で、胸を引き継ぎ・値と腰のスマホと位置を記録・60秒ごとにファイルへ・終わりの言葉・変わった localStorage を返す（`native/core.test.ts`）。作った `sensor-core.js` を前置きと一緒に node の何もない場所で動かし、同じ流れが通った（これで `btoa` が JavaScriptCore にないのが見つかり、前置きに足した）。シミュレータで、センサーなしのセンサーランを 75秒（JavaScriptCore の時計・待ち・位置・腰の値・声の案内・60秒の書き出し・終わり・ウェブの入れ物に入って結果の画面）。
 - `confirm` がネイティブの画面で出る、`/lab/` のファイルの入れ口で iPhone の選ぶ画面（写真ライブラリ・写真またはビデオを撮る・ファイルを選択）が出る（画面を撮って見た。選んで入れるところまでは押していない）。
 - 出すアプリの形（`RFC_SHOW_LAB=NO`・Release）で作ると、`web/lab/` が束になく、`RFCShowLab` が NO。
+
+App Store に出すアプリの形（2026-12-19。シミュレータ iPhone 17e・iOS 27.2 の Debug と、Mac の上のテスト）：
+
+- `RFC_SHOW_LAB=NO` で作ると、束に `lab/`・`mediapipe/`・`models/` がなく、Google Fonts の読み込みがなく、`index.html`・`theory/index.html` が `fonts/fonts.css` を読む。Info.plist にカメラ・マイク・Bluetooth の許可の文と `bluetooth-central` がなく、`ITSAppUsesNonExemptEncryption` が NO。同じ作り先で YES に作り直すと、全部戻った。
+- ホームは腰スマホだけ（画面を撮って見た。数字は Barlow Condensed で出た）。
+- 接地が線を越える模擬の値（4分ふつう → 同じピッチで上下動 9 → 7cm を90秒）を `-replay` で流すと、出すアプリは「腰が沈んで…」を言わず（接地の増えは最大 22% まで記録に入った）、開発用のアプリは2回言った。
+- 実機では確かめていない。Release の作り（Archive）でビルドの段が同じに動くかも、まだ見ていない。
 
 /lab/ の腰スマホの走りでセンサーもいっしょに記録する（2026-12-09。シミュレータ iPhone 18 Pro・iOS 27.2 と、Mac の上のテスト）：
 
