@@ -26,9 +26,11 @@ export const PHONE_SECOND_COLUMNS = [
 ] as const
 // 位置が届くたびの1行（外だけ）。位置そのもの（緯度・経度）は残さない（家の場所が分かるため）。速さは前の点からの距離で出し直せる
 export const PHONE_GPS_COLUMNS = ['t', 'wallMs', 'accuracy', 'speedDevice', 'stepM', 'raw', 'speed', 'used', 'altitude', 'altitudeAccuracy'] as const
+// 気圧計が値を出すたびの1行（iPhone アプリだけ。CMAltimeter）。坂で接地・上下動の値が変わるかを、あとで確かめるための記録だけ（2026-12-18 から）
+export const PHONE_BARO_COLUMNS = ['t', 'wallMs', 'relAltM', 'kPa'] as const
 // state の列の数字（しくみの状態）。mount の列の数字（付け方の問題）
-// 走っている間に少しずつ端末へ書き出す配列（core/logChunks.ts のかたまり。生の値・1秒ごとの値・GPS）
-export const PHONE_LOG_PATHS = ['rows', 'seconds', 'gps']
+// 走っている間に少しずつ端末へ書き出す配列（core/logChunks.ts のかたまり。生の値・1秒ごとの値・GPS・気圧計）
+export const PHONE_LOG_PATHS = ['rows', 'seconds', 'gps', 'baro']
 export const PHONE_STATES: readonly CoachState[] = ['waiting', 'running', 'paused', 'ended']
 export const PHONE_MOUNTS = [null, 'notWaist', 'loose', 'shifted'] as const
 
@@ -60,8 +62,10 @@ export interface PhoneLog {
   events: [number, string][] // [t, 話した言葉やしくみの状態の切り替え]
   gpsColumns?: readonly string[]
   gps?: (number | null)[][] // 位置が届くたびの値（PHONE_GPS_COLUMNS）。外だけ
+  baroColumns?: readonly string[]
+  baro?: (number | null)[][] // 気圧計の値（PHONE_BARO_COLUMNS）。iPhone アプリで、気圧計が値を出したときだけ（ウェブにはない）
   truncated?: boolean // 前の記録だけ：生の値が多すぎて途中で止めた（いまは上限を置かず、少しずつ端末へ書き出す）
-  // 走っている間に少しずつ端末へ書き出した記録（core/logChunks.ts。rows・seconds・gps は、端末の中ではかたまりに分けてある）
+  // 走っている間に少しずつ端末へ書き出した記録（core/logChunks.ts。rows・seconds・gps・baro は、端末の中ではかたまりに分けてある）
   chunks?: { n: number; paths: string[] }
   recording?: boolean
   updatedAt?: number
@@ -99,7 +103,10 @@ const UNITS = {
   gate: `速さで判定を止めた理由（${SPEED_GATES.map((s, i) => `${i}=${s ?? '止めていない'}`).join('、')}。noGps=GPS が取れない、noBase=基準の速さを作れなかった、slow・fast=基準の速さから外れた）。トレッドミルは null`,
   'gps:accuracy,speedDevice,stepM,raw,speed,used,altitude,altitudeAccuracy':
     '位置が届くたび（外だけ）：横の誤差 m・端末が出した速さ m/s・前に使った点からの距離 m・ならす前の速さ m/s・ならした速さ m/s・速さに使ったか（1/0）・高さ m・高さの誤差 m',
-  events: '話した言葉、state:状態（しくみの状態の切り替え）、tone:on:項目:テンポ（歩/分）・tone:off:項目（メトロノームを鳴らす・止める）、ref:later:ピッチ（基準を5〜12分の平均に置き換えた）、mount:loose（付け方がゆるいと見えた。記録だけで声にしない）、ref:speed:速さ（基準の速さ m/s。作れなければ none）、gate:on:理由・gate:off（速さで判定を止めた・戻した）、kind:practice:何回目:自分のピッチ・kind:test（ピッチを上げる練習・フォームのテストの走り）。練習のメトロノームは tone:on:practice:テンポ。崩しの撮影（drill.ts）は kind:drill:full|short:extra|base|upper（upper は上半身だけ）と、区間の印 protocol:区間:start・protocol:区間:end（jump1・still・jump2 は走る前・あとのジャンプと立つ間）・protocol:stopped（途中でやめた）・protocol:done。答えつきの記録（/lab/）は kind:drill:lab:base（付け方の区間を続けたときは kind:drill:lab:mount、付け方だけは kind:drill:lab:mountonly、頭の並びは kind:drill:lab:head）で、区間のあいだに走ったまま戻す間は protocol:back。頭の並びの猫背は protocol:hunchEyes（目線は前）・protocol:hunchDown（頭も落とす）。付け方の区間は protocol:付け方（mfix1・mfix2・mup・mside・mloose・mback〔腰の後ろ〕・mfix3）・mstill（じっと立つ）・mdrop（引き下げて放す）・mnormal（付け直したあとのふつう）・msit（腰を落とす）。付け方の区間で言わなかった付け方の確認の声は mount:quiet:言葉',
+  'baro:relAltM,kPa':
+    '気圧計（iPhone アプリだけ。CMAltimeter の相対の高さ）：気圧計を動かし始めたところからの高さの変わり m（上るとプラス）・気圧 kPa。値が届くたびに1行（届く間隔は端末が決める。実機でまだ確かめていない）。' +
+    '記録だけで、声にも判定にも使わない（坂で接地・上下動が変わるかを、あとで確かめるため）。気圧計がない・許可がないときは行がなく、events に baro:none・baro:denied・baro:error が残る。2026-12-18 より前の記録にはない',
+  events: '話した言葉、state:状態（しくみの状態の切り替え）、tone:on:項目:テンポ（歩/分）・tone:off:項目（メトロノームを鳴らす・止める）、ref:later:ピッチ（基準を5〜12分の平均に置き換えた）、mount:loose（付け方がゆるいと見えた。記録だけで声にしない）、ref:speed:速さ（基準の速さ m/s。作れなければ none）、gate:on:理由・gate:off（速さで判定を止めた・戻した）、kind:practice:何回目:自分のピッチ・kind:test（ピッチを上げる練習・フォームのテストの走り）。練習のメトロノームは tone:on:practice:テンポ。崩しの撮影（drill.ts）は kind:drill:full|short:extra|base|upper（upper は上半身だけ）と、区間の印 protocol:区間:start・protocol:区間:end（jump1・still・jump2 は走る前・あとのジャンプと立つ間）・protocol:stopped（途中でやめた）・protocol:done。答えつきの記録（/lab/）は kind:drill:lab:base（付け方の区間を続けたときは kind:drill:lab:mount、付け方だけは kind:drill:lab:mountonly、頭の並びは kind:drill:lab:head）で、区間のあいだに走ったまま戻す間は protocol:back。頭の並びの猫背は protocol:hunchEyes（目線は前）・protocol:hunchDown（頭も落とす）。付け方の区間は protocol:付け方（mfix1・mfix2・mup・mside・mloose・mback〔腰の後ろ〕・mfix3）・mstill（じっと立つ）・mdrop（引き下げて放す）・mnormal（付け直したあとのふつう）・msit（腰を落とす）。付け方の区間で言わなかった付け方の確認の声は mount:quiet:言葉。気圧計（iPhone アプリ）は baro:on（動かし始めた）・baro:none（ない）・baro:denied（許可がない）・baro:error 理由',
 }
 
 const r = (x: number, k: number) => Math.round(x * k) / k
@@ -135,6 +142,15 @@ export class PhoneLogRecorder {
   gps(f: GpsFix, o: FixOut) {
     if (!this.log.gps) return
     this.log.gps.push([r(f.t, 1000), this.wallMs(f.t), n(f.accuracy, 10), n(f.speed, 100), n(o.stepM, 100), n(o.raw, 100), n(o.speed, 100), o.used ? 1 : 0, n(f.altitude, 10), n(f.altitudeAccuracy, 10)])
+  }
+
+  // 気圧計の値を1つ（iPhone アプリだけ）。最初の値で列を作る（ウェブの記録・気圧計のない走りには baro がない）
+  baro(t: number, relAltM: number, kPa: number) {
+    if (!this.log.baro) {
+      this.log.baroColumns = PHONE_BARO_COLUMNS
+      this.log.baro = []
+    }
+    this.log.baro.push([r(t, 1000), this.wallMs(t), n(relAltM, 100), n(kPa, 10000)])
   }
 
   wallMs(t: number): number {

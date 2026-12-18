@@ -4,6 +4,7 @@
 //   ・1/4秒ごとに見回り（ウェブの走る画面のタイマーと同じ）：声とメトロノームを鳴らし、画面の値をウェブの画面に渡し、終えるかを決める
 //   ・60秒ごとに記録のかたまりをファイルに書く（RunFiles。アプリが落ちても、そこまでは残る）
 //   ・位置情報：外では GPS の速さを計算に渡す。トレッドミルでも、アプリを後ろで起こしておくために受け取る（緯度・経度はファイルに書かない）
+//   ・気圧計：腰スマホの走り（模擬データでないとき）で CMAltimeter の相対の高さと気圧を計算に渡し、記録に残すだけ（坂で接地・上下動が変わるかを、あとで確かめるため。2026-12-18 本人）
 //   ・テスト用のページ /lab/ では、つながっているセンサー（と心拍計）を SensorEngine の startAlong で別の記録に残す（同じ時計。区間の印も写す）
 // 試しのアプリ（ios/BackgroundSpike）で、画面を消して53分、Core Motion 100回/秒・JavaScriptCore・ネイティブの音が続いたやり方をそのまま使う
 //
@@ -27,6 +28,8 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
   private var alongId: String? // いっしょに記録しているセンサーの記録の id（main で決め、q で読む。走りの間は変えない）
 
   private let motion = CMMotionManager()
+  // 気圧計。走りの間だけ使うが、入れ物はずっと持っておく（その場で作って手放すと、値が届かないことがある）
+  private let altimeter = CMAltimeter()
   private let loc = CLLocationManager()
   private let q = DispatchQueue(label: "rfc.run") // 計算（JavaScriptCore）と見回りはこの1本の列で
   private let motionQ = DispatchQueue(label: "rfc.motion")
@@ -206,7 +209,9 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
           self.add(t: AppClock.since(m.timestamp), x: m.userAcceleration.x + m.gravity.x, y: m.userAcceleration.y + m.gravity.y, z: m.userAcceleration.z + m.gravity.z,
                    gx: m.rotationRate.x, gy: m.rotationRate.y, gz: m.rotationRate.z)
         }
-      } else if Self.fakeMotion {
+      }
+      startBaro()
+      if !motion.isDeviceMotionAvailable, Self.fakeMotion {
         // シミュレータの確かめ用：作り物の値（3Hz の上下＝ピッチ180。試しのアプリと同じ）
         let t = DispatchSource.makeTimerSource(queue: motionQ)
         t.schedule(deadline: .now(), repeating: .milliseconds(10))
@@ -227,6 +232,28 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     stepTimer = timer(every: 0.25) { [weak self] in self?.step() }
     chunkTimer = timer(every: chunkEvery, first: chunkEvery) { [weak self] in self?.writeChunk() }
     return ["logId": id]
+  }
+
+  // 気圧計（記録だけ）：値が届くたびに計算に渡す。時刻は動きのセンサーと同じく、アプリを開いてからの秒に直す。
+  // 使えないとき（シミュレータ・気圧計のない端末・「モーションとフィットネス」の許可がない）は、そのことを記録の events に残す
+  private func startBaro() {
+    guard CMAltimeter.isRelativeAltitudeAvailable() else { note("baro:none"); return }
+    let st = CMAltimeter.authorizationStatus()
+    if st == .denied || st == .restricted { note("baro:denied"); return }
+    let oq = OperationQueue()
+    oq.maxConcurrentOperationCount = 1
+    oq.underlyingQueue = motionQ
+    altimeter.startRelativeAltitudeUpdates(to: oq) { [weak self] d, err in
+      guard let self else { return }
+      if let err { self.note("baro:error \(err.localizedDescription)"); self.altimeter.stopRelativeAltitudeUpdates(); return }
+      guard let d else { return }
+      let args: [Any] = [AppClock.since(d.timestamp), d.relativeAltitude.doubleValue, d.pressure.doubleValue]
+      self.q.async { [weak self] in
+        guard let self, self.logId != nil else { return }
+        _ = self.rfc?.invokeMethod("baro", withArguments: args)
+      }
+    }
+    note("baro:on")
   }
 
   // 長押しで終える（ウェブの画面から）
@@ -331,6 +358,7 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     chunkTimer?.cancel(); chunkTimer = nil
     fakeTimer?.cancel(); fakeTimer = nil
     motion.stopDeviceMotionUpdates()
+    altimeter.stopRelativeAltitudeUpdates()
     flush()
     if let v = r.invokeMethod("finish", withArguments: [now]), !v.isNull, !v.isUndefined {
       passMarks(v)

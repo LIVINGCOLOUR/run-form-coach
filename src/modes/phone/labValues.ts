@@ -7,6 +7,7 @@ import { WAIST_SIT } from '../sensor/params'
 import { FreeCoach, type FreeItem, type FreeLine, type FreeSec } from './free'
 import { FREE } from './params'
 import { MOUNT_DROP, MOUNT_NORMAL, MOUNT_SIT, MOUNT_STILL, MOUNT_STOPS } from './drill'
+import { baroTable } from './baro'
 
 // 答えつきの記録（/lab/ の腰スマホ1台の走り。drill.ts の labPlan）と崩しの撮影の、区間ごとの値の表。採点（scripts/treadmill-grade.mjs）から使う。
 // Mac の drill の記録がなくても、スマホの記録の区間の印（protocol:<key>:start / end）から区間を作れる（sectionsFromMarks）。
@@ -370,6 +371,8 @@ export function labReport(file: unknown, sections: LabSection[], opts: { settle?
     for (const r of mt) p(`| ${r.name} | ${f(r.degPrev)}° | ${f(r.degFirst)}° | ${f(r.hz)} | ${f(r.zeta, 2)} | ${r.drops} | ${f(r.gyroHf, 2)} |`)
     p()
   }
+  // 気圧計の高さ（iPhone アプリの記録だけ。baro.ts）
+  out.push(...baroTable(log, sections))
   return out.join('\n')
 }
 

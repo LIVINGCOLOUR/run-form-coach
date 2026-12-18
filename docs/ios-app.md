@@ -13,7 +13,7 @@
 | センサーランの計算 | `SensorRunner`・`SensorRunLog`・`ble.ts`・`heart.ts` をそのまま JavaScriptCore で動かす（`web/sensor-core.js`。`src/modes/sensor/native/core.ts`）。走りごとに新しい JS の場所を作り、ブラウザにある時計・localStorage・base64 などは前置き（`js/jsc-prelude.js`）で入れる | `RunFormCoach/SensorEngine.swift` |
 | センサー・心拍計 | ネイティブの CoreBluetooth。ウェブの画面と JavaScriptCore には `navigator.bluetooth` の代わり（`src/modes/sensor/native/btShim.ts`。ウェブの画面には `web/bt-shim.js` をページを開く前に入れる）を入れ、`ble.ts`・`heart.ts` は変えずに動く。くわしくは `docs/sensor-mode.md` の「iPhone アプリの中で」 | `RunFormCoach/BLEHub.swift` |
 | カメラ（トレッドミル） | ウェブの画面の中で、ウェブと同じ（`docs/camera-mode.md` の「iPhone アプリの中で」）。カメラ・傾きセンサーの許可は自分のページにだけ出す。画面が消えないようにするのはアプリの側 | `WebHost.swift`（`WKUIDelegate`・`wakeLockShim`） |
-| 値 | Core Motion を 100Hz で頼み、0.1秒ごとに計算へ渡す（加速度は g × −9.80665、角速度は rad/s）。位置情報は速さ・高さ・誤差だけ（腰スマホの計算は緯度・経度も受けるが記録に書かない） | `RunEngine.swift`・`SensorEngine.swift` |
+| 値 | Core Motion を 100Hz で頼み、0.1秒ごとに計算へ渡す（加速度は g × −9.80665、角速度は rad/s）。位置情報は速さ・高さ・誤差だけ（腰スマホの計算は緯度・経度も受けるが記録に書かない）。腰スマホの走り（模擬データでないとき）は、気圧計（CMAltimeter）の高さの変わりと気圧も計算に渡し、記録の `baro` に残す（記録だけ。2026-12-18 から。気圧計がない・許可がないときは events に `baro:none`・`baro:denied`・`baro:error`） | `RunEngine.swift`・`SensorEngine.swift` |
 | 時計 | 記録の時刻はアプリを開いてからの秒（ウェブの performance.now() と同じ考え）。端末の起動からの秒は記録に入れない（ふつうの時刻と並べると端末を起動した時刻が分かり、Apple の決まり 35F9.1 で端末の外に出せないため） | `RunFormCoach/AppClock.swift` |
 | 声 | 計算が出した言葉（腰スマホ・センサーラン）と、ウェブの画面が頼んだ言葉（トレッドミル〔カメラ版〕・ホームの声の試し。`src/core/nativeSound.ts` → `say`）を、音声ファイル（`public/voices/female/<id>.m4a`）でネイティブに鳴らす。ファイルがない言葉は端末の読み上げ。重ねない・1秒あける・待たせるのは3つまで（`src/core/voice.ts` と同じ決まり）。アプリの中のウェブの画面では音を鳴らさない（下の「音の種類」） | `RunFormCoach/Sound.swift` |
 | メトロノーム | ネイティブで拍の音を作って鳴らす（腰スマホは計算の側から、トレッドミルはウェブの画面から `metronome`。`METRONOME` は計算の側から受け取る） | `Sound.swift` |
@@ -78,7 +78,7 @@ RFC_SHOW_LAB=NO ./ios/RunFormCoach/build.sh device   # /lab/ なし（出すア�
 - どれも先に `npm run build` を流し、`web/` を作り直す（`web/` は作ったものなのでリポジトリに入れない）。計算の JS（`phone-core.js`・`sensor-core.js`）と `bt-shim.js` は `js/vite.config.mjs` で作り、`jsc-prelude.js` は写す。
 - iPhone は無料の個人チームで署名する（チームの ID は鍵束から読み、表示しない）。アプリの ID は `dev.runformcoach.app`。入れたアプリは7日で開けなくなるので、またつないで `device` で入れ直す。
 - 初めてのときは iPhone の「設定 → 一般 → VPNとデバイス管理」で開発元を信頼する。
-- 許可：位置情報（走り始めたとき。「Appの使用中は許可」）・Bluetooth（センサーをつなぐとき）・カメラ（トレッドミル）・動き（聞かれたら許可）。
+- 許可：位置情報（走り始めたとき。「Appの使用中は許可」）・Bluetooth（センサーをつなぐとき）・カメラ（トレッドミル）・動き（聞かれたら許可。腰スマホの走りで気圧計を使うので、「モーションとフィットネス」を聞かれるはず。実機で確かめていない）。
 
 ### シミュレータで確かめる（動きのセンサー・カメラ・Bluetooth はない）
 

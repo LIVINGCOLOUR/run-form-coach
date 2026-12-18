@@ -19,7 +19,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>スロー分析の動画をその場で撮るときに、動画の音を録るために使います。走っている間の声かけでは使いません。</string>
 	<key>NSMotionUsageDescription</key>
-	<string>腰に付けたスマホの動きで、走り方（ピッチなど）を測ります。</string>
+	<string>腰に付けたスマホの動きで、走り方（ピッチなど）を測ります。坂の上り下りを確かめるため、気圧計の高さの変わりも記録します。</string>
 	<key>RFCShowLab</key>
 	<string>$(RFC_SHOW_LAB)</string>
 	<key>RFCApiOrigin</key>

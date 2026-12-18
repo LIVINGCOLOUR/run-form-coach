@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SPEED_GATES } from './speed'
 import { AT_DEFAULT_SEC, AT_LOCAL_SEC, AT_TRIM_SEC, atReport, atSeconds, atWarnings, cutAt, parseAt, parseClock } from './atSegments'
 import { MOTION_AXES } from './axes'
-import { PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS } from './log'
+import { PHONE_BARO_COLUMNS, PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS } from './log'
 
 // 時刻は、テストを動かす Mac の時刻の決まりで作る（atSegments.ts も同じ決まりで読むので、どの時刻の決まりでも同じ結果になる）
 const at = (d: number, h: number, m: number, s = 0) => new Date(2026, 11, d, h, m, s).getTime()
@@ -114,6 +114,12 @@ describe('時刻で切る', () => {
     expect(md).toContain('### ふつう（全体）からの変わり')
     expect(md).toContain('### 直前のふつう（120 秒）からの変わり')
     expect(md).toContain('そのまま名前にした）：腕振り')
+    // 気圧計の値のない記録（ウェブ・前の記録）は、気圧計の表を出さない。ある記録（iPhone アプリ）は区間ごとの高さの変わりを出す
+    expect(md).not.toContain('気圧計')
+    const baro = Array.from({ length: 1200 }, (_, i) => [i, from + i * 1000, i / 100, 101])
+    const withBaro = atReport({ ...log, baroColumns: PHONE_BARO_COLUMNS, baro }, '18:10=sitmid', 'x.json')
+    expect(withBaro).toContain('### 気圧計の高さの変わり')
+    expect(withBaro).toMatch(/\| 腰を落とす（中）（18:10） \| \+0\.6 \| 60 \|/)
   })
 
   it('--speed-all：GPS の速さだけで判定しなかった秒（遅い・速い・GPS なし）を足し、止まった・付け方の問題・速さの基準なしは足さない', () => {

@@ -151,6 +151,13 @@ export class NativeRun {
     this.run.gps({ t, lat, lon, accuracy, speed: speed !== null && speed >= 0 ? speed : null, altitude, altitudeAccuracy })
   }
 
+  // 気圧計の値を1つ受け取る（ネイティブの CMAltimeter。記録だけ）。t はアプリを開いてからの秒（Core Motion の timestamp を直したもの）。
+  // relAltM は気圧計を動かし始めたところからの高さの変わり m、kPa は気圧
+  baro(t: number, relAltM: number, kPa: number) {
+    if (this.finished || this.sim) return
+    this.run.rec.baro(t, relAltM, kPa)
+  }
+
   // 1/4秒ごと（ウェブの走る画面のタイマーと同じ）。模擬データを流し込み、見回り、出す声・音・画面の値を返す
   step(up: number, host: NativeHost): NativeStep {
     const t = this.now(up)
@@ -273,6 +280,10 @@ export function feed(flat: number[]) {
 
 export function gps(t: number, lat: number, lon: number, accuracy: number, speed: number | null, altitude: number | null, altitudeAccuracy: number | null) {
   cur?.gps(t, lat, lon, accuracy, speed, altitude, altitudeAccuracy)
+}
+
+export function baro(t: number, relAltM: number, kPa: number) {
+  cur?.baro(t, relAltM, kPa)
 }
 
 // host：{ tone, tempo, gpsError } の JSON

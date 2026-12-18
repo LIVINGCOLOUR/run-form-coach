@@ -2,6 +2,7 @@ import { WAIST_SIT } from '../sensor/params'
 import { labBaseLine, labBaseOf, labChangeTable, labLog, labMedian, labRow, labSeconds, labStepName, labValueNote, labValueTable, type LabBase, type LabRow, type LabSecond } from './labValues'
 import { SPEED_GATES } from './speed'
 import { phoneWearNote } from './log'
+import { baroTable } from './baro'
 
 // ふつうのアプリ（/ 。/lab/ ではない）で外を走り、腕時計（スマートバンド）の時刻で「18:06 から1分 腰を落とす」のように
 // 自分で区間を決めて崩した記録を、あとから言った時刻で切って、区間ごとの値の表を出す（npm run grade -- <rfc-phone-….json> --at "…"）。
@@ -234,6 +235,8 @@ export function atReport(file: unknown, spec: string, path = '', o: { speedAll?:
   p('見分けの値：腰落ちで正（接地の割合が増え、山が下がる）、弾むで負。ブレーキは基準との差（m/s）。' +
     `直前のふつうからの変わりの見分けの値・決まりは、直前のふつうの値で出した（ばらつきは、直前のふつうの秒が ${WAIST_SIT.sdMinN} より少ないので決めた値）`)
   p()
+  // 気圧計の高さ（iPhone アプリの記録だけ。baro.ts）。区間は書いた時刻のまま（両端は除かない）
+  out.push(...baroTable(log, cuts.map((c) => ({ name: label(c), start: c.seg.start, end: c.seg.end }))))
   return out.join('\n')
 }
 
