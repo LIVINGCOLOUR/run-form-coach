@@ -130,10 +130,12 @@ for (const g of fresh) {
     const dest = join(out, g.name)
     let text
     let effort // 走ったあとに答えたきつさ（rfc-effort-….json。src/modes/phone/effort.ts）
+    let wear // 腰スマホの記録のスマホの位置（src/modes/phone/log.ts の wear。ないのは前）
     if (g.of <= 1) {
       const r = await fetchJson(g.parts[0])
       text = r.text
       effort = r.data.effort
+      wear = r.data.log?.wear
     }
     else {
       // 分けたファイルを番号順に取ってきて、1番目に2番目からの配列を足す（ほかの中身は1番目のもの）
@@ -152,11 +154,12 @@ for (const g of fresh) {
         }
       }
       delete base.part
+      wear = base.log?.wear
       text = JSON.stringify(base)
     }
     writeFileSync(`${dest}.part`, text)
     renameSync(`${dest}.part`, dest)
-    console.log(`取ってきた: ${g.name}（${mb(text.length)}${g.of > 1 ? `、${g.of} つをつないだ` : ''}）${effort ? `  きつさ：${effort.label}（${effort.rpe}/10）` : ''}`)
+    console.log(`取ってきた: ${g.name}（${mb(text.length)}${g.of > 1 ? `、${g.of} つをつないだ` : ''}）${effort ? `  きつさ：${effort.label}（${effort.rpe}/10）` : ''}${wear === 'back' ? '  スマホの位置：後ろ' : ''}`)
   } catch (e) {
     failed++
     console.error(`取ってこられなかった: ${g.name}（${e instanceof Error ? e.message : e}）`)

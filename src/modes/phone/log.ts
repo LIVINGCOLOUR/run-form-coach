@@ -32,6 +32,14 @@ export const PHONE_LOG_PATHS = ['rows', 'seconds', 'gps']
 export const PHONE_STATES: readonly CoachState[] = ['waiting', 'running', 'paused', 'ended']
 export const PHONE_MOUNTS = [null, 'notWaist', 'loose', 'shifted'] as const
 
+// スマホの位置（ホームと /lab/ の「スマホの位置」。storage.ts の loadPhoneWear）。front＝腰の前・おへその下（既定）、back＝腰の後ろの真ん中。
+// いまは記録に残すだけで、測り方・線は前も後ろも同じ
+export type PhoneWear = 'front' | 'back'
+// 記録のスマホの位置。印のない記録（2026-12-18 より前）は前
+export const phoneWearOf = (log: { wear?: PhoneWear }): PhoneWear => (log.wear === 'back' ? 'back' : 'front')
+// Mac の採点の表の頭に書く、スマホの位置の言葉。前（既定）は書かない
+export const phoneWearNote = (log: { wear?: PhoneWear }): string => (phoneWearOf(log) === 'back' ? 'スマホの位置：後ろ（腰の真ん中）' : '')
+
 export interface PhoneLog {
   id: string
   mode: 'phone'
@@ -39,6 +47,7 @@ export interface PhoneLog {
   clock: { perfMs: number; epochMs: number } // 同じ瞬間の performance.now() と Date.now()
   device: { userAgent: string; intervalMs: number | null; gyro: boolean; sim?: number } // sim：模擬データで試したときの速さ（倍）
   where?: 'outdoor' | 'treadmill' // 外（GPS の速さで判定を止める）か、トレッドミル（速さは一定とみなす）か
+  wear?: PhoneWear // スマホの位置（腰の前か後ろか）。ないのは 2026-12-18 より前の記録で、前
   // 生の値（ax〜gz）の軸の並びと符号の決まり（axes.ts）。axes 2：端末の x・y・z 軸、加速度は W3C の向き（止まっていると上向き +9.8）。
   // accSign：ブラウザの加速度にかけた数（iOS のウェブは −1）。2026-12-07 より前の記録にはない（ウェブの道は gx〜gz の並びが違い、iOS は加速度の符号が逆。
   // Mac では axes.ts の currentPhoneLog でそろえて読む）
@@ -66,6 +75,7 @@ const UNITS = {
   'ax,ay,az': 'm/s²。重力を含む加速度（スマホの座標。x＝画面の右・y＝上の端・z＝画面から外）。W3C の向き（止まっていると上向きに +9.8）にそろえた値で、ウェブは accelerationIncludingGravity × motion.accSign（iOS のウェブは −1）',
   'gx,gy,gz': 'rad/s。角速度。端末の x・y・z 軸まわり（ウェブは rotationRate の alpha・beta・gamma を deg/s から直した）。取れないときは null',
   motion: '生の値の決まりの印（axes.ts）。axes 2 が上の決まり。印のない記録（2026-12-07 より前）は、ウェブの道で gx=beta・gy=gamma・gz=alpha（本当は y・z・x 軸まわり）、加速度はブラウザの値のまま（iOS は符号が逆）。ネイティブ（userAgent に RunFormCoachApp/）は印がなくても上の決まり',
+  wear: 'スマホの位置（ホームと /lab/ の設定）。front＝腰の前・おへその下のポーチ、back＝腰の後ろの真ん中。記録だけで、測り方も線も同じ。2026-12-18 より前の記録にはない（前）',
   state: `しくみの状態（${PHONE_STATES.map((s, i) => `${i}=${s}`).join('、')}）`,
   sec: '走っていた秒（一時停止中は進まない。結果の画面の時間）',
   'cadence,bounceCm,brakingMs': '歩/分・cm・m/s。その秒の直近4秒から出した値。brakingMs は、ジャイロがあれば1コマごとに向きを直してから出した値',
@@ -113,6 +123,8 @@ export class PhoneLogRecorder {
       seconds: [],
       events: [],
       where,
+      // スマホの位置。走る画面（screens/PhoneLive.tsx）とアプリの中の計算（native/core.ts）が、設定で後ろを選んだときに書き直す
+      wear: 'front',
     }
     if (where === 'outdoor') {
       this.log.gpsColumns = PHONE_GPS_COLUMNS

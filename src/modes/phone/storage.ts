@@ -2,7 +2,7 @@ import { shareFile } from '../../core/exportLog'
 import { allRecords, deleteLog, loadLog, loadLogStamps, logChunkReader, PHONE_LOGS, PHONE_SESSIONS, putRecord, writeLogChunk } from '../../core/storage'
 import { LogSaver, logPieces, partCount } from '../../core/logChunks'
 import type { UploadPayload } from '../../core/upload/queue'
-import { PHONE_LOG_PATHS, type PhoneLog } from './log'
+import { PHONE_LOG_PATHS, type PhoneLog, type PhoneWear } from './log'
 import { heightOk } from './bodyCadence'
 import { effortPayload } from './effort'
 import type { PhoneSession, PhoneWhere } from './session'
@@ -67,6 +67,24 @@ export function loadPhoneWhere(): PhoneWhere {
 export function savePhoneWhere(where: PhoneWhere) {
   try {
     localStorage.setItem(WHERE_KEY, where)
+  } catch {
+    /* 保存できない環境では何もしない */
+  }
+}
+
+// ホームと /lab/ の「スマホの位置」で選んだ、腰のどこに付けるか（前・おへその下か、後ろの真ん中か）。端末に覚えておく（localStorage。使えない環境では前のまま）。
+// 走るたびに記録に入れる（log.ts の wear）。いまは記録だけで、測り方・線は変えない
+const WEAR_KEY = 'rfc.phoneWear'
+export function loadPhoneWear(): PhoneWear {
+  try {
+    return localStorage.getItem(WEAR_KEY) === 'back' ? 'back' : 'front'
+  } catch {
+    return 'front'
+  }
+}
+export function savePhoneWear(wear: PhoneWear) {
+  try {
+    localStorage.setItem(WEAR_KEY, wear)
   } catch {
     /* 保存できない環境では何もしない */
   }

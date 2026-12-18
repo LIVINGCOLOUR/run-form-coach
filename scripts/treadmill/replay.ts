@@ -30,7 +30,7 @@ import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from '../../src/modes/phone/se
 import { PHONE_CUE } from '../../src/modes/phone/analyzer'
 import { MOUNT, PHONE_LIMITS } from '../../src/modes/phone/params'
 import { currentPhoneLog } from '../../src/modes/phone/axes'
-import type { PhoneLog } from '../../src/modes/phone/log'
+import { phoneWearNote, type PhoneLog } from '../../src/modes/phone/log'
 import type { DrillOptions } from '../../src/modes/phone/drill'
 
 // --set で書き換えられる入れ物
@@ -113,6 +113,9 @@ const unwrap = <T>(f: unknown): { log: T; session?: unknown } => {
 export function isPhone(file: unknown): boolean {
   return (unwrap<{ mode?: string }>(file).log as { mode?: string }).mode === 'phone'
 }
+
+// スマホの記録のスマホの位置（腰の後ろのときだけ言葉を返す。前は空。src/modes/phone/log.ts の wear）
+export const wearNote = (file: unknown): string => phoneWearNote(unwrap<PhoneLog>(file).log)
 
 // 記録にある言葉（撮ったときのもの）を、ふつうの時刻に直して返す
 export function loggedEvents(file: unknown): { events: Ev[]; clock: boolean } {

@@ -2,7 +2,7 @@ import type { CoachEvent } from '../../../core/engine'
 import { LOG_CHUNK, restoreChunk, takeChunk, type LogChunk } from '../../../core/logChunks'
 import { METRONOME } from '../../../core/params'
 import { phraseId } from '../../../core/phrases'
-import { PHONE_LOG_PATHS, type PhoneLog } from '../log'
+import { PHONE_LOG_PATHS, type PhoneLog, type PhoneWear } from '../log'
 import { currentPhoneLog } from '../axes'
 import { PhoneLoop, type Hud } from '../loop'
 import { PhoneRun, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
@@ -32,6 +32,7 @@ export interface NativeStart {
   // ウェブの走る画面と同じく、記録の events に sensor:log <id> を書き、結果の session.sensorLogId に入れ、区間の印をセンサーの記録へ写す
   sensorLogId?: string
   heightCm?: number | null // 身長（cm。入れた人だけ。体格と速さの目安との比べ。記録には入れない）
+  wear?: PhoneWear // スマホの位置（腰の前か後ろか。ホーム・/lab/ の設定）。記録に残すだけ。ないときは前
 }
 
 // 声：言葉と、音声ファイルの id（public/voices/<声>/<id>.m4a。ファイルがない言葉は null で、端末の読み上げで言う）
@@ -93,6 +94,7 @@ export class NativeRun {
     this.t0 = o.up
     this.run = new PhoneRun({ perfMs: o.up * 1000, epochMs: o.epochMs }, { userAgent: o.userAgent, intervalMs: o.intervalMs ?? null, ...(this.sim ? { sim: this.sim } : {}) }, o.where, o.kind)
     this.run.heightCm = o.heightCm ?? null
+    this.run.log.wear = o.wear === 'back' ? 'back' : 'front'
     this.loop = new PhoneLoop(this.run, this.t0)
     this.run.rec.event(this.t0, replay ? 'host:ios-app:replay' : 'host:ios-app')
     // いっしょに記録するセンサー（ウェブの走る画面と同じ書き方・同じ時刻）

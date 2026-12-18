@@ -1,6 +1,7 @@
 import { WAIST_SIT } from '../sensor/params'
 import { labBaseLine, labBaseOf, labChangeTable, labLog, labMedian, labRow, labSeconds, labStepName, labValueNote, labValueTable, type LabBase, type LabRow, type LabSecond } from './labValues'
 import { SPEED_GATES } from './speed'
+import { phoneWearNote } from './log'
 
 // ふつうのアプリ（/ 。/lab/ ではない）で外を走り、腕時計（スマートバンド）の時刻で「18:06 から1分 腰を落とす」のように
 // 自分で区間を決めて崩した記録を、あとから言った時刻で切って、区間ごとの値の表を出す（npm run grade -- <rfc-phone-….json> --at "…"）。
@@ -178,7 +179,7 @@ export function atReport(file: unknown, spec: string, path = '', o: { speedAll?:
   const day = new Date(log.startedAt)
   p(`# 時刻で区間を決めた記録の採点（${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())} ${clockOf(log.startedAt)} に始めた記録）`)
   p()
-  if (path) p(`- 記録: \`${path}\`（${outdoor ? '外' : 'トレッドミル'}、${clockOf(log.startedAt)}〜${clockOf(endedAt)}）`)
+  if (path) p(`- 記録: \`${path}\`（${outdoor ? '外' : 'トレッドミル'}、${clockOf(log.startedAt)}〜${clockOf(endedAt)}${phoneWearNote(log) ? `、${phoneWearNote(log)}` : ''}）`)
   p(`- 区間: \`--at "${spec}"\`。時刻は Mac の時刻の決まりで読み、日付は記録から決めた。終わりを書かなかった区間は ${AT_DEFAULT_SEC} 秒`)
   p(`- 区間の両端の ${AT_TRIM_SEC} 秒は除いた（腕時計とスマホの時計のずれ・崩し始めと戻すまで・値の窓の入れ替わり。AT_TRIM_SEC）`)
   p(speedAll

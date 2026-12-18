@@ -13,6 +13,7 @@ import { FORM_TEST, PRACTICE } from '../modes/phone/params'
 import { drillPlan, LAB_HEAD_TIME, LAB_TIME, labSteps, type DrillOptions, type DrillVersion, type LabOrder } from '../modes/phone/drill'
 import { exportPhoneLog, loadPhoneWhere, savePhoneWhere } from '../modes/phone/storage'
 import { startPhone } from '../modes/phone/screens/startPhone'
+import { WearSetting } from '../modes/phone/screens/WearSetting'
 import { nativeHost } from '../modes/phone/native/bridge'
 import { SensorPanel } from '../modes/sensor/SensorPanel'
 import { HeartPanel } from '../modes/sensor/HeartPanel'
@@ -152,6 +153,7 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
             {WHERE_NOTE[where]}
           </div>
         </div>
+        <WearSetting />
         {!head && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 13 }} className="muted">
