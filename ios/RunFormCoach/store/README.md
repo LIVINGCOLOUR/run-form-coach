@@ -1,0 +1,157 @@
+# App Store に出す文と欄
+
+App Store Connect の説明文・スクリーンショット・プライバシーの欄を触る前に読む。パスはリポジトリのいちばん上から。
+最初の版は「腰スマホだけ・日本語だけ・日本だけ・無料・声はピッチだけ」（2026-12-19 本人の決め）。腰の沈み（接地）の声は止め、接地・上下動・ブレーキ・左右差・気圧計の高さは、記録するか走ったあとに見せるだけ。
+審査で止まりそうなところと出典は `docs/ios-appstore.md`。この文書は、Mindstella（`~/Developer/Seiza/apps/keisaku/store/README.md`、2026-12-17 に審査へ）の形にそろえた。
+
+<!-- 2026-12-19 に書いた。まだ App Store Connect に入れていない。字数は下の「字数の確かめ方」のスクリプトで数えた -->
+
+## 決まり
+
+- 字数の上限（Mindstella の文書に、2026-12-11 に Apple の App information・Platform version information で確かめたとある。こちらでは読み直していない）：名前30字・サブタイトル30字・プロモーション170字・説明4000字・キーワード100バイト（日本語は1字3バイト）。
+- キーワードは1つ3文字以上にした（Apple の説明は「2文字より長い」。日本語の2文字が通るかは確かめていない＝Mindstella と同じ）。
+- 書くのは、起きていること（「ピッチが落ちたら声で知らせる」）と測り方だけ。けがの予防・治療・「フォームが良くなる」・正確さは書かない（審査の決まり 1.4.1・2.3.7。`docs/ios-appstore.md` の 2-3）。測り方と、医療機器ではないことは説明文に書く。
+- 出すアプリにない機能（トレッドミルのカメラ・センサーラン・ピッチを上げる練習・フォームのテスト・腰の沈みの声）は書かない（2.3）。
+- 記録の中身を変えたら（`src/modes/phone/log.ts`）、ここと `public/privacy/index.html`・`ios/RunFormCoach/RunFormCoach/PrivacyInfo.xcprivacy` を同じ変更で直す。
+
+## 名前（30字まで）
+
+ランフォームコーチ：ピッチの声かけ
+
+<!-- 17字。ホームの画面の名前（Info.plist の CFBundleDisplayName）は「ランフォームコーチ」のまま。同じ名前のアプリが App Store にないかは未確認（App Store Connect で名前を入れたときに分かる） -->
+
+## サブタイトル（30字まで）
+
+スマホを腰に付けて、外を走るだけ
+
+## プロモーション（170字まで）
+
+スマホを腰のポーチに入れて、外を走るだけ。走り始めの自分よりピッチ（1分あたりの歩数）が落ちたままになると、走っている最中に声とメトロノームで知らせます。画面は消したままでかまいません。
+
+## 説明
+
+スマホを腰のベルトかウエストポーチに付けて、外を走る。
+ランフォームコーチは、走っている最中のピッチ（1分あたりの歩数）を測り、落ちたままになったら、その場で声で知らせます。
+
+■ 走っている最中に、声で知らせる
+走り始めの数分で、その日のあなたのピッチを測ります。そこから5%以上落ちた状態が続くと、「足の回転が落ちています。小さな歩幅で、軽く刻んでください。」と一度だけ声で知らせ、そのあとは走り始めのテンポのメトロノームを短く鳴らします。ピッチが戻ったら止まります。
+
+■ 比べるのは、走り始めの自分
+決まった数字ではなく、その日の走り始めのあなたと比べます。信号で止まったり、ペースを落としたりした間は、GPS の速さを見て判定を止めます。迷ったときは、声をかけない側にしています。
+
+■ 身長を入れると（入れなくても使えます）
+走り始めに1回だけ、ピッチを、体格と速さの目安（市民ランナーの研究の式）と比べます。目安よりはっきり少ないときだけ、声で知らせます。
+
+■ 付け方の確認
+スマホが腰ではなく、腕や手やポケットにあるように見えたら、腰のベルトに付けるよう声で知らせます。
+
+■ 画面を消したままで
+始めたら、画面を消してポーチに入れてかまいません。音楽など、ほかのアプリの音は止めず、声の間だけ小さくします。
+
+■ 走ったあとに
+ピッチの移り変わり、声なしで保てた時間を見られます。上下動・着地のブレーキ・接地の長さの、走り始めからの変化と、左右の接地の差の向きも見られます（これらは声では知らせません）。
+
+■ 測り方
+iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを測り、1歩ごとの間隔からピッチを出します。速さは GPS で測ります。腰に付けたスマホの値を専用の測定機と比べた研究は見つかっていないため、数字は目安です。姿勢（猫背や頭の位置）は見えません。
+医療機器ではなく、けがや病気の診断・治療・予防には使えません。痛みや体のことで気になるときは、医師に相談してください。
+
+■ 記録
+走りの記録は iPhone の中だけに残し、外へ送りません。アカウントはいりません。位置情報は、外を走っている間の速さを測るためと、画面を消しても測り続けるために使い、緯度・経度は記録に残しません。
+
+■ 走るときは
+周りの車や人に気をつけて走ってください。
+
+<!-- 説明文のもと：ピッチの声・5%・5秒続いたら・メトロノーム・速さで止める・身長の目安（8%、Malisoux 2023）・付け方の確認は docs/phone-spec.md の機能1・2・4。声の言葉は同じ文書の「知らせ方」。
+     ほかのアプリの音を止めないのは docs/ios-app.md の「音の種類」。走ったあとの画面は src/modes/phone/screens/PhoneResult.tsx（声なしで保てた時間・ピッチの推移・上下動・着地のブレーキ・接地の長さ・左右差）。
+     未確認：別の係が出すアプリの形に直している最中。直したあとの結果の画面に、上の「走ったあとに」の項目が残っているかを見る（「良い走りの割合」も出ているが、言葉が強いので説明文には書いていない） -->
+
+## キーワード（100バイトまで）
+
+ランニング,ケイデンス,メトロノーム,マラソン,ジョギング,走り方,cadence
+
+<!-- 97バイト。名前にある語（ラン・フォーム・コーチ・ピッチ・声かけ）は入れていない -->
+
+## そのほかの欄
+
+- 版：1.0（いまの Xcode の `MARKETING_VERSION` は 0.1。出す前に本人と決めて直す）。Bundle ID は `dev.runformcoach.app`（`project.pbxproj`）。
+- カテゴリ：ヘルスケア／フィットネス（Mindstella と同じ）。2つ目は「スポーツ」の案（本人が決める）。
+- プライバシーポリシーの URL：https://run-form-coach.vercel.app/privacy/ （`public/privacy/index.html`。**まだ公開していない**。main に入れると公開される）
+- サポートの URL：https://run-form-coach.vercel.app/privacy/#contact （連絡先のメールは本人の OK 待ち。ページには `{{CONTACT_EMAIL}}` を置いてある）
+- 著作権：`2026 {{SELLER_NAME}}`（個人の登録なので、販売元は本人の正式な名前になる＝`docs/ios-appstore.md` の 1。本人が入れる）
+- プライバシーの欄（Apple の App privacy details）：**「データの収集なし」。ただし、出すアプリで次の3つがそろったときだけ。**
+  1. 記録を送るしくみが動かない（`src/core/upload/uploads.ts` の `TEST_UPLOAD_KEY`、`WebHost.swift` の中継 `proxy`。別の係が直している）
+  2. 字の形を Google Fonts から読まない（`index.html`・`theory/index.html` が `fonts.googleapis.com` を読んでいる。アプリに字の形を入れる＝`docs/ios-appstore.md` の N4）
+  3. ほかに端末の外へ出る通信がない（上げる前に、Xcode の Privacy Report と、実機で通信を見て確かめる）
+  - Apple の決まりでは、端末の中だけで使うデータは「集める」に当たらない（`docs/ios-appstore.md` の 2-4）。`PrivacyInfo.xcprivacy` の `NSPrivacyCollectedDataTypes` は空で、これと合っている。
+- 対応する国：日本だけ（1.0 は日本語だけなので。2026-12-19 本人の決め）
+- 値段：無料（2026-12-19 本人の決め）
+- 機器：iPhone だけ（`TARGETED_DEVICE_FAMILY = 1`）。Mac と Apple Vision Pro では配らない（腰に付けて外を走るアプリなので。Mindstella と同じ）。iOS 16.0 から（`IPHONEOS_DEPLOYMENT_TARGET`）
+- 年齢制限：9+ の見込み（Mindstella と同じ答え方：「健康またはウェルネス関連」だけ「はい」、医療・治療の情報とほかは「なし」。未確認：答えを入れたときに出る区分を見る）
+- コンテンツ配信権：未確認（本人が決める）。材料：声は Google の Gemini の読み上げで作った（`scripts/gen-voices.mjs`。Google の決まりでは作ったものは利用者のもの、と読んだ＝`docs/ios-appstore.md` の 2-5）。判定の数字は CC BY・CC0 の研究データから決め、出典は /theory/ に出している。字の形をアプリに入れるなら、そのライセンス（SIL OFL の見込み、未確認）
+- 規制対象の医療機器の申告：EU 圏・英国・米国で配るヘルスケア／フィットネスのアプリに求められる。日本だけなら要らない見込み（Mindstella の文書のとおり。こちらでは Apple の文書を読み直していない）。聞かれたら「いいえ」
+- 暗号の輸出：`Info.plist` に `ITSAppUsesNonExemptEncryption` = NO がまだない（`docs/ios-appstore.md` の N5）。入れないと、上げるたびに聞かれる
+- 審査の連絡先：名前・電話・メールが要る。本人が入れる
+- サインイン：要らない
+
+## 審査の人へのメモ（App Review Information の Notes）
+
+英語で書く。サインインは要らない。画面を消しても測る理由（後ろの音・位置情報・動きのセンサー）を、隠さずに書く（2.5.4 で聞かれやすいところ）。
+
+> Run Form Coach is a running app (Japanese only). No sign-in is needed.
+>
+> WHAT IT DOES
+> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. Cadence is the only thing announced by voice in this version. Other values (vertical bounce, braking, contact time, left/right difference, barometric altitude change) are only recorded and shown on the result screen after the run.
+>
+> HOW TO TEST
+> 1. On the home screen, choose the waist run and tap the large button at the bottom ("はじめる"). Allow Location ("While Using the App") and Motion & Fitness when asked.
+> 2. Put the iPhone in a waist pouch or running belt and run outdoors for at least 5 minutes. The first 30 seconds to 3 minutes are used to build the baseline, so there is no cue before that.
+> 3. You may lock the screen. Measuring, the voice cue and the metronome continue.
+> 4. To see a cadence cue, run at your normal pace for about 5 minutes, then deliberately take longer, slower steps at the same speed for about 20 seconds.
+> 5. To finish, unlock the screen and press and hold the stop button. The result screen shows the cadence over time.
+> If you cannot run outdoors, you can start a run while walking; the app works, but it will usually not give a cadence cue because walking does not form a running baseline.
+>
+> BACKGROUND MODES
+> - Location: used only during an outdoor run, to measure running speed (judging is paused while the speed differs from the baseline, e.g. at traffic lights) and to keep the run active while the screen is locked in the pouch. "While Using the App" permission is enough; the blue location indicator is shown. Latitude and longitude are not stored. Location stops when the run ends.
+> - Audio: used only during a run, to play the voice cue and the metronome with the screen locked. The app mixes with other audio (music keeps playing and is only lowered while the voice speaks).
+> - Core Motion (accelerometer, gyroscope) and the barometer (CMAltimeter) are read only during a run.
+>
+> DATA
+> All run data stays on the device. Nothing is sent to us or to third parties. There is no account and no tracking.
+>
+> NOT A MEDICAL DEVICE
+> The app does not diagnose, treat or prevent injury or disease. The App Store description states this and tells users to consult a doctor about pain or health concerns.
+
+<!-- 未確認（出す前に、出すアプリで本当にこうなっているかを見る）：
+     ・1 のボタンの言葉と、許可の画面が出る順番（位置は走りを始めたときに RunEngine.swift が聞く。気圧計で「モーションとフィットネス」の許可が出るかは実機でまだ見ていない）
+     ・5 の止め方（長押し）。docs/ios-app.md は「始める・終える（長押し）」と書く
+     ・4 のやり方で声が出るか（5秒続いたら・速さが基準の ±10% の中にあること。わざと遅くするとペースも落ちやすく、速さで止まって声が出ないことがある）
+     ・審査の人が外を走れないときに備えて、走っている画面と声が鳴る場面の画面録画を添えると通りやすい見込み（推測）
+     ・「Location stops when the run ends」は RunEngine.swift の stopUpdatingLocation から。Bluetooth の後ろの動き（bluetooth-central）が Info.plist に残っていたら、ここに書けないので外す -->
+
+## アイコン
+
+もとの絵は `ios/RunFormCoach/AppIcon.svg`。1024×1024 の `RunFormCoach/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` がある。これで App Store Connect が受け付けるかは未確認（上げるときに確かめる）。
+
+## スクリーンショット（これから撮る）
+
+- 大きさは Mindstella と同じ2つ：large（1320×2868）と medium（1206×2622）。Mindstella の文書では、Apple が求めるのは medium の大きさ（iPhone with Dynamic Island, medium display）が最低1枚。iPhone 専用なので iPad の分は要らない。（未確認：こちらでは Apple の文書を読み直していない。上げる画面で求められる大きさを見る）
+- シミュレータで、出すアプリと同じ設定（`RFC_SHOW_LAB=NO`。/lab/ への入り口が写らないもの）で本物の画面を撮る。走りは模擬データ（Debug の起動の引数 `-autostart run -autoSim <倍>`）で作るので、数字は作りもの。
+- 撮る候補（5枚）：
+  1. ホーム（腰スマホの走りの始めるボタンと、画面を消してよいことの説明）
+  2. 走っている画面（ピッチと、走り始めの基準）
+  3. 声で知らせた場面（走る画面の知らせの言葉）
+  4. 走ったあと：ピッチの移り変わりのグラフと、声なしで保てた時間
+  5. 走ったあと：くわしく（上下動・着地のブレーキ・接地の長さの変化、左右差）
+- 写すもの・言葉で、けがの予防や「フォームが良くなる」を言わない。カメラ・センサーの入り口が写らないこと。
+
+## 字数の確かめ方
+
+上の欄の字数とバイト数は、この文書から欄を取り出して数えた（JavaScript の `[...文字列].length` と `Buffer.byteLength`）。文を変えたら数え直す。
+
+| 欄 | 上限 | いま |
+|---|---|---|
+| 名前 | 30字 | 17字 |
+| サブタイトル | 30字 | 16字 |
+| プロモーション | 170字 | 93字 |
+| 説明 | 4000字 | 993字（改行を含む） |
+| キーワード | 100バイト | 97バイト |
