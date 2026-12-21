@@ -33,7 +33,8 @@ describe('ホームに出すもの（homeParts）', () => {
 
   it('出すアプリの腰スマホの説明は、ピッチの声だけを言い、センサー・腰の沈みを約束しない', () => {
     expect(STORE_WAIST_NOTE).toContain('ピッチ')
-    expect(STORE_WAIST_NOTE).not.toMatch(/センサー|沈|接地/)
+    expect(STORE_WAIST_NOTE).toContain('腰が沈')
+    expect(STORE_WAIST_NOTE).not.toMatch(/センサー|接地/)
   })
 })
 

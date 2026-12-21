@@ -16,7 +16,7 @@ import { storageCopy } from '../../sensor/native/bridge'
 import type { SensorHud } from '../../sensor/native/core'
 import { demoDrill, demoRun } from '../simulate'
 import { markCopier } from '../drill'
-import { loadPhoneHeight, loadPhoneWear, phoneLogSaver, savePhoneSession } from '../storage'
+import { loadPhoneHeight, loadPhoneWear, loadSinkLevel, phoneLogSaver, savePhoneSession } from '../storage'
 import { LOG_CHUNK } from '../../../core/logChunks'
 import { loadProgress } from '../../../core/storage'
 import { sensors } from '../../sensor/ble'
@@ -112,7 +112,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
     let disposed = false
     let finished = false
     const perf0 = performance.now()
-    const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind)
+    const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind, undefined, loadSinkLevel())
     // 身長（入れた人だけ。体格と速さの目安との比べに使う。端末の中だけで、記録には入れない）
     run.heightCm = loadPhoneHeight()
     // スマホの位置（腰の前か後ろか。ホーム・/lab/ の設定）。記録に残すだけで、測り方は変えない

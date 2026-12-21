@@ -97,6 +97,16 @@ export const PHONE_LIMITS: Record<'cadence' | 'bounce' | 'contact' | 'braking', 
   braking: { full: 0.05, zero: 0.15, cue: 0.1 },
 }
 
+// 腰の沈みの声の強さ（ホームの「腰の沈みの声」。2026-12-21 本人の決め：使う人が調整できるように）。接地の割合の増え（%）の、声をかける線。
+// ふつうは PHONE_LIMITS.contact.cue のまま。点数の線（full・zero）は強さで変えない。ピッチの線は使う人に変えさせない（研究の線で、上下動・接地を判定するかにも使うため）。
+// 3つの線は、本人1人の腰スマホの記録をアプリのしくみに通して決めた（sim/result-phone-contact-cue.md、2026-12-21 に流し直し）：
+//   ふつうの走り 5本・98.6分（外3本・トレッドミル2本）で、接地の声は 10%・12%・15% とも 0回。8% は 2回出たので、いちばん下を 10% にした。
+//   2026-12-18 の外の /lab/ で、わざと腰を落とした6区間のうち声が出たのは 10%・12% で 4、15% で 3。11-09 のトレッドミルの2区間（15秒ずつ）は、どの線でも 0
+//   限り：ほかの人の走り・つかれて本当に沈んだ走りでは確かめていない
+export type SinkLevel = 'less' | 'normal' | 'more'
+export const SINK_LINES: Record<SinkLevel, number> = { less: 15, normal: PHONE_LIMITS.contact.cue, more: 10 }
+export const sinkLevelOf = (v: unknown): SinkLevel => (v === 'less' || v === 'more' ? v : 'normal')
+
 // ピッチの声（メトロノームも）は、6秒（しくみの CUE.window）の平均が線を越えたうえに、1秒ごとの値が線の外にこの秒数続いたときだけ
 // （しくみの sustain。session.ts で声かけのしくみに渡す。2026-12-10 本人の決め：5秒以上待つほうがよい）。
 // 平均だけで決めると、信号などで止まる直前の1〜2秒に、ピッチが一気に落ちて平均が線を越えた（2026-12-03 の外の走りで、基準 176 歩/分に

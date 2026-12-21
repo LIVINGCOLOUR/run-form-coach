@@ -136,7 +136,7 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
 
   // MARK: 始める・終える（main で呼ぶ）
 
-  // o：{ where, kind, sim, heightCm, wear, voice, userAgent }。走っていれば、それにつなぐだけ（ウェブの画面が開き直されたとき）
+  // o：{ where, kind, sim, heightCm, wear, sink, voice, userAgent }。走っていれば、それにつなぐだけ（ウェブの画面が開き直されたとき）
   func start(_ o: [String: Any]) -> [String: Any] {
     if let a = activeInfo { return ["attached": true, "logId": a["logId"] ?? NSNull()] }
     guard rfc != nil else { return ["error": "計算（phone-core.js）を読み込めませんでした"] }
@@ -154,9 +154,8 @@ final class RunEngine: NSObject, CLLocationManagerDelegate {
     if let h = o["heightCm"] as? Double, h.isFinite { startArgs["heightCm"] = h }
     // スマホの位置（腰の前か後ろか。ホーム・/lab/ の設定）。JS の計算が記録に残すだけ。ないときは前
     if (o["wear"] as? String) == "back" { startArgs["wear"] = "back" }
-    // App Store に出すアプリ（RFCShowLab が NO）か。出すアプリでは、JS の計算が声にするのはピッチだけ（core.ts の store。2026-12-19 本人の決め）。
-    // ウェブの画面の頼みからは決めない（アプリの作り方だけで決める）
-    startArgs["store"] = !WebHost.showLab
+    // 腰の沈みの声の強さ（ホームの設定）。知らない値は JS の計算がふつうにする
+    if let s = o["sink"] as? String { startArgs["sink"] = s }
     // いっしょに記録するセンサー（/lab/ を入れたアプリだけ。模擬データのときは使わない。ウェブの走る画面と同じ決め）
     alongId = nil
     if let so = o["sensors"] as? [String: Any], WebHost.showLab, sim == nil, let s = sensors {

@@ -3,7 +3,7 @@ import { CUE, TONE } from '../../core/params'
 import type { Values } from '../../core/engine'
 import { PHRASES, RECOVER } from '../../core/phrases'
 import { PHONE_CUE, PHONE_SAY, dutyOf, type PhoneItem, type PhoneSample } from './analyzer'
-import { PHONE_LIMITS, PHONE_REF, PHONE_SUSTAIN } from './params'
+import { PHONE_LIMITS, PHONE_REF, PHONE_SUSTAIN, type SinkLevel } from './params'
 import { PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS, PHONE_STATES } from './log'
 import { toMeasure, toMotionLike, type MotionLike } from './sensor'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from './session'
@@ -377,8 +377,8 @@ describe('スマホ：ピッチの声は、1秒ごとの値が線の外に PHONE
 // 見る役（analyzer.ts）の1秒の値をここで決めて、アプリと同じ PhoneRun のしくみ（声にする項目・続く秒・一度に1つ）に通す
 describe('スマホ：接地の声は、1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ', () => {
   const texts = (said: { text: string }[]) => said.map((s) => s.text)
-  function scripted(values: (sec: number) => Values<PhoneItem>, seconds = 120) {
-    const run = new PhoneRun({ perfMs: 0, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill')
+  function scripted(values: (sec: number) => Values<PhoneItem>, seconds = 120, sink?: SinkLevel) {
+    const run = new PhoneRun({ perfMs: 0, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, sink)
     const a = run.analyzer
     a.feed = () => {
       a.moving = true
@@ -402,6 +402,15 @@ describe('スマホ：接地の声は、1秒ごとの値が線の外に PHONE_SU
     expect(c[0].t).toBeGreaterThanOrEqual(60 + PHONE_SUSTAIN - 1)
     expect(run.coach.cues.filter((x) => x.item === 'contact').length).toBe(1)
     expect(texts(said)).not.toContain(PHONE_CUE.cadence)
+  })
+
+  it('腰の沈みの声の強さで線が変わる：少し沈んだら 10%・ふつう 12%・大きく沈んだら 15%。ピッチの線は変わらない', () => {
+    const speaks = (v: number, sink?: SinkLevel) => scripted((s) => ({ cadence: 0, contact: s >= 60 && s < 90 ? v : 0 }), 120, sink).said.some((x) => x.text === PHRASES.phoneSink)
+    expect([11, 13, 16].map((v) => speaks(v, 'more'))).toEqual([true, true, true])
+    expect([11, 13, 16].map((v) => speaks(v))).toEqual([false, true, true])
+    expect([11, 13, 16].map((v) => speaks(v, 'less'))).toEqual([false, false, true])
+    const cad = (['less', 'more'] as const).map((k) => new PhoneRun({ perfMs: 0, epochMs: 0 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, k).analyzer.items.find((x) => x.key === 'cadence')!.limits.cue)
+    expect(cad).toEqual([PHONE_LIMITS.cadence.cue, PHONE_LIMITS.cadence.cue])
   })
 
   it('線の外が4秒だけなら、6秒の平均が線を大きく越えても言わない', () => {

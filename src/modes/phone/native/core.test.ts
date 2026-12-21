@@ -4,7 +4,7 @@ import { PHRASES, phraseId } from '../../../core/phrases'
 import { LAB_TIME, labPlan } from '../drill'
 import { PHONE_LOG_PATHS, type PhoneLog } from '../log'
 import { PhoneLoop } from '../loop'
-import { PHONE_LIMITS } from '../params'
+import { SINK_LINES, type SinkLevel } from '../params'
 import { PhoneRun } from '../session'
 import { demoRun, simulateRun } from '../simulate'
 import { NativeRun, replayOf, type NativeSpeak, type NativeTone } from './core'
@@ -204,10 +204,10 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
   })
   // 4分ふつうに走って基準を作り、そのあと同じピッチで上下動を 9cm → 7cm（接地の割合が約2割増える）にして90秒。
   // ウェブの PhoneRun なら「腰が沈んで…」と言う走り（session.test.ts の接地の声）を、アプリの計算に値として流す
-  const sinkRun = (store: boolean | undefined) => {
+  const sinkRun = (sink: SinkLevel | undefined) => {
     const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: [90, 0, 0] as [number, number, number], cadence: 172, brakingMs: 0.3 }
     const data = [...simulateRun({ ...real, bounceCm: 9, seconds: 240, seed: 21 }), ...simulateRun({ ...real, bounceCm: 7, seconds: 90, seed: 22, t0: 240 })]
-    const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', ...(store === undefined ? {} : { store }) })
+    const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', ...(sink === undefined ? {} : { sink }) })
     const said: string[] = []
     let i = 0
     for (let k = 1; i < data.length; k++) {
@@ -223,15 +223,16 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     return { nr, said }
   }
 
-  it('App Store に出すアプリ（store）は、接地が線を越えても「腰が沈んで…」と言わない。接地は測って記録する。ウェブ・開発用のアプリは言う', () => {
-    const dev = sinkRun(undefined)
-    expect(dev.said).toContain(PHRASES.phoneSink)
-    const store = sinkRun(true)
-    expect(store.said).not.toContain(PHRASES.phoneSink)
-    expect(store.nr.run.coach.cues.some((c) => c.item === 'contact')).toBe(false)
-    // 測ってはいる（1秒ごとの値に接地の増えが入り、線を越えている）
-    const late = store.nr.run.coach.samples.slice(-30)
-    expect(Math.min(...late.map((x) => x.values.contact ?? 0))).toBeGreaterThan(PHONE_LIMITS.contact.cue)
-    expect(sinkRun(false).said).toContain(PHRASES.phoneSink)
+  it('腰の沈みの声の強さ（sink）が計算に届き、記録に残る。強さを渡さない・知らない値はふつう', () => {
+    const plain = sinkRun(undefined)
+    expect(plain.said).toContain(PHRASES.phoneSink)
+    expect(plain.nr.run.log.sink).toBe('normal')
+    for (const v of ['less', 'more'] as const) {
+      const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', sink: v })
+      expect(nr.run.log.sink).toBe(v)
+      expect(nr.run.analyzer.items.find((x) => x.key === 'contact')!.limits.cue).toBe(SINK_LINES[v])
+    }
+    const odd = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', sink: 'x' as SinkLevel })
+    expect(odd.run.log.sink).toBe('normal')
   }, 60000)
 })

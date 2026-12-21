@@ -1,7 +1,7 @@
 # App Store に出す文と欄
 
 App Store Connect の説明文・スクリーンショット・プライバシーの欄を触る前に読む。パスはリポジトリのいちばん上から。
-最初の版は「腰スマホだけ・日本語だけ・日本だけ・無料・声はピッチだけ」（2026-12-19 本人の決め）。腰の沈み（接地）の声は止め、接地・上下動・ブレーキ・左右差・気圧計の高さは、記録するか走ったあとに見せるだけ。
+最初の版は「腰スマホだけ・日本語だけ・日本だけ・無料」（2026-12-19 本人の決め）。声はピッチと腰の沈み（12-19 の「ピッチだけ」から、2026-12-21 に本人が変えた）。上下動・ブレーキ・左右差・気圧計の高さは、記録するか走ったあとに見せるだけ。
 審査で止まりそうなところと出典は `docs/ios-appstore.md`。この文書は、Mindstella（`~/Developer/Seiza/apps/keisaku/store/README.md`、2026-12-17 に審査へ）の形にそろえた。
 
 <!-- 2026-12-19 に書いた。まだ App Store Connect に入れていない。字数は下の「字数の確かめ方」のスクリプトで数えた -->
@@ -11,7 +11,8 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 - 字数の上限（Mindstella の文書に、2026-12-11 に Apple の App information・Platform version information で確かめたとある。こちらでは読み直していない）：名前30字・サブタイトル30字・プロモーション170字・説明4000字・キーワード100バイト（日本語は1字3バイト）。
 - キーワードは1つ3文字以上にした（Apple の説明は「2文字より長い」。日本語の2文字が通るかは確かめていない＝Mindstella と同じ）。
 - 書くのは、起きていること（「ピッチが落ちたら声で知らせる」）と測り方だけ。けがの予防・治療・「フォームが良くなる」・正確さは書かない（審査の決まり 1.4.1・2.3.7。`docs/ios-appstore.md` の 2-3）。測り方と、医療機器ではないことは説明文に書く。
-- 出すアプリにない機能（トレッドミルのカメラ・センサーラン・ピッチを上げる練習・フォームのテスト・腰の沈みの声）は書かない（2.3）。
+- 出すアプリにない機能（トレッドミルのカメラ・センサーラン・ピッチを上げる練習・フォームのテスト）は書かない（2.3）。
+- 腰の沈みは、腰の高さではなく接地の割合から見ているので、説明文でそう書く（猫背などでも同じ値が上がる。`src/modes/phone/params.ts` の `PHONE_LIMITS.contact`）。
 - 記録の中身を変えたら（`src/modes/phone/log.ts`）、ここと `public/privacy/index.html`・`ios/RunFormCoach/RunFormCoach/PrivacyInfo.xcprivacy` を同じ変更で直す。
 
 ## 名前（30字まで）
@@ -26,15 +27,18 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 
 ## プロモーション（170字まで）
 
-スマホを腰のポーチに入れて、外を走るだけ。走り始めの自分よりピッチ（1分あたりの歩数）が落ちたままになると、走っている最中に声とメトロノームで知らせます。画面は消したままでかまいません。
+スマホを腰のポーチに入れて、外を走るだけ。走り始めの自分よりピッチ（1分あたりの歩数）が落ちたり、腰が沈んだりしたままになると、走っている最中に声で知らせます。画面は消したままでかまいません。
 
 ## 説明
 
 スマホを腰のベルトかウエストポーチに付けて、外を走る。
-ランフォームコーチは、走っている最中のピッチ（1分あたりの歩数）を測り、落ちたままになったら、その場で声で知らせます。
+ランフォームコーチは、走っている最中のピッチ（1分あたりの歩数）と腰の沈みを見て、崩れたままになったら、その場で声で知らせます。
 
 ■ 走っている最中に、声で知らせる
 走り始めの数分で、その日のあなたのピッチを測ります。そこから5%以上落ちた状態が続くと、「足の回転が落ちています。小さな歩幅で、軽く刻んでください。」と一度だけ声で知らせ、そのあとは走り始めのテンポのメトロノームを短く鳴らします。ピッチが戻ったら止まります。
+
+■ 腰の沈みも、声で知らせる
+腰が沈むと、足が地面に着いている時間が長くなります。その割合が走り始めよりはっきり増えた状態が続くと、「腰が沈んで、足が地面に長く着いています。」と知らせます。どのくらい沈んだら知らせるかは、「大きく沈んだら」「ふつう」「少し沈んだら」から選べます。背中が丸くなったときなどにも、この声が出ることがあります。
 
 ■ 比べるのは、走り始めの自分
 決まった数字ではなく、その日の走り始めのあなたと比べます。信号で止まったり、ペースを落としたりした間は、GPS の速さを見て判定を止めます。迷ったときは、声をかけない側にしています。
@@ -49,7 +53,7 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 始めたら、画面を消してポーチに入れてかまいません。音楽など、ほかのアプリの音は止めず、声の間だけ小さくします。
 
 ■ 走ったあとに
-ピッチの移り変わり、声なしで保てた時間を見られます。上下動・着地のブレーキ・接地の長さの、走り始めからの変化と、左右の接地の差の向きも見られます（これらは声では知らせません）。
+ピッチの移り変わり、声なしで保てた時間を見られます。接地の長さ・上下動・着地のブレーキの、走り始めからの変化と、左右の接地の差の向きも見られます（上下動・ブレーキ・左右の差は、声では知らせません）。
 
 ■ 測り方
 iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを測り、1歩ごとの間隔からピッチを出します。速さは GPS で測ります。腰に付けたスマホの値を専用の測定機と比べた研究は見つかっていないため、数字は目安です。姿勢（猫背や頭の位置）は見えません。
@@ -100,7 +104,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 > Run Form Coach is a running app (Japanese only). No sign-in is needed.
 >
 > WHAT IT DOES
-> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. Cadence is the only thing announced by voice in this version. Other values (vertical bounce, braking, contact time, left/right difference, barometric altitude change) are only recorded and shown on the result screen after the run.
+> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"); the user picks one of three sensitivity levels on the home screen. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded and shown on the result screen after the run.
 >
 > HOW TO TEST
 > 1. On the home screen, choose the waist run and tap the large button at the bottom ("はじめる"). Allow Location ("While Using the App") and Motion & Fitness when asked.
@@ -152,6 +156,6 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 |---|---|---|
 | 名前 | 30字 | 17字 |
 | サブタイトル | 30字 | 16字 |
-| プロモーション | 170字 | 93字 |
-| 説明 | 4000字 | 993字（改行を含む） |
+| プロモーション | 170字 | 96字 |
+| 説明 | 4000字 | 1180字（改行を含む） |
 | キーワード | 100バイト | 97バイト |

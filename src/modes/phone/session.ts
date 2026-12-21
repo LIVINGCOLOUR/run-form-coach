@@ -13,7 +13,7 @@ import { Drill, type DrillOptions } from './drill'
 import { cueText, FreeCoach, lineText } from './free'
 import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
-import { PHONE, PHONE_SUSTAIN } from './params'
+import { PHONE, PHONE_SUSTAIN, type SinkLevel } from './params'
 import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
 import { sideTendency, type SideSecond, type SideTendency } from './side'
 import type { Effort } from './effort'
@@ -41,10 +41,6 @@ import type { Effort } from './effort'
 // ブレーキは、前と後ろの見分けの仮定を確かめるまで声にしない。声にしない項目は、大きく崩れても声をかけない（しくみの muteOthers）。
 // 付け方の確認の声（mount・place）は、見る役の「一度だけかける声」なので、これとは別にかかる。ゆるい（loose）は記録だけで声にしない
 export const PHONE_VOICED: PhoneItem[] = ['cadence', 'contact']
-// App Store に出すアプリ（core/appShape.ts の storeApp）で声にする項目：ピッチだけ（2026-12-19 本人の決め：最初に出すのは腰スマホ・ピッチの声だけ）。
-// 接地は試しの声なので、出すアプリでは測って記録するだけにする。ウェブと開発用のアプリは PHONE_VOICED のまま（本人がデータを集め続ける）
-export const PHONE_VOICED_STORE: PhoneItem[] = ['cadence']
-export const phoneVoiced = (storeApp: boolean): PhoneItem[] => (storeApp ? PHONE_VOICED_STORE : PHONE_VOICED)
 // 仮の線で測るが、声にしない項目（実機の記録がそろったら声にする候補）
 export const PHONE_MEASURED: PhoneItem[] = ['bounce']
 
@@ -118,7 +114,7 @@ const DRILL_SETTLE = 10
 const MIN_SAMPLES = 30
 
 export class PhoneRun {
-  readonly analyzer = new PhoneAnalyzer()
+  readonly analyzer: PhoneAnalyzer
   // holdUnjudged：速さで判定を止めた秒には新しく知らせず、鳴らしているメトロノームも止める
   readonly coach: PhoneCoach
   readonly rec: PhoneLogRecorder
@@ -142,7 +138,9 @@ export class PhoneRun {
   private sideSecs: SideSecond[] = []
 
   // voiced：声にする項目（既定は PHONE_VOICED）。採点で、声にしていない項目も声にしたとして通すときだけ渡す
-  constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED) {
+  // sink：腰の沈みの声の強さ（ホームの設定）。記録にも残す
+  constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED, sink: SinkLevel = 'normal') {
+    this.analyzer = new PhoneAnalyzer(sink)
     this.where = where
     this.kind = kind?.kind ?? null
     // 練習とテストでは、どの項目でも知らせない（ピッチが落ちたときのメトロノームを鳴らさない）
@@ -157,6 +155,7 @@ export class PhoneRun {
     if (kind?.kind === 'drill' && kind.drill.version === 'lab') this.free = new FreeCoach()
     if (where === 'outdoor') this.analyzer.speed = new SpeedTrack()
     this.rec = new PhoneLogRecorder(clock, device, where)
+    this.rec.log.sink = sink
     this.rec.event(clock.perfMs / 1000, `state:${this.coach.state}`)
     if (kind)
       this.rec.event(

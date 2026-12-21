@@ -4,6 +4,7 @@ import type { Estimate, PhoneMeasure } from './signal'
 import { mountVerdict, type MountFeatures } from './mount'
 import type { FatigueResult } from './fatigue'
 import type { SinkEst } from './sink'
+import type { SinkLevel } from './params'
 import type { SideEst } from './side'
 import { SPEED_GATES, type FixOut, type GpsFix } from './speed'
 import { MOTION_AXES, type MotionMark } from './axes'
@@ -50,6 +51,7 @@ export interface PhoneLog {
   device: { userAgent: string; intervalMs: number | null; gyro: boolean; sim?: number } // sim：模擬データで試したときの速さ（倍）
   where?: 'outdoor' | 'treadmill' // 外（GPS の速さで判定を止める）か、トレッドミル（速さは一定とみなす）か
   wear?: PhoneWear // スマホの位置（腰の前か後ろか）。ないのは 2026-12-18 より前の記録で、前
+  sink?: SinkLevel // 腰の沈みの声の強さ（ホームの設定。params.ts の SINK_LINES）。ないのは 2026-12-21 より前の記録で、ふつう
   // 生の値（ax〜gz）の軸の並びと符号の決まり（axes.ts）。axes 2：端末の x・y・z 軸、加速度は W3C の向き（止まっていると上向き +9.8）。
   // accSign：ブラウザの加速度にかけた数（iOS のウェブは −1）。2026-12-07 より前の記録にはない（ウェブの道は gx〜gz の並びが違い、iOS は加速度の符号が逆。
   // Mac では axes.ts の currentPhoneLog でそろえて読む）

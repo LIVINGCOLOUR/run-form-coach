@@ -28,7 +28,7 @@ import { hipEarLean, midstance, stanceKnee } from '../../src/modes/camera/geomet
 import { median } from '../../src/modes/camera/landing'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from '../../src/modes/phone/session'
 import { PHONE_CUE } from '../../src/modes/phone/analyzer'
-import { MOUNT, PHONE_LIMITS } from '../../src/modes/phone/params'
+import { MOUNT, PHONE_LIMITS, sinkLevelOf } from '../../src/modes/phone/params'
 import { currentPhoneLog } from '../../src/modes/phone/axes'
 import { phoneWearNote, type PhoneLog } from '../../src/modes/phone/log'
 import type { DrillOptions } from '../../src/modes/phone/drill'
@@ -365,7 +365,7 @@ export function replayPhone(file: unknown, opts: { fromMs?: number; items?: 'all
   } else if (kindEv) warnings.push(`練習・テストの記録（${kindEv}）は、ふつうの走りとして通しました`)
   if (log.where === 'outdoor') warnings.push('外の記録です。GPS の速さは通し直していません（トレッドミルとして通しました）')
   const voiced = opts.items === 'all' ? [...PHONE_VOICED, ...PHONE_MEASURED] : PHONE_VOICED
-  const run = new PhoneRun(log.clock, { userAgent: log.device.userAgent, intervalMs: log.device.intervalMs }, 'treadmill', kind, voiced)
+  const run = new PhoneRun(log.clock, { userAgent: log.device.userAgent, intervalMs: log.device.intervalMs }, 'treadmill', kind, voiced, sinkLevelOf(log.sink))
   const ci = (n: string) => log.columns.indexOf(n)
   const [it, iax, iay, iaz, igx, igy, igz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map(ci)
   const num = (v: number | null | undefined) => (v === null || v === undefined ? undefined : v)

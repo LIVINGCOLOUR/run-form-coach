@@ -2,7 +2,7 @@
 //   疲れでいちばんそろって出るのは、同じ速さでの接地時間の増え（Trowell 2025、research_notes の fatigue_and_deliberate_labels.md）。
 //   アプリの接地の値は、有効接地時間（上下の加速度が1gを上回る時間）× ピッチ ＝ 接地の割合の、走り始めの自分からの増え（%）。仮の線 15%。
 //   ① 変化を追うか：腰のスマホと両足首のセンサーがそろった走りで、窓（30・60秒）ごと・わざと崩した区間ごとに、スマホの値と足首の接地を比べる
-//   ② 外れた声：ふつうの走りを、接地も声にしたとして（線 10・15・20・25%、PHONE_SUSTAIN 5秒）アプリと同じしくみに通し、接地の声を数える
+//   ② 外れた声：ふつうの走りを、接地も声にしたとして（線 8〜25%、PHONE_SUSTAIN 5秒）アプリと同じしくみに通し、接地の声を数える
 //   ③ 見つける力：わざと崩した区間（/lab/・drill）で声が出たか。ふつうの走りの1秒ごとの接地の割合に、作った崩れ（+5〜30%、90秒）を掛けて声が出たか
 //   ④ 速さ：外の走りで、接地の割合が速さでどれだけ動くか。速さで止める幅（SPEED.band）の中の動きが、線に比べてどれだけか
 //   道具は sim/phone-contact-cue-lib.ts。src/ は変えない
@@ -16,7 +16,7 @@ import { RUNS, listOutdoor, loadRun, mean, ols, sd } from './phone-cadence-speed
 import { ankleSteps, contactSeries, corr, drillSections, isSensorRun, labSections, median, readLog, replayContact, replayCue, type AStep, type CSec, type Section } from './phone-contact-cue-lib'
 
 const OUT = process.env.SIM_OUT ?? 'sim/result-phone-contact-cue.md'
-const LINES = [10, 15, 20, 25]
+const LINES = [8, 10, 12, 15, 20, 25] // 10・12・15 はホームの「腰の沈みの声」の3つの線（params.ts の SINK_LINES）
 const INJ = [5, 10, 15, 20, 25, 30] // 作った崩れ（接地の割合の増え、%）
 const BLOCK = 90 // 作った崩れの長さ（秒）
 const EVERY = 240 // 作った崩れの間隔（秒）

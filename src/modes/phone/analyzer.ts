@@ -2,7 +2,7 @@ import type { EngineSay, ItemSpec, ModeAnalyzer, SecondContext, SecondOut, Value
 import { HIP_REF, RUNNING } from '../../core/params'
 import { PHRASES } from '../../core/phrases'
 import { MountCheck, mountFeatures, offWaistRunning, type MountFeatures, type MountIssue, type StopIssue } from './mount'
-import { PHONE, PHONE_LIMITS, PHONE_REF, SPEED } from './params'
+import { PHONE, PHONE_LIMITS, PHONE_REF, SINK_LINES, SPEED, type SinkLevel } from './params'
 import type { FatigueFeatures } from './fatigue'
 import { estimate, isRunning, type Estimate, type PhoneMeasure, type Vec3 } from './signal'
 import { hipSink, type SinkEst } from './sink'
@@ -79,6 +79,10 @@ export const PHONE_ITEMS: ItemSpec<PhoneItem>[] = [
   { key: 'place', limits: NEVER, cue: PHONE_CUE.place },
 ]
 
+// 腰の沈みの声の強さ（params.ts の SINK_LINES）で、接地の声の線だけを替えた並び
+export const phoneItems = (sink: SinkLevel): ItemSpec<PhoneItem>[] =>
+  PHONE_ITEMS.map((x) => (x.key === 'contact' ? { ...x, limits: { ...x.limits, cue: SINK_LINES[sink] } } : x))
+
 // 判定を止める付け方の問題 → 知らせる項目（言葉）。ゆるいは知らせない
 const MOUNT_ITEM: Record<StopIssue, PhoneItem> = { notWaist: 'place', shifted: 'mount' }
 
@@ -133,7 +137,7 @@ function refFrom(xs: RefSec[], gps: boolean, need: number): { ref: Ref; speed: n
 }
 
 export class PhoneAnalyzer implements ModeAnalyzer<PhoneMeasure, PhoneSample, PhoneItem> {
-  items = PHONE_ITEMS
+  items: ItemSpec<PhoneItem>[]
   say = PHONE_SAY
   last: Estimate | null = null // 直近の測定
   moving = false // 走る動きをしているか（engine の moving に渡す）
@@ -160,6 +164,10 @@ export class PhoneAnalyzer implements ModeAnalyzer<PhoneMeasure, PhoneSample, Ph
   lastSecond: { est: Estimate | null; mount: MountFeatures | null; sink: SinkEst | null; side: SideEst | null } | null = null
   upShift: number | null = null // 直近の秒の、スマホの上向きの基準からの傾き（度）。基準ができる前は null
   private form: { t: number; bounce: number; contact: number }[] = [] // 上下動・接地の、直近 PHONE.formHold 秒の値（続けて判定できた秒だけ）
+
+  constructor(sink: SinkLevel = 'normal') {
+    this.items = phoneItems(sink)
+  }
 
   // センサーの値を1つ受け取る。走っているかの判定は、走る前（engine が走っていないとき）にも要るので、ここで続ける
   feed(m: PhoneMeasure) {

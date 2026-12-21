@@ -1,7 +1,7 @@
 import type { AppShape } from '../core/appShape'
 
 // ホームに出すもの（入り口の選び方・センサーの枠・テスト用のページへの入り口）を、アプリの形（core/appShape.ts）で決める。
-// ウェブと開発用のアプリは今までどおり。App Store に出すアプリは腰スマホだけ（2026-12-19 本人の決め：最初に出すのは腰スマホ・日本語・ピッチの声だけ）
+// ウェブと開発用のアプリは今までどおり。App Store に出すアプリは腰スマホだけ（2026-12-19 本人の決め：最初に出すのは腰スマホ・日本語だけ。声はピッチと腰の沈み。2026-12-21 本人の決め）
 
 export type RunMode = 'treadmill' | 'waist' | 'sensor'
 
@@ -23,5 +23,5 @@ export function homeParts(shape: AppShape, sensorSupported: boolean): HomeParts 
   return { modes, picker: true, sensors: sensorOk, labLink: shape === 'devApp', theoryLink: true, storeNote: false }
 }
 
-// 出すアプリの腰スマホの説明（声にするのはピッチだけ。センサー・センサーランはないので書かない）
-export const STORE_WAIST_NOTE = 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたら声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません'
+// 出すアプリの腰スマホの説明（声にするのはピッチと腰の沈み。センサー・センサーランはないので書かない）
+export const STORE_WAIST_NOTE = 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたり腰が沈んだりしたら、声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません'

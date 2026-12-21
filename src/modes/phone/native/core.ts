@@ -5,7 +5,8 @@ import { phraseId } from '../../../core/phrases'
 import { PHONE_LOG_PATHS, type PhoneLog, type PhoneWear } from '../log'
 import { currentPhoneLog } from '../axes'
 import { PhoneLoop, type Hud } from '../loop'
-import { PhoneRun, phoneVoiced, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
+import { PhoneRun, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
+import { sinkLevelOf, type SinkLevel } from '../params'
 import type { PhoneMeasure } from '../signal'
 import { demoDrill, demoRun } from '../simulate'
 import { markCopier } from '../drill'
@@ -33,9 +34,7 @@ export interface NativeStart {
   sensorLogId?: string
   heightCm?: number | null // 身長（cm。入れた人だけ。体格と速さの目安との比べ。記録には入れない）
   wear?: PhoneWear // スマホの位置（腰の前か後ろか。ホーム・/lab/ の設定）。記録に残すだけ。ないときは前
-  // App Store に出すアプリか（ネイティブの RunEngine.swift が Info.plist の RFCShowLab から決めて渡す。ウェブの画面からは渡さない）。
-  // 出すアプリでは、声にするのはピッチだけ（session.ts の phoneVoiced）
-  store?: boolean
+  sink?: SinkLevel // 腰の沈みの声の強さ（ホームの設定。params.ts の SINK_LINES）。ないときはふつう
 }
 
 // 声：言葉と、音声ファイルの id（public/voices/<声>/<id>.m4a。ファイルがない言葉は null で、端末の読み上げで言う）
@@ -95,7 +94,7 @@ export class NativeRun {
   constructor(o: NativeStart, replay?: PhoneMeasure[]) {
     this.sim = o.sim && o.sim > 0 ? o.sim : null
     this.t0 = o.up
-    this.run = new PhoneRun({ perfMs: o.up * 1000, epochMs: o.epochMs }, { userAgent: o.userAgent, intervalMs: o.intervalMs ?? null, ...(this.sim ? { sim: this.sim } : {}) }, o.where, o.kind, phoneVoiced(o.store === true))
+    this.run = new PhoneRun({ perfMs: o.up * 1000, epochMs: o.epochMs }, { userAgent: o.userAgent, intervalMs: o.intervalMs ?? null, ...(this.sim ? { sim: this.sim } : {}) }, o.where, o.kind, undefined, sinkLevelOf(o.sink))
     this.run.heightCm = o.heightCm ?? null
     this.run.log.wear = o.wear === 'back' ? 'back' : 'front'
     this.loop = new PhoneLoop(this.run, this.t0)

@@ -3,6 +3,7 @@ import { allRecords, deleteLog, loadLog, loadLogStamps, logChunkReader, PHONE_LO
 import { LogSaver, logPieces, partCount } from '../../core/logChunks'
 import type { UploadPayload } from '../../core/upload/queue'
 import { PHONE_LOG_PATHS, type PhoneLog, type PhoneWear } from './log'
+import { sinkLevelOf, type SinkLevel } from './params'
 import { heightOk } from './bodyCadence'
 import { effortPayload } from './effort'
 import type { PhoneSession, PhoneWhere } from './session'
@@ -85,6 +86,23 @@ export function loadPhoneWear(): PhoneWear {
 export function savePhoneWear(wear: PhoneWear) {
   try {
     localStorage.setItem(WEAR_KEY, wear)
+  } catch {
+    /* 保存できない環境では何もしない */
+  }
+}
+
+// ホームの「腰の沈みの声」で選んだ、声をかける強さ（params.ts の SINK_LINES）。端末に覚えておく（使えない環境ではふつう）
+const SINK_KEY = 'rfc.phoneSink'
+export function loadSinkLevel(): SinkLevel {
+  try {
+    return sinkLevelOf(localStorage.getItem(SINK_KEY))
+  } catch {
+    return 'normal'
+  }
+}
+export function saveSinkLevel(level: SinkLevel) {
+  try {
+    localStorage.setItem(SINK_KEY, level)
   } catch {
     /* 保存できない環境では何もしない */
   }

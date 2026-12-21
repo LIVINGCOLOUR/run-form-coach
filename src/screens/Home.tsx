@@ -17,6 +17,7 @@ import type { PhoneSession } from '../modes/phone/session'
 import { requestMotionPermission } from '../modes/phone/sensor'
 import { startPhone } from '../modes/phone/screens/startPhone'
 import { HeightSetting } from '../modes/phone/screens/HeightSetting'
+import { SinkSetting } from '../modes/phone/screens/SinkSetting'
 import { WearSetting } from '../modes/phone/screens/WearSetting'
 import { nativeHost } from '../modes/phone/native/bridge'
 import { appShape } from '../core/appShape'
@@ -302,7 +303,8 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         </button>
       )}
 
-      {/* 腰スマホの設定：スマホの位置（腰の前か後ろか。記録に残す）と、身長（任意。体格と速さの目安との比べ） */}
+      {/* 腰スマホの設定：腰の沈みの声の強さ、スマホの位置（腰の前か後ろか。記録に残す）と、身長（任意。体格と速さの目安との比べ） */}
+      {mode === 'waist' && <SinkSetting />}
       {mode === 'waist' && <WearSetting />}
       {mode === 'waist' && <HeightSetting />}
 
