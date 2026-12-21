@@ -4,7 +4,14 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 最初の版は「腰スマホだけ・日本語だけ・日本だけ・無料」（2026-12-19 本人の決め）。声はピッチと腰の沈み（12-19 の「ピッチだけ」から、2026-12-21 に本人が変えた）。上下動・ブレーキ・左右差・気圧計の高さは、記録するか走ったあとに見せるだけ。
 審査で止まりそうなところと出典は `docs/ios-appstore.md`。この文書は、Mindstella（`~/Developer/Seiza/apps/keisaku/store/README.md`、2026-12-17 に審査へ）の形にそろえた。
 
-<!-- 2026-12-19 に書いた。まだ App Store Connect に入れていない。字数は下の「字数の確かめ方」のスクリプトで数えた -->
+## いまの状態（2026-12-21）
+
+App Store Connect にアプリを登録した（Apple ID 6850218861、SKU `runformcoach-ios`）。名前はそのまま通った。
+
+- 入れて保存した：名前・サブタイトル・プロモーション・説明・キーワード・サポートの URL・プライバシーポリシーの URL・カテゴリ（ヘルスケア／フィットネス）・年齢制限（9+）・値段（無料）・国（日本だけ）・Mac と Vision Pro で配らない・審査の人へのメモ・サインイン不要・手動で公開・スクリーンショット5枚（medium）・ビルド 1.0（1）。
+- プライバシーの答えは「データの収集なし」で保存した。「公開」のボタンはまだ押していない。
+- TestFlight の内部テストに本人だけを招待した。
+- まだ：プライバシーポリシーのページの公開、著作権と審査の連絡先（本人）、コンテンツ配信権（本人）、実機で1回走る確認、審査への提出。
 
 ## 決まり
 
@@ -19,7 +26,7 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 
 ランフォームコーチ：ピッチの声かけ
 
-<!-- 17字。ホームの画面の名前（Info.plist の CFBundleDisplayName）は「ランフォームコーチ」のまま。同じ名前のアプリが App Store にないかは未確認（App Store Connect で名前を入れたときに分かる） -->
+<!-- 17字。ホームの画面の名前（Info.plist の CFBundleDisplayName）は「ランフォームコーチ」のまま -->
 
 ## サブタイトル（30字まで）
 
@@ -83,6 +90,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 - サポートの URL：https://run-form-coach.vercel.app/privacy/#contact （連絡先のメールは Mindstella と同じ MonWorks のもの。2026-12-21 に本人に任された）
 - 著作権：`2026 {{SELLER_NAME}}`（個人の登録なので、販売元は本人の正式な名前になる＝`docs/ios-appstore.md` の 1。本人が入れる）
 - プライバシーの欄（Apple の App privacy details）：**「データの収集なし」。ただし、出すアプリで次の3つがそろったときだけ。**
+  <!-- 2026-12-21：上げた束の中身を見て、1（送る鍵なし・/api/ を止める）と 2（字の形は束の中）はそろっていた。3 は、カメラ版の MediaPipe の JS が束に残り、使うと Google へ記録を送る作りだが、出すアプリでは読み込む入り口がなく、モデルも入っていない。実機で通信を見る確認はまだ -->
   1. 記録を送るしくみが動かない（`src/core/upload/uploads.ts` の `TEST_UPLOAD_KEY`、`WebHost.swift` の中継 `proxy`。別の係が直している）
   2. 字の形を Google Fonts から読まない（`index.html`・`theory/index.html` が `fonts.googleapis.com` を読んでいる。アプリに字の形を入れる＝`docs/ios-appstore.md` の N4）
   3. ほかに端末の外へ出る通信がない（上げる前に、Xcode の Privacy Report と、実機で通信を見て確かめる）
@@ -90,7 +98,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 - 対応する国：日本だけ（1.0 は日本語だけなので。2026-12-19 本人の決め）
 - 値段：無料（2026-12-19 本人の決め）
 - 機器：iPhone だけ（`TARGETED_DEVICE_FAMILY = 1`）。Mac と Apple Vision Pro では配らない（腰に付けて外を走るアプリなので。Mindstella と同じ）。iOS 16.0 から（`IPHONEOS_DEPLOYMENT_TARGET`）
-- 年齢制限：9+ の見込み（Mindstella と同じ答え方：「健康またはウェルネス関連」だけ「はい」、医療・治療の情報とほかは「なし」。未確認：答えを入れたときに出る区分を見る）
+- 年齢制限：9+（2026-12-21 に答えを入れて出た区分。Mindstella と同じ答え方：「健康またはウェルネス関連」だけ「はい」、医療・治療の情報とほかは「なし」）
 - コンテンツ配信権：未確認（本人が決める）。材料：声は Google の Gemini の読み上げで作った（`scripts/gen-voices.mjs`。Google の決まりでは作ったものは利用者のもの、と読んだ＝`docs/ios-appstore.md` の 2-5）。判定の数字は CC BY・CC0 の研究データから決め、出典は /theory/ に出している。字の形をアプリに入れるなら、そのライセンス（SIL OFL の見込み、未確認）
 - 規制対象の医療機器の申告：EU 圏・英国・米国で配るヘルスケア／フィットネスのアプリに求められる。日本だけなら要らない見込み（Mindstella の文書のとおり。こちらでは Apple の文書を読み直していない）。聞かれたら「いいえ」
 - 暗号の輸出：`Info.plist` に `ITSAppUsesNonExemptEncryption` = NO を入れてある
@@ -104,14 +112,14 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 > Run Form Coach is a running app (Japanese only). No sign-in is needed.
 >
 > WHAT IT DOES
-> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"); both thresholds can be adjusted with sliders on the home screen; the cadence default of 5% is based on published running research and the app says so when the user moves away from it. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded and shown on the result screen after the run.
+> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"). Both thresholds can be adjusted with sliders on the home screen; the cadence default of 5% is based on published running research, and the app says so when the user moves away from it. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded, and some are shown on the result screen after the run.
 >
 > HOW TO TEST
-> 1. On the home screen, choose the waist run and tap the large button at the bottom ("はじめる"). Allow Location ("While Using the App") and Motion & Fitness when asked.
+> 1. On the home screen, scroll down and tap the large button "はじめる" (Start). Allow Location ("While Using the App") and Motion & Fitness when asked.
 > 2. Put the iPhone in a waist pouch or running belt and run outdoors for at least 5 minutes. The first 30 seconds to 3 minutes are used to build the baseline, so there is no cue before that.
 > 3. You may lock the screen. Measuring, the voice cue and the metronome continue.
 > 4. To see a cadence cue, run at your normal pace for about 5 minutes, then deliberately take longer, slower steps at the same speed for about 20 seconds.
-> 5. To finish, unlock the screen and press and hold the stop button. The result screen shows the cadence over time.
+> 5. To finish, unlock the screen and press and hold the button "長押しで終える" (Hold to finish). The result screen shows the cadence over time.
 > If you cannot run outdoors, you can start a run while walking; the app works, but it will usually not give a cadence cue because walking does not form a running baseline.
 >
 > BACKGROUND MODES
@@ -134,7 +142,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 
 ## アイコン
 
-もとの絵は `ios/RunFormCoach/AppIcon.svg`。1024×1024 の `RunFormCoach/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` がある。これで App Store Connect が受け付けるかは未確認（上げるときに確かめる）。
+もとの絵は `ios/RunFormCoach/AppIcon.svg`。1024×1024 の `RunFormCoach/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` がある。App Store Connect が受け付けた（2026-12-21）。
 
 ## スクリーンショット
 
