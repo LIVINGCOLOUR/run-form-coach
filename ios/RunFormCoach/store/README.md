@@ -6,20 +6,16 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 
 ## いまの状態（2026-12-22）
 
-**審査に出してあるのは 1.0（2）。「審査待ち」**（2026-12-21 23:26 に出した。12-22 00:54 に管理画面で見た。22:50 に出した 1.0（1）は、設定の言葉を直すために取り下げた）。通っても、本人が公開のボタンを押すまでストアに出ない（手動で公開）。
+**審査に出してあるのは 1.0（3）。「審査待ち」**（2026-12-22 01:25 に出し直し、すぐあとに管理画面の App Review の一覧で見た）。通っても、本人が公開のボタンを押すまでストアに出ない（手動で公開）。
 
-**2026-12-22 00:55 に 1.0（3）を TestFlight に上げた（内部テストの本人だけ。審査には出していない）。** 01:00 に、内部テストのグループで「テスト中」になったのを管理画面で見た。 中身は、説明文を減らした画面：ホームの説明を1文に・設定を1行にたたむ・出すアプリは「スマホの位置」を出さない（`2943ed0`）、走る画面の確かめ用の印を外す（`5334776`）、結果の目安の数字と断り書きを「くわしく」へ（`b960bb8`）。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けたもの。**本人が iPhone で見て OK なら、審査の版を 1.0（3）に差し替える**（12-22 本人「私が見て ok だったら差し替えましょう」）。
-
-差し替えるときに、いっしょに直すもの（下の文と画像は、いま審査にある 1.0（2）の画面に合わせてある）：
-
-1. 審査から取り下げる → ビルドを 1.0（3）に替える → 出し直す（「審査待ち」の間は、取り下げないと新しいビルドを出せない＝管理画面の表示）
-2. 説明文の「どのくらい沈んだら知らせるかは、ホームのつまみで変えられます」→「ホームの「設定」で変えられます」
-3. 審査の人へのメモの "with sliders on the home screen"（→ 設定の中）と "scroll down and tap the large button"（送らなくても見える）
-4. スクリーンショット5枚を撮り直す（ホーム・基準値のつまみ・走る画面の印・結果の行が変わった）
+- 1.0（3）は、説明文を減らした画面：ホームの説明を1文に・設定を1行にたたむ・出すアプリは「スマホの位置」を出さない（`2943ed0`）、走る画面の確かめ用の印を外す（`5334776`）、結果の目安の数字と断り書きを「くわしく」へ（`b960bb8`）。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けたもの。12-22 00:55 に TestFlight に上げ、本人が自分の iPhone で見て OK を出した（01:06「いい感じだね。差し替えておいて」）。
+- 差し替えで合わせたもの：ビルドを 2 から 3 へ／説明文の「ホームのつまみで変えられます」→「ホームの「設定」で変えられます」／審査の人へのメモ（つまみは「設定」の中にある・「はじめる」は送らなくても見える）／スクリーンショット5枚を 1.0（3）の画面で撮り直した。
+- 出し直す前に管理画面で見たこと：ビルドが 3、スクリーンショットが新しい5枚、説明文・プロモーション・審査のメモがこの文書と同じ字の並び（SHA-256 の頭16桁が同じ）、手動で公開、サインイン不要。
+- これまで：12-21 22:50 に 1.0（1）を出し、設定の言葉を直すために取り下げた。23:26 に 1.0（2）を出し、説明文を減らすために 12-22 の 01 時すぎに取り下げた（「審査待ち」の間は、取り下げないと新しいビルドを出せない＝管理画面の表示）。
 
 App Store Connect にアプリを登録した（Apple ID 6850218861、SKU `runformcoach-ios`）。名前はそのまま通った。
 
-- 入れて保存した：名前・サブタイトル・プロモーション・説明・キーワード・サポートの URL・プライバシーポリシーの URL・カテゴリ（ヘルスケア／フィットネス）・年齢制限（9+）・値段（無料）・国（日本だけ）・Mac と Vision Pro で配らない・審査の人へのメモ・サインイン不要・手動で公開・スクリーンショット5枚（medium）・ビルド 1.0（2）。
+- 入れて保存した：名前・サブタイトル・プロモーション・説明・キーワード・サポートの URL・プライバシーポリシーの URL・カテゴリ（ヘルスケア／フィットネス）・年齢制限（9+）・値段（無料）・国（日本だけ）・Mac と Vision Pro で配らない・審査の人へのメモ・サインイン不要・手動で公開・スクリーンショット5枚（medium）・ビルド 1.0（3）。
 - プライバシーの答えは「データの収集なし」で公開した。
 - TestFlight の内部テストに本人だけを招待した。
 - プライバシーポリシーのページは PR #3 で公開した（開けることを確かめた）。著作権と審査の連絡先は Mindstella と同じもの。コンテンツ配信権は「第三者のものは含まない」（本人の答え）。
@@ -58,7 +54,7 @@ App Store Connect にアプリを登録した（Apple ID 6850218861、SKU `runfo
 走り始めの数分で、その日のあなたのピッチを測ります。そこから5%以上落ちた状態が続くと（どのくらい落ちたら知らせるかは変えられます）、「足の回転が落ちています。小さな歩幅で、軽く刻んでください。」と一度だけ声で知らせ、そのあとは走り始めのテンポのメトロノームを短く鳴らします。ピッチが戻ったら止まります。
 
 ■ 腰の沈みも、声で知らせる
-腰が沈むと、足が地面に着いている時間が長くなります。その割合が走り始めよりはっきり増えた状態が続くと、「腰が沈んで、足が地面に長く着いています。」と知らせます。どのくらい沈んだら知らせるかは、ホームのつまみで変えられます。背中が丸くなったときなどにも、この声が出ることがあります。
+腰が沈むと、足が地面に着いている時間が長くなります。その割合が走り始めよりはっきり増えた状態が続くと、「腰が沈んで、足が地面に長く着いています。」と知らせます。どのくらい沈んだら知らせるかは、ホームの「設定」で変えられます。背中が丸くなったときなどにも、この声が出ることがあります。
 
 ■ 比べるのは、走り始めの自分
 決まった数字ではなく、その日の走り始めのあなたと比べます。信号で止まったり、ペースを落としたりした間は、GPS の速さを見て判定を止めます。迷ったときは、声をかけない側にしています。
@@ -125,10 +121,10 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 > Run Form Coach is a running app (Japanese only). No sign-in is needed.
 >
 > WHAT IT DOES
-> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"). Both thresholds can be adjusted with sliders on the home screen; the cadence default of 5% is based on published running research, and the app says so when the user moves away from it. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded, and some are shown on the result screen after the run.
+> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"). Both thresholds can be adjusted with sliders under "設定" (Settings) on the home screen; the cadence default of 5% is based on published running research, and the app says so when the user moves away from it. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded, and some are shown on the result screen after the run.
 >
 > HOW TO TEST
-> 1. On the home screen, scroll down and tap the large button "はじめる" (Start). Allow Location ("While Using the App") and Motion & Fitness when asked.
+> 1. On the home screen, tap the large button "はじめる" (Start). Allow Location ("While Using the App") and Motion & Fitness when asked.
 > 2. Put the iPhone in a waist pouch or running belt and run outdoors for at least 5 minutes. The first 30 seconds to 3 minutes are used to build the baseline, so there is no cue before that.
 > 3. You may lock the screen. Measuring, the voice cue and the metronome continue.
 > 4. To see a cadence cue, run at your normal pace for about 5 minutes, then deliberately take longer, slower steps at the same speed for about 20 seconds.
@@ -159,10 +155,10 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 
 ## スクリーンショット
 
-`store/screenshots/large`・`medium` に5枚ずつ（2026-12-21、シミュレータ iPhone 18 Pro Max・iPhone 17）：1 ホーム、2 ピッチの声、3 腰の沈みの声、4 走ったあと、5 基準値のつまみ。本物の画面だが、走りは模擬データ（約12分。ピッチを約7% 落とすところと、上下動を減らして接地の割合を増やすところを1回ずつ）、位置もシミュレータの作り物。
+`store/screenshots/large`・`medium` に5枚ずつ（2026-12-22 に 1.0（3）の画面で撮り直した。シミュレータ iPhone 18 Pro Max・iPhone 17）：1 ホーム、2 ピッチの声、3 腰の沈みの声、4 走ったあと、5 「設定」を開いたところ（基準値のつまみ2つと身長）。本物の画面だが、走りは模擬データ（約12分。ピッチを約7% 落とすところと、上下動を減らして接地の割合を増やすところを1回ずつ）、位置もシミュレータの作り物。撮ったシミュレータ用のアプリの `web/` は、上げた 1.0（3）の束の `web/` と同じ（190 ファイルの SHA-256 が同じ）。App Store Connect に上げたのは medium の5枚。
 
 - 大きさは Mindstella と同じ2つ：large（1320×2868）と medium（1206×2622）。Mindstella の文書では、Apple が求めるのは medium の大きさ（iPhone with Dynamic Island, medium display）が最低1枚。iPhone 専用なので iPad の分は要らない。（未確認：こちらでは Apple の文書を読み直していない。上げる画面で求められる大きさを見る）
-- シミュレータで、出すアプリと同じ設定（`RFC_SHOW_LAB=NO`。/lab/ への入り口が写らないもの）で本物の画面を撮る。走りは模擬データ（Debug の起動の引数 `-autostart run -autoSim <倍>`）で作るので、数字は作りもの。
+- シミュレータで、出すアプリと同じ設定（`RFC_SHOW_LAB=NO`。/lab/ への入り口が写らないもの）で本物の画面を撮る。走りは模擬データなので、数字は作りもの。撮り方（12-21・12-22）：Debug の起動の引数 `-selfcheck YES -replay <模擬の走りの記録>` で動かし、シミュレータに入れる写しにだけ、設定を開く・「はじめる」を押すための小さなスクリプトと、模擬の位置を通す直しを足した（リポジトリには入れていない。同じ速さで約12分かかる）。
 - 撮る候補（5枚）：
   1. ホーム（腰スマホの走りの始めるボタンと、画面を消してよいことの説明）
   2. 走っている画面（ピッチと、走り始めの基準）
@@ -180,5 +176,5 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 | 名前 | 30字 | 17字 |
 | サブタイトル | 30字 | 16字 |
 | プロモーション | 170字 | 96字 |
-| 説明 | 4000字 | 1189字（改行を含む） |
+| 説明 | 4000字 | 1190字（改行を含む） |
 | キーワード | 100バイト | 97バイト |
