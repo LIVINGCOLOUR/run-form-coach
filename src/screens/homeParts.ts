@@ -12,16 +12,18 @@ export interface HomeParts {
   labLink: boolean // テスト用のページ /lab/ への入り口
   theoryLink: boolean // フォームの見方（/theory/）への入り口。ページはカメラ版の説明がほとんどなので、出すアプリでは出さない（腰スマホの節ができるまで）
   storeNote: boolean // 出すアプリだけの、腰スマホの説明
+  wear: boolean // 腰スマホの設定に「スマホの位置」を出すか。いまは記録に残すだけで、声も測り方も変わらない。出すアプリは記録を端末の外に出さないので、聞かない
 }
 
 // sensorSupported：アプリの中で、センサーにつなぐ口（ネイティブの Bluetooth）があるか（ble.ts の sensors.supported）
 export function homeParts(shape: AppShape, sensorSupported: boolean): HomeParts {
-  if (shape === 'storeApp') return { modes: ['waist'], picker: false, sensors: false, labLink: false, theoryLink: false, storeNote: true }
+  if (shape === 'storeApp') return { modes: ['waist'], picker: false, sensors: false, labLink: false, theoryLink: false, storeNote: true, wear: false }
   // アプリの中では、センサーにつなぐ口があるときだけ、センサーランとセンサーの枠を出す
   const sensorOk = shape === 'web' || sensorSupported
   const modes: RunMode[] = sensorOk ? ['waist', 'treadmill', 'sensor'] : ['waist', 'treadmill']
-  return { modes, picker: true, sensors: sensorOk, labLink: shape === 'devApp', theoryLink: true, storeNote: false }
+  return { modes, picker: true, sensors: sensorOk, labLink: shape === 'devApp', theoryLink: true, storeNote: false, wear: true }
 }
 
-// 出すアプリの腰スマホの説明（声にするのはピッチと腰の沈み。センサー・センサーランはないので書かない）
-export const STORE_WAIST_NOTE = 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたり腰が沈んだりしたら、声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません'
+// 出すアプリの腰スマホの説明（声にするのはピッチと腰の沈み。センサー・センサーランはないので書かない）。
+// ホームのいちばん上に、1文だけ出す（読ませる説明を減らす。画面を消してよいことは、走る画面で言う）
+export const STORE_WAIST_NOTE = 'スマホを腰に付けて外を走ると、ピッチが落ちたとき・腰が沈んだときに、声で知らせます。'

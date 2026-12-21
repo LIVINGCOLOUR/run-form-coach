@@ -172,8 +172,8 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {parts.picker ? (
+      {parts.picker ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: `repeat(${modes.length}, 1fr)` }}>
             {modes.map((m) => (
               <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
@@ -181,13 +181,14 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
               </button>
             ))}
           </div>
-        ) : (
-          <div style={{ fontSize: 15, fontWeight: 700 }}>{modes[0].label}</div>
-        )}
-        <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-          {(parts.storeNote && STORE_WAIST_NOTE) || (native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
+          <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
+            {(native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
+          </div>
         </div>
-      </div>
+      ) : (
+        // 走り方が1つ（出すアプリ）：名前は出さず、何をするアプリかを1文で、ふつうの大きさの字で言う
+        <div style={{ fontSize: 15, lineHeight: 1.7 }}>{parts.storeNote ? STORE_WAIST_NOTE : modes[0].label}</div>
+      )}
 
       {/* 腰スマホのときも走り姿を出す（見本だけ。前回の走りと今日の意識はカメラ版の値なので出さない） */}
       {(mode === 'treadmill' || mode === 'waist') && (
@@ -303,10 +304,21 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         </button>
       )}
 
-      {/* 腰スマホの設定：ピッチと腰の沈みの声を、どのくらい崩れたらかけるか、スマホの位置（腰の前か後ろか。記録に残す）と、身長（任意。体格と速さの目安との比べ） */}
-      {mode === 'waist' && <CueSetting />}
-      {mode === 'waist' && <WearSetting />}
-      {mode === 'waist' && <HeightSetting />}
+      {/* 腰スマホの設定：ピッチと腰の沈みの声を、どのくらい崩れたらかけるか、スマホの位置（腰の前か後ろか。記録に残す）と、身長（任意。体格と速さの目安との比べ）。
+          どれも初めの値のままで走れるので、ふだんは閉じておく（最初の画面は「はじめる」だけにする。2026-12-21 本人の指摘：説明が多い） */}
+      {mode === 'waist' && (
+        <details className="settings">
+          <summary>
+            <span>設定</span>
+            <span className="hint">{parts.wear ? '声をかける基準・スマホの位置・身長' : '声をかける基準・身長'}</span>
+          </summary>
+          <div className="settings-body">
+            <CueSetting />
+            {parts.wear && <WearSetting />}
+            <HeightSetting />
+          </div>
+        </details>
+      )}
 
       {VOICE_ORDER.length > 1 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

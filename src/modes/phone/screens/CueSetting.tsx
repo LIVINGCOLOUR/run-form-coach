@@ -15,7 +15,7 @@ const TEXT = {
   low: '下げる',
   high: '上げる',
   back: '適正に戻す',
-  when: '下げると早めに、上げると遅めに知らせます。',
+  when: '基準値を下げると早めに、上げると遅めに知らせます。',
   knob: {
     cadence: {
       label: 'ピッチの基準値',
@@ -49,7 +49,6 @@ function CueSlider({ knob, step, onChange }: { knob: CueKnob; step: number; onCh
       </div>
       <div style={{ fontSize: 12, lineHeight: 1.5 }} className="muted">
         {x.note(line, step)}
-        {TEXT.when}
       </div>
       {x.off && step !== 0 && (
         <div className="cue-off" role="status">
@@ -69,6 +68,9 @@ export function CueSetting() {
   }
   return (
     <>
+      <div style={{ fontSize: 12, lineHeight: 1.5 }} className="muted">
+        {TEXT.when}
+      </div>
       <CueSlider knob="cadence" step={steps.cadence} onChange={(v) => change('cadence', v)} />
       <CueSlider knob="contact" step={steps.contact} onChange={(v) => change('contact', v)} />
     </>

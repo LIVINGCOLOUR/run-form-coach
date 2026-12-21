@@ -17,24 +17,30 @@ describe('アプリの形（core/appShape.ts）', () => {
 
 describe('ホームに出すもの（homeParts）', () => {
   it('ウェブ：3つの走り方を選べ、センサーの枠を出し、テスト用のページの入り口は出さない（今までどおり）', () => {
-    expect(homeParts('web', false)).toEqual({ modes: ['waist', 'treadmill', 'sensor'], picker: true, sensors: true, labLink: false, theoryLink: true, storeNote: false })
+    expect(homeParts('web', false)).toEqual({ modes: ['waist', 'treadmill', 'sensor'], picker: true, sensors: true, labLink: false, theoryLink: true, storeNote: false, wear: true })
   })
 
   it('開発用のアプリ：センサーにつなぐ口があれば3つ、なければセンサーランと枠を出さない。テスト用のページの入り口を出す', () => {
-    expect(homeParts('devApp', true)).toEqual({ modes: ['waist', 'treadmill', 'sensor'], picker: true, sensors: true, labLink: true, theoryLink: true, storeNote: false })
-    expect(homeParts('devApp', false)).toEqual({ modes: ['waist', 'treadmill'], picker: true, sensors: false, labLink: true, theoryLink: true, storeNote: false })
+    expect(homeParts('devApp', true)).toEqual({ modes: ['waist', 'treadmill', 'sensor'], picker: true, sensors: true, labLink: true, theoryLink: true, storeNote: false, wear: true })
+    expect(homeParts('devApp', false)).toEqual({ modes: ['waist', 'treadmill'], picker: true, sensors: false, labLink: true, theoryLink: true, storeNote: false, wear: true })
   })
 
   it('App Store に出すアプリ：腰スマホだけ。選ぶボタン・センサーの枠・テスト用のページとフォームの見方（カメラ版の説明）の入り口は出さない（センサーにつなぐ口があっても）', () => {
     for (const bt of [true, false]) {
-      expect(homeParts('storeApp', bt)).toEqual({ modes: ['waist'], picker: false, sensors: false, labLink: false, theoryLink: false, storeNote: true })
+      expect(homeParts('storeApp', bt)).toEqual({ modes: ['waist'], picker: false, sensors: false, labLink: false, theoryLink: false, storeNote: true, wear: false })
     }
   })
 
-  it('出すアプリの腰スマホの説明は、ピッチの声だけを言い、センサー・腰の沈みを約束しない', () => {
+  it('出すアプリの腰スマホの説明は、声にするピッチと腰の沈みを言い、センサー・接地を言わない', () => {
     expect(STORE_WAIST_NOTE).toContain('ピッチ')
     expect(STORE_WAIST_NOTE).toContain('腰が沈')
     expect(STORE_WAIST_NOTE).not.toMatch(/センサー|接地/)
+  })
+
+  // 2026-12-21 本人の指摘「説明文が多くて使いづらい」：ホームのいちばん上に、読ませる文を並べない
+  it('出すアプリの腰スマホの説明は、1文・50字まで', () => {
+    expect(STORE_WAIST_NOTE.match(/。/g)).toHaveLength(1)
+    expect([...STORE_WAIST_NOTE].length).toBeLessThanOrEqual(50)
   })
 })
 
