@@ -74,7 +74,7 @@
 | こと | 出すアプリ | どこで |
 |---|---|---|
 | ホーム | 腰スマホだけ。走り方を選ぶボタン・センサーと心拍計の枠・テスト用のページ・フォームの見方（カメラ版の説明がほとんどのため）は出さない。いちばん下に「プライバシーポリシー」（公開先の https の `/privacy/` を Safari で開く。ウェブと開発用のアプリにも出す） | `src/screens/homeParts.ts`、`src/ui/Privacy.tsx`、`src/core/site.ts` |
-| 声 | ピッチと腰の沈み（ウェブ・開発用のアプリと同じ。2026-12-21 本人の決め）。腰の沈みの声の強さはホームで3つから選び、`RunEngine.swift` が `sink` で計算に渡す | `src/modes/phone/session.ts` の `PHONE_VOICED`、`params.ts` の `SINK_LINES`、`screens/SinkSetting.tsx` |
+| 声 | ピッチと腰の沈み（ウェブ・開発用のアプリと同じ。2026-12-21 本人の決め）。どのくらい崩れたら言うかはホームの2つのつまみで動かし、`RunEngine.swift` が `cueSteps` で計算に渡す | `src/modes/phone/session.ts` の `PHONE_VOICED`、`params.ts` の `cueLine`、`screens/CueSetting.tsx` |
 | 送らない | 手で入れた鍵があっても送らない（順番待ちに入れず、送る画面も出ない）。アプリの側も `/api/…` の中継を止める | `src/core/upload/uploads.ts` の `getUploadKey`、`WebHost.swift`（`blockApi`） |
 | 字の形 | Google Fonts を読まない。数字の Barlow Condensed（SIL OFL 1.1、約0.3MB）だけ `fonts/` から入れ、日本語は端末の字（Hiragino Sans）。束に Google Fonts の読み込みが残っていたら作るのを止める | `ios/RunFormCoach/fonts/`、`release-web.sh` |
 | 束 | `web/lab/`・`web/mediapipe/`・`web/models/` を除く（作ったアプリ 60MB → 12MB、シミュレータの Debug で測った） | `release-web.sh` |
@@ -190,7 +190,7 @@ App Store に出すアプリの形（2026-12-19。シミュレータ iPhone 17e�
 - `RFC_SHOW_LAB=NO` で作ると、束に `lab/`・`mediapipe/`・`models/` がなく、Google Fonts の読み込みがなく、`index.html`・`theory/index.html` が `fonts/fonts.css` を読む。Info.plist にカメラ・マイク・Bluetooth の許可の文と `bluetooth-central` がなく、`ITSAppUsesNonExemptEncryption` が NO。同じ作り先で YES に作り直すと、全部戻った。
 - ホームは腰スマホだけ（画面を撮って見た。数字は Barlow Condensed で出た）。
 - （12-19、腰の沈みの声を出すアプリに足す前）接地が線を越える模擬の値（4分ふつう → 同じピッチで上下動 9 → 7cm を90秒）を `-replay` で流すと、出すアプリは「腰が沈んで…」を言わず（接地の増えは最大 22% まで記録に入った）、開発用のアプリは2回言った。
-- 2026-12-21（シミュレータ iPhone 17）：出すアプリの形で同じ模擬の値を流すと「腰が沈んで…」を言い、音声ファイルで鳴った。ホームに「腰の沈みの声」の3つのボタンが出て、選んだ強さ（ふつう）が走りの始めに `sink` で渡り、記録に残った。ふつう以外の強さをアプリの中で通すのは見ていない（計算の側はテストで見た）。
+- 2026-12-21（シミュレータ iPhone 17）：出すアプリの形で同じ模擬の値を流すと「腰が沈んで…」を言い、音声ファイルで鳴った。ホームのピッチと腰の沈みのつまみの段が、走りの始めに `cueSteps` で渡り、使った線が記録の `cueLines` に残った（左の端・右から2つ目：4%・14.25%、ふつう：5%・12%）。ピッチを約4.5% 落とす模擬の値では、左の端（4%）はふつう（5%）より8秒早く言い、右の端（8%）は言わなかった。
 - 実機では確かめていない。Release の作り（Archive）でビルドの段が同じに動くかも、まだ見ていない。
 
 /lab/ の腰スマホの走りでセンサーもいっしょに記録する（2026-12-09。シミュレータ iPhone 18 Pro・iOS 27.2 と、Mac の上のテスト）：

@@ -16,7 +16,7 @@ import { RUNS, listOutdoor, loadRun, mean, ols, sd } from './phone-cadence-speed
 import { ankleSteps, contactSeries, corr, drillSections, isSensorRun, labSections, median, readLog, replayContact, replayCue, type AStep, type CSec, type Section } from './phone-contact-cue-lib'
 
 const OUT = process.env.SIM_OUT ?? 'sim/result-phone-contact-cue.md'
-const LINES = [8, 10, 12, 15, 20, 25] // 10・12・15 はホームの「腰の沈みの声」の3つの線（params.ts の SINK_LINES）
+const LINES = [8, 10, 12, 15, 20, 25] // 10・12・15 はホームの「腰の沈みの声」のつまみの左の端・ふつう・右の端（params.ts の CUE_RANGE）
 const INJ = [5, 10, 15, 20, 25, 30] // 作った崩れ（接地の割合の増え、%）
 const BLOCK = 90 // 作った崩れの長さ（秒）
 const EVERY = 240 // 作った崩れの間隔（秒）

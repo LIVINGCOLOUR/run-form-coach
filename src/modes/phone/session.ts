@@ -13,7 +13,7 @@ import { Drill, type DrillOptions } from './drill'
 import { cueText, FreeCoach, lineText } from './free'
 import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
-import { PHONE, PHONE_SUSTAIN, type SinkLevel } from './params'
+import { PHONE, PHONE_SUSTAIN, cueLines, type CueLines } from './params'
 import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
 import { sideTendency, type SideSecond, type SideTendency } from './side'
 import type { Effort } from './effort'
@@ -138,9 +138,9 @@ export class PhoneRun {
   private sideSecs: SideSecond[] = []
 
   // voiced：声にする項目（既定は PHONE_VOICED）。採点で、声にしていない項目も声にしたとして通すときだけ渡す
-  // sink：腰の沈みの声の強さ（ホームの設定）。記録にも残す
-  constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED, sink: SinkLevel = 'normal') {
-    this.analyzer = new PhoneAnalyzer(sink)
+  // lines：ピッチと腰の沈みの声の線（ホームの設定。params.ts の cueLines）。記録にも残す
+  constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED, lines: CueLines = cueLines()) {
+    this.analyzer = new PhoneAnalyzer(lines)
     this.where = where
     this.kind = kind?.kind ?? null
     // 練習とテストでは、どの項目でも知らせない（ピッチが落ちたときのメトロノームを鳴らさない）
@@ -155,7 +155,7 @@ export class PhoneRun {
     if (kind?.kind === 'drill' && kind.drill.version === 'lab') this.free = new FreeCoach()
     if (where === 'outdoor') this.analyzer.speed = new SpeedTrack()
     this.rec = new PhoneLogRecorder(clock, device, where)
-    this.rec.log.sink = sink
+    this.rec.log.cueLines = lines
     this.rec.event(clock.perfMs / 1000, `state:${this.coach.state}`)
     if (kind)
       this.rec.event(

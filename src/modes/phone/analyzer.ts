@@ -2,7 +2,7 @@ import type { EngineSay, ItemSpec, ModeAnalyzer, SecondContext, SecondOut, Value
 import { HIP_REF, RUNNING } from '../../core/params'
 import { PHRASES } from '../../core/phrases'
 import { MountCheck, mountFeatures, offWaistRunning, type MountFeatures, type MountIssue, type StopIssue } from './mount'
-import { PHONE, PHONE_LIMITS, PHONE_REF, SINK_LINES, SPEED, type SinkLevel } from './params'
+import { PHONE, PHONE_LIMITS, PHONE_REF, SPEED, cueLines, type CueLines } from './params'
 import type { FatigueFeatures } from './fatigue'
 import { estimate, isRunning, type Estimate, type PhoneMeasure, type Vec3 } from './signal'
 import { hipSink, type SinkEst } from './sink'
@@ -79,9 +79,9 @@ export const PHONE_ITEMS: ItemSpec<PhoneItem>[] = [
   { key: 'place', limits: NEVER, cue: PHONE_CUE.place },
 ]
 
-// 腰の沈みの声の強さ（params.ts の SINK_LINES）で、接地の声の線だけを替えた並び
-export const phoneItems = (sink: SinkLevel): ItemSpec<PhoneItem>[] =>
-  PHONE_ITEMS.map((x) => (x.key === 'contact' ? { ...x, limits: { ...x.limits, cue: SINK_LINES[sink] } } : x))
+// 使う人が動かした声の線（params.ts の cueLines）で、ピッチと接地の声の線だけを替えた並び
+export const phoneItems = (lines: CueLines): ItemSpec<PhoneItem>[] =>
+  PHONE_ITEMS.map((x) => (x.key === 'cadence' || x.key === 'contact' ? { ...x, limits: { ...x.limits, cue: lines[x.key] } } : x))
 
 // 判定を止める付け方の問題 → 知らせる項目（言葉）。ゆるいは知らせない
 const MOUNT_ITEM: Record<StopIssue, PhoneItem> = { notWaist: 'place', shifted: 'mount' }
@@ -165,8 +165,8 @@ export class PhoneAnalyzer implements ModeAnalyzer<PhoneMeasure, PhoneSample, Ph
   upShift: number | null = null // 直近の秒の、スマホの上向きの基準からの傾き（度）。基準ができる前は null
   private form: { t: number; bounce: number; contact: number }[] = [] // 上下動・接地の、直近 PHONE.formHold 秒の値（続けて判定できた秒だけ）
 
-  constructor(sink: SinkLevel = 'normal') {
-    this.items = phoneItems(sink)
+  constructor(lines: CueLines = cueLines()) {
+    this.items = phoneItems(lines)
   }
 
   // センサーの値を1つ受け取る。走っているかの判定は、走る前（engine が走っていないとき）にも要るので、ここで続ける
@@ -253,7 +253,7 @@ export class PhoneAnalyzer implements ModeAnalyzer<PhoneMeasure, PhoneSample, Ph
       this.gate = gate
       if (ref && !gate) {
         values.cadence = ((ref.cadence - e.cadence) / ref.cadence) * 100
-        // ピッチが声の線より下がっている秒は、上下動・接地は判定しない。ピッチが落ちると上下動が増え（Heiderscheit 2011）、
+        // ピッチが 5%（PHONE_LIMITS.cadence.cue。使う人が声の線を動かしても変わらない）より下がっている秒は、上下動・接地は判定しない。ピッチが落ちると上下動が増え（Heiderscheit 2011）、
         // 接地も1歩の時間とともに変わるので、同じ崩れをピッチの声と二重に言わないため（ピッチの声を先にする）。
         // なお Heiderscheit 2011 では、同じ速さでピッチを下げると接地の割合はむしろ少し減った（−10% で 35.4→34.2%）
         // スマホの上向きが基準の区間から PHONE.upShiftDeg より傾いた秒も判定しない（ベルトの中でスマホが動くと、

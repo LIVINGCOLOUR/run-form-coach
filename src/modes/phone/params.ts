@@ -97,15 +97,28 @@ export const PHONE_LIMITS: Record<'cadence' | 'bounce' | 'contact' | 'braking', 
   braking: { full: 0.05, zero: 0.15, cue: 0.1 },
 }
 
-// 腰の沈みの声の強さ（ホームの「腰の沈みの声」。2026-12-21 本人の決め：使う人が調整できるように）。接地の割合の増え（%）の、声をかける線。
-// ふつうは PHONE_LIMITS.contact.cue のまま。点数の線（full・zero）は強さで変えない。ピッチの線は使う人に変えさせない（研究の線で、上下動・接地を判定するかにも使うため）。
-// 3つの線は、本人1人の腰スマホの記録をアプリのしくみに通して決めた（sim/result-phone-contact-cue.md、2026-12-21 に流し直し）：
-//   ふつうの走り 5本・98.6分（外3本・トレッドミル2本）で、接地の声は 10%・12%・15% とも 0回。8% は 2回出たので、いちばん下を 10% にした。
-//   2026-12-18 の外の /lab/ で、わざと腰を落とした6区間のうち声が出たのは 10%・12% で 4、15% で 3。11-09 のトレッドミルの2区間（15秒ずつ）は、どの線でも 0
-//   限り：ほかの人の走り・つかれて本当に沈んだ走りでは確かめていない
-export type SinkLevel = 'less' | 'normal' | 'more'
-export const SINK_LINES: Record<SinkLevel, number> = { less: 15, normal: PHONE_LIMITS.contact.cue, more: 10 }
-export const sinkLevelOf = (v: unknown): SinkLevel => (v === 'less' || v === 'more' ? v : 'normal')
+// 使う人が動かせる声の線（ホームの「ピッチの声」「腰の沈みの声」。2026-12-21 本人の決め：横にすべらせるつまみ、真ん中がふつう、右ほど大きく崩れてから）。
+// つまみは −CUE_STEPS〜＋CUE_STEPS の整数（0 がふつう）。端とふつうの間に3つずつあり、合わせて9段。端とふつうの間は同じ幅で割る。
+// 動くのは声をかける線（cue）だけ。点数の線（full・zero）、上下動・接地を判定するか・5〜12分の基準に入れるかのピッチの線（PHONE_LIMITS.cadence.cue）は動かない
+//   cadence（ピッチの下がり %）4〜8、ふつう 5：5 だけが研究（Heiderscheit 2011）をもとにした値で、動かした値に研究の裏づけはない（ホームで、動かしたときにそう出す）。
+//     幅は仮想実験（sim/phone-cadence-line.sim.ts、結果 sim/result-phone-cadence-line.md、2026-12-21）：ふつうの走り 6本・83.8分では 3〜10% のどの線でもピッチの声は 0回。
+//     作った −8% は 8% の線で 12/12、9% で 7/12、10% で 1/12 見つかった。先に決めた合格は 3.5〜10% だったが、本人1人の記録だけなので内側の 4〜8 にした
+//   contact（接地の割合の増え %）10〜15、ふつう 12：sim/result-phone-contact-cue.md（2026-12-21 に流し直し）。
+//     ふつうの走り 5本・98.6分（外3本・トレッドミル2本）で、接地の声は 10%・12%・15% とも 0回。8% は 2回出たので、いちばん下を 10% にした。
+//     2026-12-18 の外の /lab/ で、わざと腰を落とした6区間のうち声が出たのは 10%・12% で 4、15% で 3。11-09 のトレッドミルの2区間（15秒ずつ）は、どの線でも 0
+//   限り：ほかの人の走り・つかれて本当に崩れた走りでは確かめていない。間の段は、両端とふつうの線の間としてだけ決めた
+export type CueKnob = 'cadence' | 'contact'
+export type CueLines = Record<CueKnob, number>
+export const CUE_STEPS = 4
+export const CUE_RANGE: Record<CueKnob, { low: number; high: number }> = { cadence: { low: 4, high: 8 }, contact: { low: 10, high: 15 } }
+// 端末に覚えた値・ネイティブから渡った値を段にする。知らない値はふつう（0）
+export const cueStepOf = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= CUE_STEPS ? v : 0)
+export const cueLine = (k: CueKnob, step: number): number => {
+  const mid = PHONE_LIMITS[k].cue
+  const { low, high } = CUE_RANGE[k]
+  return mid + ((step < 0 ? mid - low : high - mid) * step) / CUE_STEPS
+}
+export const cueLines = (steps: Partial<Record<CueKnob, unknown>> = {}): CueLines => ({ cadence: cueLine('cadence', cueStepOf(steps.cadence)), contact: cueLine('contact', cueStepOf(steps.contact)) })
 
 // ピッチの声（メトロノームも）は、6秒（しくみの CUE.window）の平均が線を越えたうえに、1秒ごとの値が線の外にこの秒数続いたときだけ
 // （しくみの sustain。session.ts で声かけのしくみに渡す。2026-12-10 本人の決め：5秒以上待つほうがよい）。

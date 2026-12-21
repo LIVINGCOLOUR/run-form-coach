@@ -3,7 +3,7 @@ import { allRecords, deleteLog, loadLog, loadLogStamps, logChunkReader, PHONE_LO
 import { LogSaver, logPieces, partCount } from '../../core/logChunks'
 import type { UploadPayload } from '../../core/upload/queue'
 import { PHONE_LOG_PATHS, type PhoneLog, type PhoneWear } from './log'
-import { sinkLevelOf, type SinkLevel } from './params'
+import { cueStepOf, type CueKnob } from './params'
 import { heightOk } from './bodyCadence'
 import { effortPayload } from './effort'
 import type { PhoneSession, PhoneWhere } from './session'
@@ -91,22 +91,23 @@ export function savePhoneWear(wear: PhoneWear) {
   }
 }
 
-// ホームの「腰の沈みの声」で選んだ、声をかける強さ（params.ts の SINK_LINES）。端末に覚えておく（使えない環境ではふつう）
-const SINK_KEY = 'rfc.phoneSink'
-export function loadSinkLevel(): SinkLevel {
+// ホームの「ピッチの声」「腰の沈みの声」のつまみの段（−4〜＋4。params.ts の cueLine）。端末に覚えておく（使えない環境ではふつう）
+const CUE_KEY: Record<CueKnob, string> = { cadence: 'rfc.phonePitchStep', contact: 'rfc.phoneSinkStep' }
+export function loadCueStep(k: CueKnob): number {
   try {
-    return sinkLevelOf(localStorage.getItem(SINK_KEY))
+    return cueStepOf(Number(localStorage.getItem(CUE_KEY[k])))
   } catch {
-    return 'normal'
+    return 0
   }
 }
-export function saveSinkLevel(level: SinkLevel) {
+export function saveCueStep(k: CueKnob, step: number) {
   try {
-    localStorage.setItem(SINK_KEY, level)
+    localStorage.setItem(CUE_KEY[k], String(step))
   } catch {
     /* 保存できない環境では何もしない */
   }
 }
+export const loadCueSteps = (): Record<CueKnob, number> => ({ cadence: loadCueStep('cadence'), contact: loadCueStep('contact') })
 
 // 身長（cm。体格と速さの目安との比べ bodyCadence.ts に使う）。端末の中だけ（localStorage）。記録・送る中身には入れない。
 // 入れていない・範囲の外なら null（比べない）

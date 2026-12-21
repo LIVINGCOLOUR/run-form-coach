@@ -4,7 +4,7 @@ import { PHRASES, phraseId } from '../../../core/phrases'
 import { LAB_TIME, labPlan } from '../drill'
 import { PHONE_LOG_PATHS, type PhoneLog } from '../log'
 import { PhoneLoop } from '../loop'
-import { SINK_LINES, type SinkLevel } from '../params'
+import { cueLine, cueLines, type CueKnob } from '../params'
 import { PhoneRun } from '../session'
 import { demoRun, simulateRun } from '../simulate'
 import { NativeRun, replayOf, type NativeSpeak, type NativeTone } from './core'
@@ -204,10 +204,10 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
   })
   // 4分ふつうに走って基準を作り、そのあと同じピッチで上下動を 9cm → 7cm（接地の割合が約2割増える）にして90秒。
   // ウェブの PhoneRun なら「腰が沈んで…」と言う走り（session.test.ts の接地の声）を、アプリの計算に値として流す
-  const sinkRun = (sink: SinkLevel | undefined) => {
+  const sinkRun = (cueSteps?: Partial<Record<CueKnob, number>>) => {
     const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: [90, 0, 0] as [number, number, number], cadence: 172, brakingMs: 0.3 }
     const data = [...simulateRun({ ...real, bounceCm: 9, seconds: 240, seed: 21 }), ...simulateRun({ ...real, bounceCm: 7, seconds: 90, seed: 22, t0: 240 })]
-    const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', ...(sink === undefined ? {} : { sink }) })
+    const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', ...(cueSteps ? { cueSteps } : {}) })
     const said: string[] = []
     let i = 0
     for (let k = 1; i < data.length; k++) {
@@ -223,16 +223,17 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     return { nr, said }
   }
 
-  it('腰の沈みの声の強さ（sink）が計算に届き、記録に残る。強さを渡さない・知らない値はふつう', () => {
-    const plain = sinkRun(undefined)
+  it('声のつまみの段（cueSteps）が計算に届き、使った線が記録に残る。渡さない・知らない値はふつう', () => {
+    const plain = sinkRun()
     expect(plain.said).toContain(PHRASES.phoneSink)
-    expect(plain.nr.run.log.sink).toBe('normal')
-    for (const v of ['less', 'more'] as const) {
-      const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', sink: v })
-      expect(nr.run.log.sink).toBe(v)
-      expect(nr.run.analyzer.items.find((x) => x.key === 'contact')!.limits.cue).toBe(SINK_LINES[v])
+    expect(plain.nr.run.log.cueLines).toEqual(cueLines())
+    const start = (cueSteps: Partial<Record<CueKnob, number>>) => new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', cueSteps }).run
+    for (const v of [-4, -1, 3]) {
+      const run = start({ cadence: v, contact: -v })
+      const want = { cadence: cueLine('cadence', v), contact: cueLine('contact', -v) }
+      expect(run.log.cueLines).toEqual(want)
+      for (const k of ['cadence', 'contact'] as const) expect(run.analyzer.items.find((x) => x.key === k)!.limits.cue).toBe(want[k])
     }
-    const odd = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', sink: 'x' as SinkLevel })
-    expect(odd.run.log.sink).toBe('normal')
+    expect(start({ cadence: 99, contact: 0.5 }).log.cueLines).toEqual(cueLines())
   }, 60000)
 })

@@ -102,8 +102,9 @@ class CueAnalyzer {
   say = PHONE_SAY
   offset: number | null = null
   private byT: Map<number, number>
-  constructor(secs: CSec[], private contact: (number | undefined)[], line: number) {
-    this.items = PHONE_ITEMS.map((s) => (s.key === 'contact' ? { ...s, limits: { ...s.limits, cue: line } } : s))
+  constructor(secs: CSec[], private contact: (number | undefined)[], line: number, cadLine: number) {
+    const cue: Partial<Record<PhoneItem, number>> = { contact: line, cadence: cadLine }
+    this.items = PHONE_ITEMS.map((s) => ({ ...s, limits: { ...s.limits, cue: cue[s.key] ?? s.limits.cue } }))
     this.byT = new Map(secs.map((s, i) => [s.t, i]))
   }
   second(bucket: CSec[], t: number): SecondOut<null, PhoneItem> | null {
@@ -117,9 +118,10 @@ class CueAnalyzer {
     return { sample: null, values, ready: s.ready }
   }
 }
-// 声にする項目：ピッチと接地（session.ts の PHONE_VOICED に contact を足したとき）。声の時刻は1回目の時刻で返す
-export function replayCue(secs: CSec[], contact: (number | undefined)[], line: number): { contact: number[]; cadence: number[] } {
-  const an = new CueAnalyzer(secs, contact, line)
+// 声にする項目：ピッチと接地（session.ts の PHONE_VOICED）。声の時刻は1回目の時刻で返す
+// cadLine：ピッチの声の線（%。ホームの「ピッチの声」を動かしたとき。接地を判定するかの 5% は動かない）
+export function replayCue(secs: CSec[], contact: (number | undefined)[], line: number, cadLine: number = PHONE_LIMITS.cadence.cue): { contact: number[]; cadence: number[] } {
+  const an = new CueAnalyzer(secs, contact, line, cadLine)
   const coach = new CueEngine<CSec, null, PhoneItem>(an, { pause: false, items: ['cadence', 'contact'], muteOthers: true, holdUnjudged: true, sustain: PHONE_SUSTAIN })
   for (let k = 0; k <= 2; k++) coach.update({ t: k, present: true, moving: true })
   const byT = new Map(secs.map((s) => [s.t, s]))

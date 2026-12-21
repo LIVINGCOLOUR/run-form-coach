@@ -35,10 +35,10 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 ランフォームコーチは、走っている最中のピッチ（1分あたりの歩数）と腰の沈みを見て、崩れたままになったら、その場で声で知らせます。
 
 ■ 走っている最中に、声で知らせる
-走り始めの数分で、その日のあなたのピッチを測ります。そこから5%以上落ちた状態が続くと、「足の回転が落ちています。小さな歩幅で、軽く刻んでください。」と一度だけ声で知らせ、そのあとは走り始めのテンポのメトロノームを短く鳴らします。ピッチが戻ったら止まります。
+走り始めの数分で、その日のあなたのピッチを測ります。そこから5%以上落ちた状態が続くと（どのくらい落ちたら知らせるかは変えられます）、「足の回転が落ちています。小さな歩幅で、軽く刻んでください。」と一度だけ声で知らせ、そのあとは走り始めのテンポのメトロノームを短く鳴らします。ピッチが戻ったら止まります。
 
 ■ 腰の沈みも、声で知らせる
-腰が沈むと、足が地面に着いている時間が長くなります。その割合が走り始めよりはっきり増えた状態が続くと、「腰が沈んで、足が地面に長く着いています。」と知らせます。どのくらい沈んだら知らせるかは、「大きく沈んだら」「ふつう」「少し沈んだら」から選べます。背中が丸くなったときなどにも、この声が出ることがあります。
+腰が沈むと、足が地面に着いている時間が長くなります。その割合が走り始めよりはっきり増えた状態が続くと、「腰が沈んで、足が地面に長く着いています。」と知らせます。どのくらい沈んだら知らせるかは、ホームのつまみで変えられます。背中が丸くなったときなどにも、この声が出ることがあります。
 
 ■ 比べるのは、走り始めの自分
 決まった数字ではなく、その日の走り始めのあなたと比べます。信号で止まったり、ペースを落としたりした間は、GPS の速さを見て判定を止めます。迷ったときは、声をかけない側にしています。
@@ -104,7 +104,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 > Run Form Coach is a running app (Japanese only). No sign-in is needed.
 >
 > WHAT IT DOES
-> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"); the user picks one of three sensitivity levels on the home screen. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded and shown on the result screen after the run.
+> The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"); both thresholds can be adjusted with sliders on the home screen; the cadence default of 5% is based on published running research and the app says so when the user moves away from it. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded and shown on the result screen after the run.
 >
 > HOW TO TEST
 > 1. On the home screen, choose the waist run and tap the large button at the bottom ("はじめる"). Allow Location ("While Using the App") and Motion & Fitness when asked.

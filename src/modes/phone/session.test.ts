@@ -3,7 +3,7 @@ import { CUE, TONE } from '../../core/params'
 import type { Values } from '../../core/engine'
 import { PHRASES, RECOVER } from '../../core/phrases'
 import { PHONE_CUE, PHONE_SAY, dutyOf, type PhoneItem, type PhoneSample } from './analyzer'
-import { PHONE_LIMITS, PHONE_REF, PHONE_SUSTAIN, type SinkLevel } from './params'
+import { PHONE_LIMITS, PHONE_REF, PHONE_SUSTAIN, cueLine, cueLines, type CueLines } from './params'
 import { PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS, PHONE_STATES } from './log'
 import { toMeasure, toMotionLike, type MotionLike } from './sensor'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from './session'
@@ -377,8 +377,8 @@ describe('スマホ：ピッチの声は、1秒ごとの値が線の外に PHONE
 // 見る役（analyzer.ts）の1秒の値をここで決めて、アプリと同じ PhoneRun のしくみ（声にする項目・続く秒・一度に1つ）に通す
 describe('スマホ：接地の声は、1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ', () => {
   const texts = (said: { text: string }[]) => said.map((s) => s.text)
-  function scripted(values: (sec: number) => Values<PhoneItem>, seconds = 120, sink?: SinkLevel) {
-    const run = new PhoneRun({ perfMs: 0, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, sink)
+  function scripted(values: (sec: number) => Values<PhoneItem>, seconds = 120, lines?: CueLines) {
+    const run = new PhoneRun({ perfMs: 0, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, lines)
     const a = run.analyzer
     a.feed = () => {
       a.moving = true
@@ -404,14 +404,38 @@ describe('スマホ：接地の声は、1秒ごとの値が線の外に PHONE_SU
     expect(texts(said)).not.toContain(PHONE_CUE.cadence)
   })
 
-  it('腰の沈みの声の強さで線が変わる：少し沈んだら 10%・ふつう 12%・大きく沈んだら 15%。ピッチの線は変わらない', () => {
-    const speaks = (v: number, sink?: SinkLevel) => scripted((s) => ({ cadence: 0, contact: s >= 60 && s < 90 ? v : 0 }), 120, sink).said.some((x) => x.text === PHRASES.phoneSink)
-    expect([11, 13, 16].map((v) => speaks(v, 'more'))).toEqual([true, true, true])
-    expect([11, 13, 16].map((v) => speaks(v))).toEqual([false, true, true])
-    expect([11, 13, 16].map((v) => speaks(v, 'less'))).toEqual([false, false, true])
-    const cad = (['less', 'more'] as const).map((k) => new PhoneRun({ perfMs: 0, epochMs: 0 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, k).analyzer.items.find((x) => x.key === 'cadence')!.limits.cue)
-    expect(cad).toEqual([PHONE_LIMITS.cadence.cue, PHONE_LIMITS.cadence.cue])
+  it('つまみの真ん中はふつうの線、端は決めた線で、右ほど大きい', () => {
+    expect(cueLines()).toEqual({ cadence: PHONE_LIMITS.cadence.cue, contact: PHONE_LIMITS.contact.cue })
+    const all = (k: 'cadence' | 'contact') => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((x) => cueLine(k, x))
+    expect(all('cadence')).toEqual([4, 4.25, 4.5, 4.75, 5, 5.75, 6.5, 7.25, 8])
+    expect(all('contact')).toEqual([10, 10.5, 11, 11.5, 12, 12.75, 13.5, 14.25, 15])
   })
+
+  it('腰の沈みのつまみで、声の線が変わる', () => {
+    const speaks = (v: number, step: number) => scripted((s) => ({ cadence: 0, contact: s >= 60 && s < 90 ? v : 0 }), 120, cueLines({ contact: step })).said.some((x) => x.text === PHRASES.phoneSink)
+    expect([9.5, 10.2, 11, 13, 16].map((v) => speaks(v, -4))).toEqual([false, true, true, true, true])
+    expect([11, 13, 16].map((v) => speaks(v, 0))).toEqual([false, true, true])
+    expect([11, 13, 16].map((v) => speaks(v, 4))).toEqual([false, false, true])
+  })
+
+  it('ピッチのつまみで、声の線が変わる。腰の沈みを判定するかの線（5%）は変わらない', () => {
+    const speaks = (v: number, step: number) => scripted((s) => ({ cadence: s >= 60 && s < 90 ? v : 0 }), 120, cueLines({ cadence: step })).said.some((x) => x.text === PHONE_CUE.cadence)
+    expect([3.8, 4.4, 6, 9].map((v) => speaks(v, -4))).toEqual([false, true, true, true])
+    expect([4.4, 6, 9].map((v) => speaks(v, 0))).toEqual([false, true, true])
+    expect([4.4, 6, 9].map((v) => speaks(v, 4))).toEqual([false, false, true])
+    // 本物の計算で：4分ふつうに走ったあと、ピッチだけ約 6.4% 下げる。線を 8% にして声が出なくても、その間は接地を判定しない
+    const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: [90, 0, 0] as [number, number, number], bounceCm: 8, brakingMs: 0.3 }
+    const data = [...simulateRun({ ...real, cadence: 172, seconds: 240, seed: 41 }), ...simulateRun({ ...real, cadence: 161, seconds: 60, seed: 42, t0: 240 })]
+    const contactSecs = (step: number) => {
+      const run = new PhoneRun({ perfMs: 0, epochMs: 0 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, cueLines({ cadence: step }))
+      for (const m of data) run.feed(m)
+      const late = run.coach.samples.filter((s) => s.t > 250 && s.values.cadence !== undefined)
+      expect(late.length).toBeGreaterThan(30)
+      expect(Math.min(...late.map((s) => s.values.cadence!))).toBeGreaterThan(5)
+      return late.filter((s) => s.values.contact !== undefined).length
+    }
+    expect([-4, 0, 4].map(contactSecs)).toEqual([0, 0, 0])
+  }, 60000)
 
   it('線の外が4秒だけなら、6秒の平均が線を大きく越えても言わない', () => {
     const { run, said } = rise(4, 40)

@@ -6,7 +6,7 @@ import type { MountIssue } from '../mount'
 import { keepAwake, listenMotion, toMeasure, toMotionLike, watchLocation, type LocationPermission, type MotionLike } from '../sensor'
 import { browserAccSign, MOTION_AXES } from '../axes'
 import { PhoneRun, type PhoneKind, type PhoneSession, type PhoneWhere } from '../session'
-import { FORM_TEST, PRACTICE } from '../params'
+import { FORM_TEST, PRACTICE, cueLines } from '../params'
 import { practiceOnShare } from '../practice'
 import { prevFormTest } from '../formtest'
 import type { SpeedGate } from '../speed'
@@ -16,7 +16,7 @@ import { storageCopy } from '../../sensor/native/bridge'
 import type { SensorHud } from '../../sensor/native/core'
 import { demoDrill, demoRun } from '../simulate'
 import { markCopier } from '../drill'
-import { loadPhoneHeight, loadPhoneWear, loadSinkLevel, phoneLogSaver, savePhoneSession } from '../storage'
+import { loadCueSteps, loadPhoneHeight, loadPhoneWear, phoneLogSaver, savePhoneSession } from '../storage'
 import { LOG_CHUNK } from '../../../core/logChunks'
 import { loadProgress } from '../../../core/storage'
 import { sensors } from '../../sensor/ble'
@@ -112,7 +112,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
     let disposed = false
     let finished = false
     const perf0 = performance.now()
-    const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind, undefined, loadSinkLevel())
+    const run = new PhoneRun({ perfMs: perf0, epochMs: Date.now() }, { userAgent: navigator.userAgent, intervalMs: null, sim }, where, kind, undefined, cueLines(loadCueSteps()))
     // 身長（入れた人だけ。体格と速さの目安との比べに使う。端末の中だけで、記録には入れない）
     run.heightCm = loadPhoneHeight()
     // スマホの位置（腰の前か後ろか。ホーム・/lab/ の設定）。記録に残すだけで、測り方は変えない

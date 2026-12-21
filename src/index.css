@@ -128,6 +128,82 @@ a {
   font-weight: 700;
 }
 
+/* 声をかける線のつまみ（腰スマホの設定。CueSetting.tsx）。段は9つ、目盛りはつまみの止まる所に合わせる（つまみの幅 28px の半分だけ内側） */
+.cue-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  touch-action: pan-y;
+}
+.cue-slider::-webkit-slider-runnable-track {
+  height: 28px;
+  border-radius: 14px;
+  border: 0;
+  background:
+    radial-gradient(circle at center, var(--muted) 0 3.5px, transparent 4px) center / 100% 100% no-repeat,
+    radial-gradient(circle at center, #4a535d 0 2px, transparent 2.5px) center / calc((100% - 28px) / 8) 100% repeat-x,
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.cue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cue-slider::-moz-range-track {
+  height: 28px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cue-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cue-slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+.cue-ends {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font-size: 12px;
+}
+.cue-ends span:last-child {
+  text-align: right;
+}
+.cue-off {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.cue-off button {
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .share-bar {
   display: flex;
   height: 10px;
