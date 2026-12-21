@@ -25,6 +25,7 @@ import { SensorRunLog } from '../../sensor/runLog'
 import { heart } from '../../sensor/heart'
 import { queueUpload } from '../../../core/upload/uploads'
 import { IN_LAB } from '../../../core/lab'
+import { isStoreApp } from '../../../core/appShape'
 
 // スマホ版の走る画面（ウェブ）。スマホを腰のベルトに付けて走る。画面はつけたまま使う（消えないようにしておく）
 // 声は共通のしくみ（engine.ts）が決め、言葉と音声は phrases.ts のものを使う
@@ -292,6 +293,9 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
   // 時間の横の短い印：下の文（note）を出さない走り（崩しの撮影・テスト・練習）でも、待っている・止まっているが分かるように
   // 答えつきの記録はしくみの声を使わない（自由走の試しの声は別）ので、「声なしで確認中」は出さない
   const label = showNote ? '' : hud.state === 'paused' ? '一時停止中' : hud.state === 'waiting' ? '走り出し待ち' : hud.quiet && !lab ? '声なしで確認中' : ''
+  // 確かめ用の印（センサーの回数・ジャイロ・GPS の速さ）は、出すアプリには出さない（走る人には意味が伝わらない。
+  // 値が届かない・位置情報がない・速さで判定を止めた、は上の枠が言葉で知らせる）
+  const diag = !isStoreApp()
 
   return (
     <main className="page" style={{ gap: 14 }}>
@@ -334,7 +338,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div className="row">
           <div style={{ fontSize: 13 }} className="muted">ピッチ</div>
-          <div style={{ fontSize: 12 }} className="muted">{hud.tone ? `♪ メトロノーム ${Math.round(hud.tempo ?? 0)}` : hud.refCadence !== null ? `基準 ${Math.round(hud.refCadence)} 歩/分${hud.refLater ? '' : '（仮）'}` : '基準はまだ'}</div>
+          <div style={{ fontSize: 12 }} className="muted">{hud.tone ? `♪ メトロノーム ${Math.round(hud.tempo ?? 0)}` : hud.refCadence !== null ? `走り始め ${Math.round(hud.refCadence)} 歩/分${hud.refLater || !diag ? '' : '（仮）'}` : diag ? '基準はまだ' : ''}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
           <div className="num" style={{ fontSize: 96, lineHeight: 0.85, color: 'var(--accent)' }}>{hud.cadence !== null ? Math.round(hud.cadence) : '—'}</div>
@@ -373,10 +377,10 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
       )}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Chip ok={hud.hz >= 30} label={`センサー ${hud.hz}回/秒`} />
-        <Chip ok={hud.gyro} label={hud.gyro ? 'ジャイロ あり' : 'ジャイロ なし'} />
+        {diag && <Chip ok={hud.hz >= 30} label={`センサー ${hud.hz}回/秒`} />}
+        {diag && <Chip ok={hud.gyro} label={hud.gyro ? 'ジャイロ あり' : 'ジャイロ なし'} />}
         {native ? <Chip ok label="画面を消しても測ります" /> : <Chip ok={hud.wake} label={hud.wake ? '画面は消えません' : '画面が消えるかも'} />}
-        {where === 'outdoor' && !sim && <Chip ok={hud.speed !== null} label={hud.speed !== null ? `GPS ${pace(hud.speed)}/km${hud.refSpeed !== null ? `（基準 ${pace(hud.refSpeed)}）` : ''}` : 'GPS なし'} />}
+        {diag && where === 'outdoor' && !sim && <Chip ok={hud.speed !== null} label={hud.speed !== null ? `GPS ${pace(hud.speed)}/km${hud.refSpeed !== null ? `（基準 ${pace(hud.refSpeed)}）` : ''}` : 'GPS なし'} />}
         {lab && !sim && <Chip ok={recNodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${recNodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
         {lab && !sim && recHeart && <Chip ok label={`心拍 ${recHeart.bpm ?? '—'}`} />}
       </div>

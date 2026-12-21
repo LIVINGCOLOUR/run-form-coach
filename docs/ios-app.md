@@ -74,6 +74,7 @@
 | こと | 出すアプリ | どこで |
 |---|---|---|
 | ホーム | 腰スマホだけ。走り方を選ぶボタン・センサーと心拍計の枠・テスト用のページ・フォームの見方（カメラ版の説明がほとんどのため）は出さない。いちばん上の説明は1文だけ（`STORE_WAIST_NOTE`。1文・50字までをテストで見る）。基準値のつまみと身長は「設定」の1行にたたみ（ウェブ・開発用のアプリも同じ）、「スマホの位置」は出さない（記録を端末の外に出さないので、選んでも何も変わらない）。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けて。いちばん下に「プライバシーポリシー」（公開先の https の `/privacy/` を Safari で開く。ウェブと開発用のアプリにも出す） | `src/screens/homeParts.ts`、`src/ui/Privacy.tsx`、`src/core/site.ts` |
+| 走る画面 | 確かめ用の印（センサーの回数・ジャイロ・GPS の速さ）と、ピッチの枠の「（仮）」「基準はまだ」を出さない（走る人には意味が伝わらないため。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けて）。残す印は「画面を消しても測ります」だけ。値が届かない・位置情報がない・速さで判定を止めた、は今までどおり言葉の枠で知らせる。走り始めの値は、どの形でも「走り始め ◯ 歩/分」と書く（設定の「基準値」と同じ言葉にしない） | `src/modes/phone/screens/PhoneLive.tsx` の `diag` |
 | 声 | ピッチと腰の沈み（ウェブ・開発用のアプリと同じ。2026-12-21 本人の決め）。どのくらい崩れたら言うかはホームの「設定」の中の2つのつまみで動かし、`RunEngine.swift` が `cueSteps` で計算に渡す | `src/modes/phone/session.ts` の `PHONE_VOICED`、`params.ts` の `cueLine`、`screens/CueSetting.tsx` |
 | 送らない | 手で入れた鍵があっても送らない（順番待ちに入れず、送る画面も出ない）。アプリの側も `/api/…` の中継を止める | `src/core/upload/uploads.ts` の `getUploadKey`、`WebHost.swift`（`blockApi`） |
 | 字の形 | Google Fonts を読まない。数字の Barlow Condensed（SIL OFL 1.1、約0.3MB）だけ `fonts/` から入れ、日本語は端末の字（Hiragino Sans）。束に Google Fonts の読み込みが残っていたら作るのを止める | `ios/RunFormCoach/fonts/`、`release-web.sh` |
