@@ -6,12 +6,15 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 
 ## いまの状態（2026-12-21）
 
+**2026-12-21 22:50 に 1.0（1）を審査へ出した。「審査待ち」。** 通っても、本人が公開のボタンを押すまでストアに出ない（手動で公開）。
+
 App Store Connect にアプリを登録した（Apple ID 6850218861、SKU `runformcoach-ios`）。名前はそのまま通った。
 
 - 入れて保存した：名前・サブタイトル・プロモーション・説明・キーワード・サポートの URL・プライバシーポリシーの URL・カテゴリ（ヘルスケア／フィットネス）・年齢制限（9+）・値段（無料）・国（日本だけ）・Mac と Vision Pro で配らない・審査の人へのメモ・サインイン不要・手動で公開・スクリーンショット5枚（medium）・ビルド 1.0（1）。
-- プライバシーの答えは「データの収集なし」で保存した。「公開」のボタンはまだ押していない。
+- プライバシーの答えは「データの収集なし」で公開した。
 - TestFlight の内部テストに本人だけを招待した。
-- まだ：プライバシーポリシーのページの公開、著作権と審査の連絡先（本人）、コンテンツ配信権（本人）、実機で1回走る確認、審査への提出。
+- プライバシーポリシーのページは PR #3 で公開した（開けることを確かめた）。著作権と審査の連絡先は Mindstella と同じもの。コンテンツ配信権は「第三者のものは含まない」（本人の答え）。
+- していない：出した版（1.0）を実機で走る確認（本人の決めで省いた）。
 
 ## 決まり
 
@@ -86,9 +89,9 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 
 - 版：1.0。Bundle ID は `com.monworks.runformcoach`（開発用の `dev.runformcoach.app` と別）。どちらも `build.sh store` が入れる。
 - カテゴリ：ヘルスケア／フィットネス（Mindstella と同じ）。2つ目は「スポーツ」の案（本人が決める）。
-- プライバシーポリシーの URL：https://run-form-coach.vercel.app/privacy/ （`public/privacy/index.html`。**まだ公開していない**。main に入れると公開される）
+- プライバシーポリシーの URL：https://run-form-coach.vercel.app/privacy/ （`public/privacy/index.html`。2026-12-21 に公開した）
 - サポートの URL：https://run-form-coach.vercel.app/privacy/#contact （連絡先のメールは Mindstella と同じ MonWorks のもの。2026-12-21 に本人に任された）
-- 著作権：`2026 {{SELLER_NAME}}`（個人の登録なので、販売元は本人の正式な名前になる＝`docs/ios-appstore.md` の 1。本人が入れる）
+- 著作権：`2026 MonWorks`（Mindstella と同じ。個人の登録なので、販売元は本人の正式な名前になる＝`docs/ios-appstore.md` の 1）
 - プライバシーの欄（Apple の App privacy details）：**「データの収集なし」。ただし、出すアプリで次の3つがそろったときだけ。**
   <!-- 2026-12-21：上げた束の中身を見て、1（送る鍵なし・/api/ を止める）と 2（字の形は束の中）はそろっていた。3 は、カメラ版の MediaPipe の JS が束に残り、使うと Google へ記録を送る作りだが、出すアプリでは読み込む入り口がなく、モデルも入っていない。実機で通信を見る確認はまだ -->
   1. 記録を送るしくみが動かない（`src/core/upload/uploads.ts` の `TEST_UPLOAD_KEY`、`WebHost.swift` の中継 `proxy`。別の係が直している）
@@ -99,10 +102,10 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 - 値段：無料（2026-12-19 本人の決め）
 - 機器：iPhone だけ（`TARGETED_DEVICE_FAMILY = 1`）。Mac と Apple Vision Pro では配らない（腰に付けて外を走るアプリなので。Mindstella と同じ）。iOS 16.0 から（`IPHONEOS_DEPLOYMENT_TARGET`）
 - 年齢制限：9+（2026-12-21 に答えを入れて出た区分。Mindstella と同じ答え方：「健康またはウェルネス関連」だけ「はい」、医療・治療の情報とほかは「なし」）
-- コンテンツ配信権：未確認（本人が決める）。材料：声は Google の Gemini の読み上げで作った（`scripts/gen-voices.mjs`。Google の決まりでは作ったものは利用者のもの、と読んだ＝`docs/ios-appstore.md` の 2-5）。判定の数字は CC BY・CC0 の研究データから決め、出典は /theory/ に出している。字の形をアプリに入れるなら、そのライセンス（SIL OFL の見込み、未確認）
+- コンテンツ配信権：「いいえ」（2026-12-21 本人「他の人が作ったものは使っていません」）。材料：声は Google の Gemini の読み上げで作った（`scripts/gen-voices.mjs`。Google の決まりでは作ったものは利用者のもの、と読んだ＝`docs/ios-appstore.md` の 2-5）。判定の数字は CC BY・CC0 の研究データから決め、出典は /theory/ に出している。字の形をアプリに入れるなら、そのライセンス（SIL OFL の見込み、未確認）
 - 規制対象の医療機器の申告：EU 圏・英国・米国で配るヘルスケア／フィットネスのアプリに求められる。日本だけなら要らない見込み（Mindstella の文書のとおり。こちらでは Apple の文書を読み直していない）。聞かれたら「いいえ」
 - 暗号の輸出：`Info.plist` に `ITSAppUsesNonExemptEncryption` = NO を入れてある
-- 審査の連絡先：名前・電話・メールが要る。本人が入れる
+- 審査の連絡先：名前・電話・メールが要る。Mindstella と同じものを入れた
 - サインイン：要らない
 
 ## 審査の人へのメモ（App Review Information の Notes）
