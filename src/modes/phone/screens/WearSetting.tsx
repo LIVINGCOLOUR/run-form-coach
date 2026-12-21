@@ -8,7 +8,7 @@ import { loadPhoneWear, savePhoneWear } from '../storage'
 // この画面の言葉
 const TEXT = {
   label: 'スマホの位置',
-  wear: { front: '前（おへその下）', back: '後ろ（腰の真ん中）' } satisfies Record<PhoneWear, string>,
+  wear: { front: '前（おへその下）', back: '後ろ（腰の後ろ）' } satisfies Record<PhoneWear, string>,
   note: 'ポーチを腰のどこに付けるか。記録に残します（声のかけ方は前も後ろも同じです）。',
 }
 

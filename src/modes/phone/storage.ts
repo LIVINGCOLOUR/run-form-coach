@@ -91,7 +91,7 @@ export function savePhoneWear(wear: PhoneWear) {
   }
 }
 
-// ホームの「ピッチの声」「腰の沈みの声」のつまみの段（−4〜＋4。params.ts の cueLine）。端末に覚えておく（使えない環境ではふつう）
+// ホームの「ピッチの基準値」「腰の沈みの基準値」のつまみの段（−4〜＋4。params.ts の cueLine）。端末に覚えておく（使えない環境ではふつう）
 const CUE_KEY: Record<CueKnob, string> = { cadence: 'rfc.phonePitchStep', contact: 'rfc.phoneSinkStep' }
 export function loadCueStep(k: CueKnob): number {
   try {

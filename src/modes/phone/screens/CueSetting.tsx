@@ -2,39 +2,39 @@ import { useState } from 'react'
 import { CUE_STEPS, cueLine, type CueKnob } from '../params'
 import { loadCueSteps, saveCueStep } from '../storage'
 
-// 腰スマホの設定：ピッチの声・腰の沈みの声を、どのくらい崩れたらかけるか（2026-12-21 本人の決め）。
-// 音量のように横にすべらせる。真ん中がふつう、右ほど大きく崩れてから（声が減る）、左ほど少しの崩れで（声が増える）。線は params.ts の cueLine。
-// ピッチのふつう（5%）は研究をもとにした値なので、動かしている間は、そうと分かる枠をつまみの下に出し続ける
+// 腰スマホの設定：ピッチ・腰の沈みの基準値＝走り始めからどのくらい崩れたら声をかけるか（2026-12-21 本人の決め。名前と「下げる・適正・上げる」も本人）。
+// 音量のように横にすべらせる。真ん中が適正、右（上げる）ほど大きく崩れてから（声が減る）、左（下げる）ほど少しの崩れで（声が増える）。線は params.ts の cueLine。
+// 「ピッチを下げる」と取り違えないように、基準値を % で出し、下の説明でいつ知らせるかを言う。
+// ピッチの適正（5%）は研究をもとにした値なので、動かしている間は、そうと分かる枠をつまみの下に出し続ける
 // （ポップアップにしないのは、すべらせるたびに手が止まるのと、閉じると忘れるため）。
 // 選んだ段は端末に覚え、走るたびに、使った線を記録に残す（log.ts の cueLines）
 
 // この画面の言葉
 const TEXT = {
-  normal: 'ふつう',
-  step: (n: number) => (n < 0 ? `早めに ${-n}` : `遅めに ${n}`),
-  back: 'ふつうに戻す',
+  normal: '適正',
+  low: '下げる',
+  high: '上げる',
+  back: '適正に戻す',
+  when: '下げると早めに、上げると遅めに知らせます。',
   knob: {
     cadence: {
-      label: 'ピッチの声',
-      low: '少し落ちたら',
-      high: '大きく落ちたら',
-      note: (line: number) => `走り始めよりピッチが ${line}% 落ちたままになったら、知らせます。`,
-      off: `ふつうの ${cueLine('cadence', 0)}% は、ランニングの研究をもとに決めた値です。いまの値には研究の裏づけがないので、おすすめは「ふつう」です。`,
+      label: 'ピッチの基準値',
+      note: (line: number) => `ピッチが走り始めより ${line}% 落ちたままになったら、声で知らせます。`,
+      off: `適正の ${cueLine('cadence', 0)}% は、ランニングの研究をもとに決めた値です。いまの値には研究の裏づけがないので、おすすめは「適正」です。`,
     },
     contact: {
-      label: '腰の沈みの声',
-      low: '少し沈んだら',
-      high: '大きく沈んだら',
-      note: (_line: number, step: number) =>
-        step === 0 ? '走り始めより、はっきり沈んだままになったら知らせます。' : step < 0 ? '早めに知らせます。ふつうに走っていても、声が出ることがあります。' : '声を減らします。大きく沈んだときだけ知らせます。',
+      label: '腰の沈みの基準値',
+      note: (line: number, step: number) =>
+        `腰が沈むと、足が地面に着いている割合が増えます。走り始めより ${line}% 増えたままになったら、声で知らせます。${step < 0 ? 'いまの値では、いつもどおり走っていても声が出ることがあります。' : ''}`,
       off: null,
     },
-  } satisfies Record<CueKnob, { label: string; low: string; high: string; note: (line: number, step: number) => string; off: string | null }>,
+  } satisfies Record<CueKnob, { label: string; note: (line: number, step: number) => string; off: string | null }>,
 }
 
 function CueSlider({ knob, step, onChange }: { knob: CueKnob; step: number; onChange: (step: number) => void }) {
   const x = TEXT.knob[knob]
-  const now = step === 0 ? TEXT.normal : TEXT.step(step)
+  const line = cueLine(knob, step)
+  const now = `${line}%（${step === 0 ? TEXT.normal : `${step < 0 ? TEXT.low : TEXT.high} ${Math.abs(step)}`}）`
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div className="row" style={{ fontSize: 13 }}>
@@ -43,12 +43,13 @@ function CueSlider({ knob, step, onChange }: { knob: CueKnob; step: number; onCh
       </div>
       <input className="cue-slider" type="range" min={-CUE_STEPS} max={CUE_STEPS} step={1} value={step} aria-label={x.label} aria-valuetext={now} onChange={(e) => onChange(Number(e.target.value))} />
       <div className="cue-ends muted">
-        <span>{x.low}</span>
+        <span>{TEXT.low}</span>
         <span>{TEXT.normal}</span>
-        <span>{x.high}</span>
+        <span>{TEXT.high}</span>
       </div>
       <div style={{ fontSize: 12, lineHeight: 1.5 }} className="muted">
-        {x.note(cueLine(knob, step), step)}
+        {x.note(line, step)}
+        {TEXT.when}
       </div>
       {x.off && step !== 0 && (
         <div className="cue-off" role="status">

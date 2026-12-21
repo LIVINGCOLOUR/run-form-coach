@@ -41,7 +41,7 @@ export type PhoneWear = 'front' | 'back'
 // 記録のスマホの位置。印のない記録（2026-12-18 より前）は前
 export const phoneWearOf = (log: { wear?: PhoneWear }): PhoneWear => (log.wear === 'back' ? 'back' : 'front')
 // Mac の採点の表の頭に書く、スマホの位置の言葉。前（既定）は書かない
-export const phoneWearNote = (log: { wear?: PhoneWear }): string => (phoneWearOf(log) === 'back' ? 'スマホの位置：後ろ（腰の真ん中）' : '')
+export const phoneWearNote = (log: { wear?: PhoneWear }): string => (phoneWearOf(log) === 'back' ? 'スマホの位置：後ろ（腰の後ろ）' : '')
 
 export interface PhoneLog {
   id: string
