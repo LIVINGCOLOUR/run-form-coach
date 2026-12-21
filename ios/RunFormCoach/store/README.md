@@ -77,10 +77,10 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 
 ## そのほかの欄
 
-- 版：1.0（いまの Xcode の `MARKETING_VERSION` は 0.1。出す前に本人と決めて直す）。Bundle ID は `dev.runformcoach.app`（`project.pbxproj`）。
+- 版：1.0。Bundle ID は `com.monworks.runformcoach`（開発用の `dev.runformcoach.app` と別）。どちらも `build.sh store` が入れる。
 - カテゴリ：ヘルスケア／フィットネス（Mindstella と同じ）。2つ目は「スポーツ」の案（本人が決める）。
 - プライバシーポリシーの URL：https://run-form-coach.vercel.app/privacy/ （`public/privacy/index.html`。**まだ公開していない**。main に入れると公開される）
-- サポートの URL：https://run-form-coach.vercel.app/privacy/#contact （連絡先のメールは本人の OK 待ち。ページには `{{CONTACT_EMAIL}}` を置いてある）
+- サポートの URL：https://run-form-coach.vercel.app/privacy/#contact （連絡先のメールは Mindstella と同じ MonWorks のもの。2026-12-21 に本人に任された）
 - 著作権：`2026 {{SELLER_NAME}}`（個人の登録なので、販売元は本人の正式な名前になる＝`docs/ios-appstore.md` の 1。本人が入れる）
 - プライバシーの欄（Apple の App privacy details）：**「データの収集なし」。ただし、出すアプリで次の3つがそろったときだけ。**
   1. 記録を送るしくみが動かない（`src/core/upload/uploads.ts` の `TEST_UPLOAD_KEY`、`WebHost.swift` の中継 `proxy`。別の係が直している）
@@ -93,7 +93,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 - 年齢制限：9+ の見込み（Mindstella と同じ答え方：「健康またはウェルネス関連」だけ「はい」、医療・治療の情報とほかは「なし」。未確認：答えを入れたときに出る区分を見る）
 - コンテンツ配信権：未確認（本人が決める）。材料：声は Google の Gemini の読み上げで作った（`scripts/gen-voices.mjs`。Google の決まりでは作ったものは利用者のもの、と読んだ＝`docs/ios-appstore.md` の 2-5）。判定の数字は CC BY・CC0 の研究データから決め、出典は /theory/ に出している。字の形をアプリに入れるなら、そのライセンス（SIL OFL の見込み、未確認）
 - 規制対象の医療機器の申告：EU 圏・英国・米国で配るヘルスケア／フィットネスのアプリに求められる。日本だけなら要らない見込み（Mindstella の文書のとおり。こちらでは Apple の文書を読み直していない）。聞かれたら「いいえ」
-- 暗号の輸出：`Info.plist` に `ITSAppUsesNonExemptEncryption` = NO がまだない（`docs/ios-appstore.md` の N5）。入れないと、上げるたびに聞かれる
+- 暗号の輸出：`Info.plist` に `ITSAppUsesNonExemptEncryption` = NO を入れてある
 - 審査の連絡先：名前・電話・メールが要る。本人が入れる
 - サインイン：要らない
 

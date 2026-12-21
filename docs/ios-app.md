@@ -78,7 +78,7 @@
 | 送らない | 手で入れた鍵があっても送らない（順番待ちに入れず、送る画面も出ない）。アプリの側も `/api/…` の中継を止める | `src/core/upload/uploads.ts` の `getUploadKey`、`WebHost.swift`（`blockApi`） |
 | 字の形 | Google Fonts を読まない。数字の Barlow Condensed（SIL OFL 1.1、約0.3MB）だけ `fonts/` から入れ、日本語は端末の字（Hiragino Sans）。束に Google Fonts の読み込みが残っていたら作るのを止める | `ios/RunFormCoach/fonts/`、`release-web.sh` |
 | 束 | `web/lab/`・`web/mediapipe/`・`web/models/` を除く（作ったアプリ 60MB → 12MB、シミュレータの Debug で測った） | `release-web.sh` |
-| Info.plist | カメラ・マイク・Bluetooth の許可の文と、`UIBackgroundModes` の `bluetooth-central` を消す（location・audio は残す）。`ITSAppUsesNonExemptEncryption` は NO（どちらのアプリも） | `release-plist.sh`、`Info.plist` |
+| Info.plist | カメラ・マイク・Bluetooth の許可の文と、書類のフォルダを見せる印（`UIFileSharingEnabled`・`LSSupportsOpeningDocumentsInPlace`）と、`UIBackgroundModes` の `bluetooth-central` を消す（location・audio は残す）。`ITSAppUsesNonExemptEncryption` は NO（どちらのアプリも） | `release-plist.sh`、`Info.plist` |
 | アプリの側 | `bt-shim.js` を入れず、`bt`・`sensorStart` の頼みを断り、カメラの許可を出さない（許可の文がないまま使うと落ちるため） | `WebHost.swift` |
 | 位置情報 | 外の走りだけ（前から） | `RunEngine.swift` |
 
@@ -94,7 +94,8 @@ RFC_SHOW_LAB=NO ./ios/RunFormCoach/build.sh device   # /lab/ なし（出すア�
 ```
 
 - どれも先に `npm run build` を流し、`web/` を作り直す（`web/` は作ったものなのでリポジトリに入れない）。計算の JS（`phone-core.js`・`sensor-core.js`）と `bt-shim.js` は `js/vite.config.mjs` で作り、`jsc-prelude.js` は写す。
-- iPhone は無料の個人チームで署名する（チームの ID は鍵束から読み、表示しない）。アプリの ID は `dev.runformcoach.app`。入れたアプリは7日で開けなくなるので、またつないで `device` で入れ直す。
+- iPhone の署名は、有料の登録（Apple Developer Program）をしたチーム（チームの ID は鍵束から読み、表示しない）。開発用のアプリの ID は `dev.runformcoach.app`。2026-12-21 に見た開発用のプロファイルの期限は 2027-12-17（前の無料のチームのときは7日で開けなくなった）。
+- `BUILD=<番号> ./ios/RunFormCoach/build.sh store`：App Store に出すアプリ（`/lab/` なし・Release・版 1.0）を作り、配る用の署名で `.ipa` に書き出す（`$OUT/store/`）。ID は `com.monworks.runformcoach`（開発用と別。App Store に上げたあとは変えられない）。ここでは上げない。上げるときは `DEST=upload` を付ける（本人の OK のあと。同じ番号では2回上げられないので `BUILD` を増やす）。
 - 初めてのときは iPhone の「設定 → 一般 → VPNとデバイス管理」で開発元を信頼する。
 - 許可：位置情報（走り始めたとき。「Appの使用中は許可」）・Bluetooth（センサーをつなぐとき）・カメラ（トレッドミル）・動き（聞かれたら許可。腰スマホの走りで気圧計を使うので、「モーションとフィットネス」を聞かれるはず。実機で確かめていない）。
 
@@ -171,7 +172,7 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 5. 腰スマホの記録の events に `sensor:log <id>` があり、その id のセンサーの記録の events に `protocol:…` の印が腰スマホと同じ時刻（0.01秒まで）で入っているか。
    センサーの記録の `sensors.blocks` が、`app:background` から `app:active` の間も途切れずにあるか（`sensor:gap` が出ていないか）。心拍計をつないだら `sensors.hrRR` か summary の `hr` があるか。
 
-- 7日たつと開けなくなる。そのときはケーブルでつないで `./ios/RunFormCoach/build.sh device`。
+- 署名の期限（上の「作る・入れる」）が切れると開けなくなる。そのときはケーブルでつないで `./ios/RunFormCoach/build.sh device`。
 
 ## 確かめたこと・まだのこと（2026-12-02）
 
@@ -191,7 +192,8 @@ App Store に出すアプリの形（2026-12-19。シミュレータ iPhone 17e�
 - ホームは腰スマホだけ（画面を撮って見た。数字は Barlow Condensed で出た）。
 - （12-19、腰の沈みの声を出すアプリに足す前）接地が線を越える模擬の値（4分ふつう → 同じピッチで上下動 9 → 7cm を90秒）を `-replay` で流すと、出すアプリは「腰が沈んで…」を言わず（接地の増えは最大 22% まで記録に入った）、開発用のアプリは2回言った。
 - 2026-12-21（シミュレータ iPhone 17）：出すアプリの形で同じ模擬の値を流すと「腰が沈んで…」を言い、音声ファイルで鳴った。ホームのピッチと腰の沈みのつまみの段が、走りの始めに `cueSteps` で渡り、使った線が記録の `cueLines` に残った（左の端・右から2つ目：4%・14.25%、ふつう：5%・12%）。ピッチを約4.5% 落とす模擬の値では、左の端（4%）はふつう（5%）より8秒早く言い、右の端（8%）は言わなかった。
-- 実機では確かめていない。Release の作り（Archive）でビルドの段が同じに動くかも、まだ見ていない。
+- 2026-12-21：`build.sh store` で Archive から `.ipa`（9.5MB）まで作れた。中を開けて見た：版 1.0（1）、`com.monworks.runformcoach`、配る用の証明書、`RFCShowLab` が NO、許可の文は位置と動きだけ、後ろの動きは location と audio だけ、`web/lab`・`mediapipe`・`models` なし、`licenses.txt` あり。
+- 出すアプリの形は、実機では確かめていない。
 
 /lab/ の腰スマホの走りでセンサーもいっしょに記録する（2026-12-09。シミュレータ iPhone 18 Pro・iOS 27.2 と、Mac の上のテスト）：
 
