@@ -1,0 +1,107 @@
+<!doctype html>
+<!--
+  ランフォームコーチ（App Store に出す iPhone アプリ）のプライバシーポリシー。公開先は https://run-form-coach.vercel.app/privacy/ 。
+  App Store の「プライバシーポリシーの URL」に書き、…/privacy/#contact はサポートの URL を兼ねる。アプリはこの公開先のページを Safari で開く（アプリの束には入れない）。
+  中身は、最初に出す版（腰スマホだけ・日本語だけ・声はピッチと腰の沈み・記録を端末の外に出さない。2026-12-19 本人の決め。docs/ios-app.md の「App Store に出すアプリの形」）のもの。
+  記録に残す中身（src/modes/phone/log.ts）や送るかどうかを変えたら、ここ・ios/RunFormCoach/store/README.md・PrivacyInfo.xcprivacy も同じ変更で直す。
+  連絡先は Mindstella と同じ MonWorks のメール（2026-12-21 本人に任された）。
+-->
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0c0e" />
+    <title>プライバシーポリシー｜ランフォームコーチ</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0a0c0e;
+        color: #f2f4f5;
+        font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+        line-height: 1.9;
+        font-size: 16px;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 48px 20px 80px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 40px 0 8px;
+        color: #c8f03c;
+      }
+      p,
+      ul {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 1.3em;
+      }
+      .date {
+        color: #9aa3ad;
+        font-size: 13px;
+      }
+      a {
+        color: #c8f03c;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>プライバシーポリシー</h1>
+      <p class="date">ランフォームコーチ（iPhone のアプリ）　2026年12月21日</p>
+
+      <p>走りの記録は、あなたの iPhone の中だけに残ります。私たちのところへも、ほかの会社へも送りません。アカウントはなく、広告も、ほかのアプリやサイトをまたいだ追跡もありません。</p>
+
+      <h2>iPhone の中に残すもの</h2>
+      <ul>
+        <li>走った日時と長さ、走ったあとに見る結果（ピッチの移り変わりなど）</li>
+        <li>動きのセンサー（加速度・ジャイロ）の値と、そこから計算したピッチ・上下動・着地のブレーキ・接地の長さ・左右差など</li>
+        <li>位置情報から出した速さ・高さ・その誤差（緯度・経度は残しません）</li>
+        <li>気圧計の高さの変わりと気圧</li>
+        <li>声で知らせた言葉とその時刻、アプリの様子の変わり目（画面を消した、ほかの音が割り込んだ など）</li>
+        <li>アプリと iOS の版</li>
+        <li>設定：ピッチと腰の沈みの声を、どのくらい崩れたらかけるか、スマホの位置（腰の前か後ろか）と、入れた人だけ身長（身長は走りの記録には入れません）</li>
+      </ul>
+      <p>名前・メールアドレス・電話番号は聞きません。アカウントを作ることもありません。</p>
+
+      <h2>位置情報</h2>
+      <p>外を走っている間だけ使います。使い道は2つです。</p>
+      <ul>
+        <li>走る速さを測り、信号や坂でペースが変わった間は、フォームの判定を止めるため</li>
+        <li>画面を消してポーチに入れたあとも、走りを測り続けるため（その間、画面の上に位置情報を使っている印が出ます）</li>
+      </ul>
+      <p>許可は「アプリの使用中」で足ります。走っていないときは使いません。緯度・経度は記録に残さないので、走った道や家の場所は記録から分かりません。</p>
+
+      <h2>動きのセンサーと気圧計</h2>
+      <!-- 未確認：気圧計（CMAltimeter）で「モーションとフィットネス」の許可を聞く画面が出るかは、実機でまだ見ていない（notes の 12-18 の宿題）。確かめたら、許可のことをここに書く -->
+      <p>iPhone の動きのセンサーで、走りのリズム（ピッチ）などを測ります。坂の上り下りをあとで確かめるため、気圧計の高さの変わりも記録します。どちらも走っている間だけ使います。</p>
+
+      <h2>送らないもの</h2>
+      <p>記録も設定も、端末の外へ送りません。カメラとマイクは使いません。</p>
+
+      <h2>消し方</h2>
+      <ul>
+        <li>アプリを消すと、iPhone の中の記録と設定は全部消えます。</li>
+        <li>身長は、設定の欄を空にすると消えます。</li>
+        <li>私たちは記録を持っていないので、こちらで消すものはありません。</li>
+      </ul>
+
+      <h2>体のことについて</h2>
+      <p>このアプリは医療機器ではありません。けがや病気の診断・治療・予防には使えません。痛みや体のことで気になるときは、医師に相談してください。</p>
+
+      <h2>変わったとき</h2>
+      <p>中身を変えるときは、このページを直し、上の日付を新しくします。端末の外へ送るものができるときは、送る前にアプリの中で聞きます。</p>
+
+      <h2 id="contact">連絡先</h2>
+      <p>MonWorks（ランフォームコーチを作っている人）：<a href="mailto:monworks10@gmail.com">monworks10@gmail.com</a></p>
+      <p>使い方の質問や、うまく動かないときも、こちらへどうぞ。</p>
+    </main>
+  </body>
+</html>
