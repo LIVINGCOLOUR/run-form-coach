@@ -155,7 +155,7 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
         <Stat label="知らせた回数" value={`${cues.length}`} note={`声 ${cues.filter((c) => !c.tone).length} · メトロノーム ${cues.filter((c) => c.tone).length}`} />
       </div>
       <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-        上下動とブレーキは、腰のスマホで測った目安です。カメラ版と比べて確かめるまでは、自分の基準との差だけを見てください。
+        上下動とブレーキは、腰のスマホで測った目安です。正しさを確かめている途中なので、自分の基準との差だけを見てください。
         {s.side && <div>{TEXT.sideNote}</div>}
       </div>
 

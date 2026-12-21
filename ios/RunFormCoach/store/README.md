@@ -136,7 +136,9 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 
 もとの絵は `ios/RunFormCoach/AppIcon.svg`。1024×1024 の `RunFormCoach/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` がある。これで App Store Connect が受け付けるかは未確認（上げるときに確かめる）。
 
-## スクリーンショット（これから撮る）
+## スクリーンショット
+
+`store/screenshots/large`・`medium` に5枚ずつ（2026-12-21、シミュレータ iPhone 18 Pro Max・iPhone 17）：1 ホーム、2 ピッチの声、3 腰の沈みの声、4 走ったあと、5 声のつまみ。本物の画面だが、走りは模擬データ（約12分。ピッチを約7% 落とすところと、上下動を減らして接地の割合を増やすところを1回ずつ）、位置もシミュレータの作り物。
 
 - 大きさは Mindstella と同じ2つ：large（1320×2868）と medium（1206×2622）。Mindstella の文書では、Apple が求めるのは medium の大きさ（iPhone with Dynamic Island, medium display）が最低1枚。iPhone 専用なので iPad の分は要らない。（未確認：こちらでは Apple の文書を読み直していない。上げる画面で求められる大きさを見る）
 - シミュレータで、出すアプリと同じ設定（`RFC_SHOW_LAB=NO`。/lab/ への入り口が写らないもの）で本物の画面を撮る。走りは模擬データ（Debug の起動の引数 `-autostart run -autoSim <倍>`）で作るので、数字は作りもの。
@@ -157,5 +159,5 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 | 名前 | 30字 | 17字 |
 | サブタイトル | 30字 | 16字 |
 | プロモーション | 170字 | 96字 |
-| 説明 | 4000字 | 1180字（改行を含む） |
+| 説明 | 4000字 | 1189字（改行を含む） |
 | キーワード | 100バイト | 97バイト |
