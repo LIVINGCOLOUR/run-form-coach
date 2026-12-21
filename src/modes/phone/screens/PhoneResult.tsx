@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { SlipNote } from '../../sensor/SlipNote'
 import { SENSOR_LOGS } from '../../../core/storage'
-import { fmtMinSec, quietDelta, QUIET_NONE, splitMinSec } from '../../../core/quiet'
+import { fmtMinSec, quietDelta, splitMinSec } from '../../../core/quiet'
+import { HIP_REF, QUIET } from '../../../core/params'
 import { ShareBar } from '../../../ui/ShareBar'
 import type { FatigueBlock, FatigueResult } from '../fatigue'
 import type { MountIssue } from '../mount'
@@ -25,7 +26,9 @@ const MOUNT_TEXT: Record<MountIssue, string> = {
 
 // この画面の言葉（触ったところから集める。ほかの言葉はまだ下に散らばっている）
 // 左右差：走り全体で接地がどちらに長めかの向きだけ（side.ts の sideTendency）。大きさ（%）は当てにならないので出さない（params.ts の SIDE_RESULT）
+// heldNone：声なしの確認に一度も入らなかった走り。カメラ版の一言（core/quiet.ts の QUIET_NONE）は見出しと組で読む文なので、ここでは1文で言い切る（数字は同じ）
 const TEXT = {
+  heldNone: `まだありません。声かけなしで良い走りが${QUIET.enterWindow / 60}分続くと、数え始めます（早くて${(HIP_REF.to + QUIET.enterWindow) / 60}分から）。`,
   sideLabel: '左右差',
   side: { L: '左の接地が長め', R: '右の接地が長め', none: 'ほぼなし' },
   sideNote: '左右差は、腰のスマホで見た傾きです。大きさは正しく測れず、ポーチの位置やベルトのゆるみでも変わります。',
@@ -109,7 +112,7 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
             )}
           </div>
         ) : (
-          <div style={{ fontSize: 13, lineHeight: 1.6 }} className="muted">{QUIET_NONE.how.replace('良い姿勢', '良い走り')}</div>
+          <div style={{ fontSize: 13, lineHeight: 1.6 }} className="muted">{TEXT.heldNone}</div>
         )}
       </div>
 
@@ -138,37 +141,39 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
         </div>
       </div>
 
+      {/* はじめから見せるのは、声で知らせているピッチと、知らせた回数だけ */}
       <div style={{ borderTop: '1px solid var(--line)' }}>
-        <Stat label="ピッチ" value={cad !== null ? `${Math.round(cad)}` : '—'} note={s.ref ? `基準 ${Math.round(s.ref.cadence)} 歩/分` : '歩/分'} />
-        <Stat label="上下動" value={bounce !== null ? bounce.toFixed(1) : '—'} note={s.ref ? `基準 ${s.ref.bounceCm.toFixed(1)} cm` : 'cm'} />
-        <Stat label="着地のブレーキ" value={braking !== null ? braking.toFixed(2) : '—'} note={s.ref ? `基準 ${s.ref.brakingMs.toFixed(2)} m/s` : 'm/s'} />
-        {/* 測れた時間が短い・ジャイロがない端末・入れる前の記録では出さない */}
-        {s.side && <Stat label={TEXT.sideLabel} value={TEXT.side[s.side.side ?? 'none']} words />}
-        {s.where === 'outdoor' && (
-          <Stat label="速さで判定を止めた" value={fmtMinSec(gated)} note={gatedNoGps ? `うち GPS なし ${fmtMinSec(gatedNoGps)}` : s.refSpeed ? `基準 ${(s.refSpeed * 3.6).toFixed(1)} km/h` : undefined} />
-        )}
-        <Stat
-          label="崩れ始め"
-          value={s.fatigue ? (s.fatigue.onsetSec !== null ? `${Math.round(s.fatigue.onsetSec / 60)}分` : 'なし') : '—'}
-          note={s.fatigue ? 'リズムと揺れ方から' : s.fatigue === null ? '走り始めの基準を作れませんでした' : undefined}
-        />
+        <Stat label="ピッチ" value={cad !== null ? `${Math.round(cad)}` : '—'} note={s.ref ? `走り始め ${Math.round(s.ref.cadence)} 歩/分` : '歩/分'} />
         <Stat label="知らせた回数" value={`${cues.length}`} note={`声 ${cues.filter((c) => !c.tone).length} · メトロノーム ${cues.filter((c) => c.tone).length}`} />
       </div>
-      <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-        上下動とブレーキは、腰のスマホで測った目安です。正しさを確かめている途中なので、自分の基準との差だけを見てください。
-        {s.side && <div>{TEXT.sideNote}</div>}
-      </div>
 
-      {/* いつもと違う度合い・走り始めからの変化はたたむ（本人：崩れた時刻より「疲れたら崩れる」で足りる。2026-11-19 結果を短くする） */}
-      {s.fatigue && (
-        <details>
-          <summary style={{ fontSize: 13, padding: '10px 0' }} className="muted">くわしく（走り始めからの変化）</summary>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 6 }}>
-            <FatigueCard f={s.fatigue} total={s.durationSec} />
-            <ChangeCard f={s.fatigue} total={s.durationSec} />
+      {/* 正しさを確かめている途中の値（上下動・ブレーキ・左右差・崩れ始め）と、その断り書き、いつもと違う度合い・走り始めからの変化はたたむ
+          （本人：崩れた時刻より「疲れたら崩れる」で足りる。2026-11-19 結果を短くする。2026-12-21 本人の指摘：説明が多い） */}
+      <details>
+        <summary style={{ fontSize: 13, padding: '10px 0' }} className="muted">くわしく（上下動・着地のブレーキなど）</summary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 6 }}>
+          <div style={{ borderTop: '1px solid var(--line)' }}>
+            <Stat label="上下動" value={bounce !== null ? bounce.toFixed(1) : '—'} note={s.ref ? `走り始め ${s.ref.bounceCm.toFixed(1)} cm` : 'cm'} />
+            <Stat label="着地のブレーキ" value={braking !== null ? braking.toFixed(2) : '—'} note={s.ref ? `走り始め ${s.ref.brakingMs.toFixed(2)} m/s` : 'm/s'} />
+            {/* 測れた時間が短い・ジャイロがない端末・入れる前の記録では出さない */}
+            {s.side && <Stat label={TEXT.sideLabel} value={TEXT.side[s.side.side ?? 'none']} words />}
+            {s.where === 'outdoor' && (
+              <Stat label="速さで判定を止めた" value={fmtMinSec(gated)} note={gatedNoGps ? `うち GPS なし ${fmtMinSec(gatedNoGps)}` : s.refSpeed ? `走り始め ${(s.refSpeed * 3.6).toFixed(1)} km/h` : undefined} />
+            )}
+            <Stat
+              label="崩れ始め"
+              value={s.fatigue ? (s.fatigue.onsetSec !== null ? `${Math.round(s.fatigue.onsetSec / 60)}分` : 'なし') : '—'}
+              note={s.fatigue ? 'リズムと揺れ方から' : s.fatigue === null ? '走り始めの基準を作れませんでした' : undefined}
+            />
           </div>
-        </details>
-      )}
+          <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
+            上下動とブレーキは、腰のスマホで測った目安です。正しさを確かめている途中なので、走り始めとの差だけを見てください。
+            {s.side && <div>{TEXT.sideNote}</div>}
+          </div>
+          {s.fatigue && <FatigueCard f={s.fatigue} total={s.durationSec} />}
+          {s.fatigue && <ChangeCard f={s.fatigue} total={s.durationSec} />}
+        </div>
+      </details>
 
       {s.cues.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
