@@ -146,6 +146,7 @@ xcrun simctl launch $SIM dev.runformcoach.app -selfcheck YES -page /lab/ -fileCh
 3. 画面を消してポーチに入れ、外を走る。声（走り出しの「始めます」）が聞こえるか。ピッチが落ちたとき、ピッチの声とメトロノームが鳴るか（3分の基準ができてから）。
 4. 取り出してロックを外し、ピッチが出ているか。長押しで終え、結果の画面が出るか。
 5. Mac で `npm run logs`。events の `app:background` から `app:active` の間に、生の値が 100回/秒前後で途切れずにあるか。
+6. 下り坂のある道なら、events に `baro:on` があり、`baro` に高さが入っているか（`npm run grade` の「気圧計の高さの変わり」）。下り坂でピッチの声を止めるかを決めるのに要る（`sim/plan-phone-bath.md` の「直したこと 7」。2026-12-24）。
 
 ### トレッドミル（カメラ）
 
