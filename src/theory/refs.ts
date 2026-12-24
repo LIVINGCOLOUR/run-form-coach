@@ -155,6 +155,11 @@ export const WAIST_REFS = {
     text: 'Van Hooren B, Meijer K. Dataset of running kinematics, kinetics and muscle activation at different speeds, surface gradients, cadences and with forward trunk lean. Data in Brief 54:110312 (2024).',
     url: 'https://doi.org/10.1016/j.dib.2024.110312',
   },
+  bath: {
+    key: 'Carter 2024',
+    text: 'Carter J, Chen X, Cazzola D, Trewartha G, Preatoni E. Full Body Kinematics and Ground Reaction Forces of Fifty Heterogeneous Runners Completing Treadmill Running at Various Speeds and Gradients. University of Bath (2024). データ：CC BY 4.0',
+    url: 'https://doi.org/10.15125/BATH-01341',
+  },
   riglet: {
     key: 'Riglet 2024',
     text: 'Riglet L, Delphin C, Claquesin L, Orliac B, Ornetti P, Laroche D, Gueugnon M. 3D motion analysis dataset of healthy young adult volunteers walking and running on overground and treadmill. Sci Data 11:556 (2024). データ：figshare（CC0）',

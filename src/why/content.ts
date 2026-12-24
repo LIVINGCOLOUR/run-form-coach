@@ -127,6 +127,8 @@ export interface Data {
 export const DATA: Data[] = [
   { who: 'カルガリー大学（カナダ）', use: '身長と速さから見た、足の回転の目安を確かめる', source: { people: '1,381', ref: WAIST_REFS.ferber } },
   { who: 'ABC連邦大学（ブラジル）', use: '体の動きと床を蹴る力を同時に測った84本の走りで、腰で測る値を確かめる', source: { people: '28', ref: REFS.fukuchi } },
+  // 40人のうち、腰のセンサーの値が使えた人（sim/result-phone-bath.md）
+  { who: 'バース大学（イギリス）', use: '腰のセンサーと床を蹴る力を同時に測った走りで、坂や速さが変わったときの値を確かめる', source: { people: '23', ref: WAIST_REFS.bath } },
   { who: 'マーストリヒト大学（オランダ）', use: '同じ速さのまま足の回転を変えた走りで、変化を追えるかを確かめる', source: { people: '19', ref: WAIST_REFS.vanhoorenData } },
   { who: 'ディジョン大学病院（フランス）', use: '速さで上体の傾きがどう変わるかを見る（トレッドミル用）', source: { people: '30', ref: WAIST_REFS.riglet } },
   { who: '開発者自身の走り', use: '外とトレッドミルで走った記録で、声の出方を確かめる' },
