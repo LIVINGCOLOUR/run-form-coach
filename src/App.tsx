@@ -21,6 +21,8 @@ import { registerUploadSource, startUploads } from './core/upload/uploads'
 import type { PhoneKind, PhoneSession, PhoneWhere } from './modes/phone/session'
 import type { LocationPermission } from './modes/phone/sensor'
 import { importNativeRuns, nativeActive, nativeHost } from './modes/phone/native/bridge'
+import { isStoreApp } from './core/appShape'
+import { Why } from './why/Why'
 
 export type Screen = { name: 'home' } | { name: 'live'; video?: File } | { name: 'result'; id: string } | { name: 'posture'; id: string } | { name: 'slow'; video: File }
   // スマホ版（腰）。where：外（GPS の速さで判定を止める）かトレッドミル（実機テスト。速さは一定とみなす）。
@@ -30,6 +32,8 @@ export type Screen = { name: 'home' } | { name: 'live'; video?: File } | { name:
   // センサーラン（カメラなし・腰にスマホなし。センサーだけで外を走る）。結果は記録の id で開く
   | { name: 'sensorRun' }
   | { name: 'sensorResult'; logId: string }
+  // 腰スマホが足の回転と腰の沈みから直す理由（src/why/）。ホームの「なぜ、この2つ？」から開く
+  | { name: 'why' }
 
 // 走った記録を Mac へ送るしくみ（テスト期間用。鍵を入れていない端末も、テスト期間の既定の鍵で送る）。
 // どの入り口の記録をどう取り出すかと、端末に残っている記録の一覧（開いたときに、まだ送っていないものを入れる）
@@ -121,6 +125,8 @@ export default function App() {
       return <SensorLive onDone={(logId) => setScreen(logId ? { name: 'sensorResult', logId } : { name: 'home' })} />
     case 'sensorResult':
       return <SensorResult logId={screen.logId} onHome={() => setScreen({ name: 'home' })} />
+    case 'why':
+      return <Why place={isStoreApp() ? 'store' : 'web'} onHome={() => setScreen({ name: 'home' })} />
     case 'slow':
       return <Slow video={screen.video} go={setScreen} />
     case 'posture': {

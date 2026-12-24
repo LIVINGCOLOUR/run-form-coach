@@ -4,7 +4,7 @@
 #   ./ios/RunFormCoach/build.sh device   ケーブルでつないだ iPhone に作って入れる
 #   BUILD=<番号> ./ios/RunFormCoach/build.sh store   App Store に出すアプリを作り、上げる形（.ipa）に書き出す（$OUT/store/。上げるのは別の手。docs/ios-app.md）
 #   ./ios/RunFormCoach/build.sh web      ウェブの束（web/）だけ作り直す
-# 1. ウェブのアプリを作り（npm run build）、紹介動画（promo）とプライバシーポリシー（privacy。アプリは公開先のページを Safari で開く）を除いて web/ に写す（カメラ版の骨格の推定 mediapipe・models は入れる。電波のない所でも使えるように）
+# 1. ウェブのアプリを作り（npm run build）、紹介動画（promo）と、紹介サイトのページ（why。同じ中身はアプリの中の画面にある）と、プライバシーポリシー（privacy。アプリは公開先のページを Safari で開く）を除いて web/ に写す（カメラ版の骨格の推定 mediapipe・models は入れる。電波のない所でも使えるように）
 # 2. 腰スマホ・センサーランの計算を JavaScriptCore 用の1つの JS（web/phone-core.js・web/sensor-core.js。前置きは js/jsc-prelude.js）に、
 #    navigator.bluetooth の代わりをウェブの画面用の1つの JS（web/bt-shim.js）にする（js/vite.config.mjs）
 #    App Store に出すアプリ（RFC_SHOW_LAB=NO）は、Xcode のビルドの段で lab/・mediapipe/・models/ を除き、字の形を fonts/ から読む（release-web.sh）
@@ -18,7 +18,7 @@ MODE=${1:-sim}
 
 (cd "$ROOT" && npm run build --silent)
 mkdir -p web
-rsync -a --delete --exclude promo --exclude privacy --exclude phone-core.js --exclude bt-shim.js --exclude sensor-core.js --exclude jsc-prelude.js "$ROOT/dist/" web/
+rsync -a --delete --exclude promo --exclude why --exclude privacy --exclude phone-core.js --exclude bt-shim.js --exclude sensor-core.js --exclude jsc-prelude.js "$ROOT/dist/" web/
 rm -rf web/privacy # 前の作りで入ったもの（--exclude したものは --delete で消えないため）
 for E in phone bt sensor; do (cd "$ROOT" && RFC_ENTRY=$E npx vite build --config ios/RunFormCoach/js/vite.config.mjs --logLevel warn); done
 cp js/jsc-prelude.js web/jsc-prelude.js

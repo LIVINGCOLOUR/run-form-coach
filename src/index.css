@@ -422,6 +422,19 @@ a {
   border-color: var(--accent);
 }
 
+/* ホームの腰スマホの説明の下の1行「なぜ、この2つ？」（src/why/ の画面を開く） */
+.why-open {
+  display: block;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* 結果の画面で、説明をたたんでおく欄（くわしく） */
 details.more summary {
   font-size: 12px;

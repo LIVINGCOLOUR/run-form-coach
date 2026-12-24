@@ -9,7 +9,7 @@
 
 | 役 | どこで動くか | ファイル |
 |---|---|---|
-| 画面 | 今のウェブのアプリ（`npm run build` の束から、紹介動画 promo とプライバシーポリシー privacy を除いたもの。カメラ版の mediapipe・モデルも入れる。App Store に出すアプリでは除く）を、アプリの中のウェブの画面で開く。電波のない外でも開ける。`rfcapp://localhost/…` から読み込む | `RunFormCoach/WebHost.swift`（`AppScheme`） |
+| 画面 | 今のウェブのアプリ（`npm run build` の束から、紹介動画 promo・紹介サイトのページ why・プライバシーポリシー privacy を除いたもの。カメラ版の mediapipe・モデルも入れる。App Store に出すアプリでは除く）を、アプリの中のウェブの画面で開く。電波のない外でも開ける。`rfcapp://localhost/…` から読み込む | `RunFormCoach/WebHost.swift`（`AppScheme`） |
 | 腰スマホの計算 | `PhoneRun` と見回り（`src/modes/phone/loop.ts`）を、ウェブの画面の外の JS（JavaScriptCore）で動かす（`web/phone-core.js`。`src/modes/phone/native/core.ts`） | `RunFormCoach/RunEngine.swift` |
 | センサーランの計算 | `SensorRunner`・`SensorRunLog`・`ble.ts` をそのまま JavaScriptCore で動かす（`web/sensor-core.js`。`src/modes/sensor/native/core.ts`）。走りごとに新しい JS の場所を作り、ブラウザにある時計・localStorage・base64 などは前置き（`js/jsc-prelude.js`）で入れる | `RunFormCoach/SensorEngine.swift` |
 | センサー | ネイティブの CoreBluetooth。ウェブの画面と JavaScriptCore には `navigator.bluetooth` の代わり（`src/modes/sensor/native/btShim.ts`。ウェブの画面には `web/bt-shim.js` をページを開く前に入れる）を入れ、`ble.ts` は変えずに動く。くわしくは `docs/sensor-mode.md` の「iPhone アプリの中で」 | `RunFormCoach/BLEHub.swift` |
@@ -24,6 +24,7 @@
 
 - アプリの中かどうかは `window.webkit.messageHandlers.rfc` があるかで見分ける（`nativeHost()`）。Safari・Bluefy では今までどおりで、走る画面が自分で測って声を出す。
 - ホームはウェブと同じ（3つの走り方・センサーの枠。App Store に出すアプリは腰スマホだけ）。違うのは、腰スマホとセンサーランの説明（画面を消してよい）だけ。センサーにつなぐ口（`navigator.bluetooth` の代わり）がないときは、センサーランとセンサーの枠を出さない。
+- 腰スマホの説明のすぐ下の「なぜ、この2つ？」は、足の回転と腰の沈みから直す理由の画面（`src/why/`）を開く（2026-12-24 本人の頼み）。紹介サイトのページ `/why/` と同じ中身を、アプリの中の画面として出すので、束に `/why/` は入れない。
 - ふつうのアプリ（`/`）の腰スマホのモードでは、センサーをつないでいても使わない（腰スマホの計算だけをアプリの側で動かしているため）。
   テスト用のページ `/lab/` の腰スマホの走りでは、ウェブと同じく、つながっているセンサーを別の記録に残す（下の「テスト用のページ /lab/」）。
 - 走る画面（腰スマホの `PhoneLive`、センサーランの `SensorLiveApp`）は、始める・終える（長押し）を頼み、1/4秒ごとに届く画面の値を出すだけ。画面を消している間は値を渡さない（ウェブの画面の JS は2秒に1回しか動かないため）。ウェブの画面が開き直されたら、走っている走りの画面に戻る（`active`）。
@@ -73,7 +74,8 @@
 
 | こと | 出すアプリ | どこで |
 |---|---|---|
-| ホーム | 腰スマホだけ。走り方を選ぶボタン・センサーの枠・テスト用のページ・フォームの見方（カメラ版の説明がほとんどのため）は出さない。いちばん上の説明は1文だけ（`STORE_WAIST_NOTE`。1文・50字までをテストで見る）。基準値のつまみと身長は「設定」の1行にたたみ（ウェブ・開発用のアプリも同じ）、「スマホの位置」は出さない（記録を端末の外に出さないので、選んでも何も変わらない）。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けて。いちばん下に「プライバシーポリシー」（公開先の https の `/privacy/` を Safari で開く。ウェブと開発用のアプリにも出す） | `src/screens/homeParts.ts`、`src/ui/Privacy.tsx`、`src/core/site.ts` |
+| ホーム | 腰スマホだけ。走り方を選ぶボタン・センサーの枠・テスト用のページ・フォームの見方（カメラ版の説明がほとんどのため）は出さない。いちばん上の説明は1文だけ（`STORE_WAIST_NOTE`。1文・50字までをテストで見る）で、すぐ下に「なぜ、この2つ？」の1行を置く（ウェブ・開発用のアプリの腰スマホも同じ）。基準値のつまみと身長は「設定」の1行にたたみ（ウェブ・開発用のアプリも同じ）、「スマホの位置」は出さない（記録を端末の外に出さないので、選んでも何も変わらない）。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けて。いちばん下に「プライバシーポリシー」（公開先の https の `/privacy/` を Safari で開く。ウェブと開発用のアプリにも出す） | `src/screens/homeParts.ts`、`src/ui/Privacy.tsx`、`src/core/site.ts` |
+| 「なぜ、この2つ？」の画面 | 足の回転と腰の沈みから直す理由と、段階（腰スマホ → トレッドミル）を先に見せ、参考にした研究・モデルの作り方・使っているデータはたたむ。中身はウェブ・開発用のアプリと同じ。違うのは、段階に「いまのアプリ」「ウェブ版」の印を出すことと、フォームの見方へのリンクを出さないこと（リンクは論文だけで、Safari で開く）。書いてはいけない言葉（「最も重要」「効率が上がる」など、研究が示した関係より強い言い方）は `why.test.tsx` で見る | `src/why/`（文は `content.ts`、出し分けは `Why.tsx` の `place`） |
 | 走る画面 | 確かめ用の印（センサーの回数・ジャイロ・GPS の速さ）と、ピッチの枠の「（仮）」「基準はまだ」を出さない（走る人には意味が伝わらないため。2026-12-21 本人の指摘「説明文が多くて使いづらい」を受けて）。残す印は「画面を消しても測ります」だけ。値が届かない・位置情報がない・速さで判定を止めた、は今までどおり言葉の枠で知らせる。走り始めの値は、どの形でも「走り始め ◯ 歩/分」と書く（設定の「基準値」と同じ言葉にしない） | `src/modes/phone/screens/PhoneLive.tsx` の `diag` |
 | 声 | ピッチと腰の沈み（ウェブ・開発用のアプリと同じ。2026-12-21 本人の決め）。どのくらい崩れたら言うかはホームの「設定」の中の2つのつまみで動かし、`RunEngine.swift` が `cueSteps` で計算に渡す | `src/modes/phone/session.ts` の `PHONE_VOICED`、`params.ts` の `cueLine`、`screens/CueSetting.tsx` |
 | 送らない | 手で入れた鍵があっても送らない（順番待ちに入れず、送る画面も出ない）。アプリの側も `/api/…` の中継を止める | `src/core/upload/uploads.ts` の `getUploadKey`、`WebHost.swift`（`blockApi`） |

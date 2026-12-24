@@ -1,4 +1,5 @@
-// 引用した研究の一覧（文献・リンク）。フォームの見方のページ（Theory.tsx）のいちばん下に、この並びのまま全部出る
+// 引用した研究の一覧（文献・リンク）。ここ1か所に置き、フォームの見方のページ（Theory.tsx）と、「なぜ、この2つ？」のページ（src/why/）で使う。
+// REFS：フォームの見方のページのいちばん下に、この並びのまま全部出る。/theory/ で引いたものだけを入れる
 export interface Ref {
   key: string
   text: string
@@ -131,3 +132,32 @@ export const REFS: Record<string, Ref> = {
     url: 'https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker',
   },
 }
+
+// 腰スマホの「なぜ、この2つ？」のページ（src/why/）だけで引くもの。フォームの見方のページの一覧には出さない
+export const WAIST_REFS = {
+  vanhooren: {
+    key: 'Van Hooren 2024',
+    text: 'Van Hooren B, Jukic I, Cox M, Frenken KG, Bautista I, Moore IS. The Relationship Between Running Biomechanics and Running Economy: A Systematic Review and Meta-Analysis of Observational Studies. Sports Med 54(5):1269–1316 (2024).',
+    url: 'https://doi.org/10.1007/s40279-024-01997-3',
+  },
+  patoz: {
+    key: 'Patoz 2021',
+    text: 'Patoz A, Lussiana T, Breine B, Gindre C, Malatesta D. Estimating effective contact and flight times using a sacral-mounted inertial measurement unit. J Biomech 127:110667 (2021).',
+    url: 'https://doi.org/10.1016/j.jbiomech.2021.110667',
+  },
+  ferber: {
+    key: 'Ferber 2024',
+    text: 'Ferber R, Brett A, Fukuchi RK, Hettinga B, Osis ST. A Biomechanical Dataset of 1,798 Healthy and Injured Subjects During Treadmill Walking and Running. Sci Data 11:1232 (2024). データ：figshare（CC BY 4.0）',
+    url: 'https://doi.org/10.1038/s41597-024-04011-7',
+  },
+  vanhoorenData: {
+    key: 'Van Hooren & Meijer 2024',
+    text: 'Van Hooren B, Meijer K. Dataset of running kinematics, kinetics and muscle activation at different speeds, surface gradients, cadences and with forward trunk lean. Data in Brief 54:110312 (2024).',
+    url: 'https://doi.org/10.1016/j.dib.2024.110312',
+  },
+  riglet: {
+    key: 'Riglet 2024',
+    text: 'Riglet L, Delphin C, Claquesin L, Orliac B, Ornetti P, Laroche D, Gueugnon M. 3D motion analysis dataset of healthy young adult volunteers walking and running on overground and treadmill. Sci Data 11:556 (2024). データ：figshare（CC0）',
+    url: 'https://doi.org/10.1038/s41597-024-03420-y',
+  },
+} satisfies Record<string, Ref>

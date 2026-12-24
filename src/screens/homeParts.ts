@@ -24,6 +24,10 @@ export function homeParts(shape: AppShape, sensorSupported: boolean): HomeParts 
   return { modes, picker: true, sensors: sensorOk, labLink: shape === 'devApp', theoryLink: true, storeNote: false, wear: true }
 }
 
-// 出すアプリの腰スマホの説明（声にするのはピッチと腰の沈み。センサー・センサーランはないので書かない）。
-// ホームのいちばん上に、1文だけ出す（読ませる説明を減らす。画面を消してよいことは、走る画面で言う）
-export const STORE_WAIST_NOTE = 'スマホを腰に付けて外を走ると、ピッチが落ちたとき・腰が沈んだときに、声で知らせます。'
+// 腰スマホの説明。声にするのはピッチと腰の沈みで、どの形でも同じ（2026-12-21 本人の決め）。説明のすぐ下に「なぜ、この2つ？」（src/why/）を1行だけ出す
+const WAIST_CUES = 'ピッチが落ちたとき・腰が沈んだときに、声で知らせます。'
+export const WAIST_NOTE = `スマホを腰のベルトに付けて外を走り、${WAIST_CUES}画面はつけたままにします。センサーをつなげば、いっしょに使います（振動だけ）`
+// iPhone アプリ（開発用）の中：画面を消しても測り続ける
+export const NATIVE_WAIST_NOTE = `スマホを腰のベルトかウエストポーチに付けて外を走り、${WAIST_CUES}走り始めたら画面を消して、ポーチに入れてかまいません（アプリでは、腰スマホの走りにセンサーはまだ使いません。センサーはセンサーランで）`
+// 出すアプリ：センサー・センサーランはないので書かない。ホームのいちばん上に、1文だけ出す（読ませる説明を減らす。画面を消してよいことは、走る画面で言う）
+export const STORE_WAIST_NOTE = `スマホを腰に付けて外を走ると、${WAIST_CUES}`

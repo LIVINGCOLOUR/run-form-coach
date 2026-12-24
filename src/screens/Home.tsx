@@ -21,7 +21,7 @@ import { CueSetting } from '../modes/phone/screens/CueSetting'
 import { WearSetting } from '../modes/phone/screens/WearSetting'
 import { nativeHost } from '../modes/phone/native/bridge'
 import { appShape } from '../core/appShape'
-import { homeParts, STORE_WAIST_NOTE, type RunMode } from './homeParts'
+import { homeParts, NATIVE_WAIST_NOTE, STORE_WAIST_NOTE, WAIST_NOTE, type RunMode } from './homeParts'
 import { flushUploads } from '../core/upload/uploads'
 import { UploadPanel } from '../ui/Upload'
 import { ContactLink } from '../ui/Contact'
@@ -45,7 +45,7 @@ const show = (item: ItemKey, x: number) => (item === 'landing' ? pct0(x) : `${fm
 // 走り方（入り口）。ホームのいちばん上で選び、画面の下の「はじめる」1つで始める。選んだものは端末に覚えておく
 const MODE_KEY = 'rfc.runMode'
 const MODES: { key: RunMode; label: string; note: string }[] = [
-  { key: 'waist', label: '腰スマホ', note: 'スマホを腰のベルトに付けて外を走り、ピッチが落ちたら声で知らせます。画面はつけたままにします。センサーをつなげば、いっしょに使います（振動だけ）' },
+  { key: 'waist', label: '腰スマホ', note: WAIST_NOTE },
   { key: 'treadmill', label: 'トレッドミル', note: '横に置いたカメラで全身を見て、声で知らせます。センサーをつなげば、いっしょに使います' },
   {
     key: 'sensor',
@@ -74,7 +74,7 @@ const saveMode = (m: RunMode) => {
 const NATIVE_NOTE: Partial<Record<RunMode, string>> = {
   sensor:
     'センサーだけで外を走ります（マラソンにも）。スマホは腰のポーチに入れ、画面は消してかまいません。崩れたら、その場所が震えます。始めたら、声の案内に従って2つの立ち方で3秒ずつ止まってください',
-  waist: 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたら声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません（アプリでは、腰スマホの走りにセンサーはまだ使いません。センサーはセンサーランで）',
+  waist: NATIVE_WAIST_NOTE,
 }
 
 export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
@@ -154,6 +154,13 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
   const delta = last && prev ? Math.round((last.share.good - prev.share.good) * 100) : null
   const sensorBlocked = mode === 'sensor' && sensorsOn === 0
 
+  // 腰スマホの説明の下の1行：足の回転と腰の沈みから直す理由（src/why/）を開く。くわしい話はそちらに置き、ホームには文を足さない（2026-12-24 本人の頼み）
+  const why = mode === 'waist' && (
+    <button className="why-open" onClick={() => go({ name: 'why' })}>
+      なぜ、この2つ？ ›
+    </button>
+  )
+
   // 並び（2026-11-19 本人の決め：紹介動画を見て、基本の使い方は分かっている人が使う前提）：
   //   いちばん上で走り方を選び、その下には、選んだ走り方に関わるものだけを出す
   //   （走り姿・今日の意識・前回の良い姿勢はカメラ版のもの。レベルはカメラ版とセンサー〔センサーランと、いっしょにつないだとき〕で使う）。
@@ -183,10 +190,14 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
           <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
             {(native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
           </div>
+          {why}
         </div>
       ) : (
         // 走り方が1つ（出すアプリ）：名前は出さず、何をするアプリかを1文で、ふつうの大きさの字で言う
-        <div style={{ fontSize: 15, lineHeight: 1.7 }}>{parts.storeNote ? STORE_WAIST_NOTE : modes[0].label}</div>
+        <div style={{ fontSize: 15, lineHeight: 1.7 }}>
+          {parts.storeNote ? STORE_WAIST_NOTE : modes[0].label}
+          {why}
+        </div>
       )}
 
       {/* 腰スマホのときも走り姿を出す（見本だけ。前回の走りと今日の意識はカメラ版の値なので出さない） */}
