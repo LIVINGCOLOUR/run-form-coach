@@ -118,7 +118,7 @@ describe('センサーランの計算（アプリの JavaScriptCore で動かす
     native.connected.add('uuid-2')
     vi.stubGlobal('__bt', (json: string) => native.transport.send(JSON.parse(json)))
     vi.stubGlobal('navigator', undefined)
-    // SensorRunner に渡した決め（震わせるか・声・心拍計）を見る
+    // SensorRunner に渡した決め（震わせるか・声）を見る
     const opts: SensorRunnerOptions[] = []
     vi.doMock('../runner', async (orig) => {
       const m = await orig<typeof import('../runner')>()
@@ -136,7 +136,7 @@ describe('センサーランの計算（アプリの JavaScriptCore で動かす
     // 腰スマホの走りは 3 秒前に始まった（その時計をそのまま使う）
     const up = performance.now() / 1000 - 3
     const epochMs = Date.now() - 3000
-    const { logId } = core.start(JSON.stringify({ up, epochMs, level: 'intermediate', alongPhone: { haptic: false, heart: true } }))
+    const { logId } = core.start(JSON.stringify({ up, epochMs, level: 'intermediate', alongPhone: { haptic: false } }))
     native.attach((globalThis as unknown as { __rfcBt: { recv: ShimBluetooth['recv'] } }).__rfcBt as unknown as ShimBluetooth)
     expect(logId).toBe(`sensor-log-${epochMs}`)
     await vi.advanceTimersByTimeAsync(100)
@@ -169,11 +169,10 @@ describe('センサーランの計算（アプリの JavaScriptCore で動かす
     expect(ev).not.toContain('phase:sensorRun')
     expect(ev.some((e) => e.startsWith('belt:'))).toBe(false)
     expect(ev.some((e) => e.startsWith('waist:'))).toBe(false)
-    // ウェブの走る画面の答えつきの記録と同じ決め：震わせない・声なし・心拍計も記録
+    // ウェブの走る画面の答えつきの記録と同じ決め：震わせない・声なし
     expect(opts.length).toBe(1)
     expect(opts[0].haptic).toBe(false)
     expect(opts[0].say).toBeUndefined()
-    expect(opts[0].heart).toBeDefined()
     expect(opts[0].gps).toBeUndefined()
     expect(opts[0].waist).toBeUndefined()
     // 震わせる書き込みはない

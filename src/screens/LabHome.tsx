@@ -16,7 +16,6 @@ import { startPhone } from '../modes/phone/screens/startPhone'
 import { WearSetting } from '../modes/phone/screens/WearSetting'
 import { nativeHost } from '../modes/phone/native/bridge'
 import { SensorPanel } from '../modes/sensor/SensorPanel'
-import { HeartPanel } from '../modes/sensor/HeartPanel'
 import { fmtDate } from './Home'
 
 // テスト用のページ（/lab/）のホーム。アプリはまだ公開できる段階ではないので、テストの機能はふつうのアプリ（/）から外して、ここに置く
@@ -24,7 +23,7 @@ import { fmtDate } from './Home'
 //   いちばん上：答えつきの記録（腰のスマホ1台。外でもトレッドミルでも。drill.ts の labPlan）。アプリが声で区間を順に指示し、
 //     終わったら指示なしの走り（自由走。free.ts）に切り替えて、腰のスマホの値だけで試しの声を出す。本人が長押しで終える。
 //     並びは2つ：腰（腰落ち中心）と頭（胸なしで頭のセンサーだけで猫背・頭の前出しが見えるかを決める外の走り。sim/plan-no-chest.md の 8.8）。
-//     そのすぐ下に、センサーと心拍計をつなぐ枠（つながっている分だけ記録する。震わせない・立ち方の案内もしない）
+//     そのすぐ下に、センサーをつなぐ枠（つながっている分だけ記録する。震わせない・立ち方の案内もしない）
 //   崩しの撮影（トレッドミル。横の iPhone で全身を録画。drill.ts）、腰スマホの開発中の機能（ピッチを上げる練習・フォームのテスト）、
 //   カメラ版の確かめ（動画で試す・スロー動画・記録の書き出し）、開発用（模擬データ・送る鍵）
 
@@ -181,12 +180,11 @@ export function LabHome({ sessions, phoneSessions = [], go, reload }: { sessions
           スマホは上の端を体の左に向けて、腰のベルトかウエストポーチにしっかり付け、{nativeHost() ? '画面は消してかまいません（アプリが測り続けます）' : '画面は点けたままにします'}。横の iPhone でも撮るとき（トレッドミル。なくてもよい）は、真横から全身が映るように置いて、録画かカメラ版を先に始めます。
         </div>
         <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-          センサー（頭・胸・手首・足首）と心拍計は、下の枠でつないだ分だけ記録します（答え合わせの材料。震えません。立ち方の案内もしません）。つながなくても走れます。
+          センサー（頭・胸・手首・足首）は、下の枠でつないだ分だけ記録します（答え合わせの材料。震えません。立ち方の案内もしません）。つながなくても走れます。
         </div>
       </div>
 
       <SensorPanel defaultOpen={false} />
-      <HeartPanel />
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

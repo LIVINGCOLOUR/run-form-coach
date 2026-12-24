@@ -13,7 +13,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>外で走る速さを測るのと、画面を消したあとも走りを測り続けるために使います。走りの記録には、速さ・高さ・前の点からの距離（と、その確からしさ）だけを、この端末の中に残します。緯度・経度は残しません。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>体に付けたセンサー（自作の動きのセンサー）と心拍計につなぎ、走っている間の動きと心拍を受け取り、センサーを震わせて知らせるために使います。</string>
+	<string>体に付けたセンサー（自作の動きのセンサー）につなぎ、走っている間の動きを受け取り、センサーを震わせて知らせるために使います。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>トレッドミルで走る姿を横から映して、骨格からフォームを見るために使います。映像は記録も送信もしません。</string>
 	<key>NSMicrophoneUsageDescription</key>

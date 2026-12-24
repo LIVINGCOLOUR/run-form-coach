@@ -27,7 +27,6 @@ import { UploadPanel } from '../ui/Upload'
 import { ContactLink } from '../ui/Contact'
 import { PrivacyLink } from '../ui/Privacy'
 import { SensorPanel } from '../modes/sensor/SensorPanel'
-import { HeartPanel } from '../modes/sensor/HeartPanel'
 import { sensors } from '../modes/sensor/ble'
 import { SENSOR_RUN_NAME } from '../modes/sensor/name'
 import { requestWakeLock as keepScreenOn } from '../core/wake'
@@ -380,8 +379,6 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
         {parts.sensors && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
-        {/* 心拍計（センサーランだけ。記録するだけ） */}
-        {mode === 'sensor' && <HeartPanel />}
         <div style={{ fontSize: 12 }} className="muted">
           {mode === 'treadmill' && <>走る前に、2つの立ち方で基準を取ります{' · '}</>}
           {parts.theoryLink && (

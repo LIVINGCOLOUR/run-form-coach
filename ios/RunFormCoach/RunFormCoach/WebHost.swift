@@ -54,7 +54,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     let info = "window.__rfcApp = { lab: \(Self.showLab ? "true" : "false") };"
     cfg.userContentController.addUserScript(WKUserScript(source: info, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     cfg.userContentController.addUserScript(WKUserScript(source: Self.wakeLockShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。ble.ts・heart.ts より先に入れる。
+    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。画面が作られるより先に入れる。
     // App Store に出すアプリ（腰スマホだけ）には入れない：Bluetooth の許可の文を Info.plist から消すので（release-plist.sh）、使うと落ちる
     if Self.showLab, let bt = try? String(contentsOf: Self.webRoot.appendingPathComponent("bt-shim.js"), encoding: .utf8) {
       cfg.userContentController.addUserScript(WKUserScript(source: bt, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -89,7 +89,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     sensorEngine.push = { [weak self] type, json in self?.push(type, json) }
     engine.push = { [weak self] type, json in self?.push(type, json) }
 
-    // センサー・心拍計（BLEHub）：ウェブの画面への知らせは、値を 16ms ずつまとめて渡す。画面を消している間は値を渡さない
+    // センサー（BLEHub）：ウェブの画面への知らせは、値を 16ms ずつまとめて渡す。画面を消している間は値を渡さない
     // （ウェブの画面の JS は2秒に1回しか動かず、その間の受け手はいない。画面を消して走るセンサーランは JavaScriptCore の側が受ける）
     let ble = BLEHub.shared
     ble.add(BLEClient(name: "web", batch: 0.016) { [weak self] json in
@@ -148,7 +148,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       if let k = kinds[a] { o["kind"] = k }
       // -autoSensors YES：いっしょに記録するセンサー（/lab/ の答えつきの記録と同じ頼み。シミュレータには Bluetooth がないので、センサーなしの記録になる。
       // 区間の印が写るか・腰スマホの記録とつながるかを見る。模擬データ -autoSim のときは使わないので、-fakeMotion YES と組む）
-      if d.bool(forKey: "autoSensors") { o["sensors"] = ["haptic": false, "heart": true, "storage": "{}", "level": "intermediate"] }
+      if d.bool(forKey: "autoSensors") { o["sensors"] = ["haptic": false, "storage": "{}", "level": "intermediate"] }
       let sim = d.double(forKey: "autoSim")
       if sim > 0 { o["sim"] = sim }
       let r = engine.start(o)

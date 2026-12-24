@@ -1,15 +1,15 @@
 // センサーランの1回の走りを、アプリの側で動かす（画面を消してウエストポーチに入れても続くように。docs/ios-app.md）。
-//   ・計算：センサーランの SensorRunner（と SensorRunLog・ble.ts・heart.ts）を JavaScriptCore で動かす（web/sensor-core.js。src/modes/sensor/native/core.ts）。
+//   ・計算：センサーランの SensorRunner（と SensorRunLog・ble.ts）を JavaScriptCore で動かす（web/sensor-core.js。src/modes/sensor/native/core.ts）。
 //     走りごとに新しい JSContext を作る（ble.ts の SensorHub を走りごとに作り直し、ウェブの画面がつないでいる機器を引き継ぐため）。
 //     ブラウザにある時計・localStorage などは、前置き（web/jsc-prelude.js）で入れる
-//   ・センサー・心拍計：BLEHub の頼む側 "run"。知らせはすぐ（まとめずに）この列で計算へ渡す。震わせるのも同じ口
+//   ・センサー：BLEHub の頼む側 "run"。知らせはすぐ（まとめずに）この列で計算へ渡す。震わせるのも同じ口
 //   ・腰のスマホ：Core Motion を 100Hz で頼み、0.1秒ごとにまとめて渡す（RunEngine と同じ形。加速度は g × −9.80665、角速度は rad/s）
 //   ・位置情報：速さ・高さ・誤差だけを渡す（緯度・経度は渡さない）。画面を消しても続けるためにも使う（外の走り）
 //   ・1/4秒ごと：言う言葉をネイティブの声で鳴らし（Sound）、画面の値をウェブの画面へ渡す（画面が見えているときだけ）
 //   ・記録：計算が 60秒ごとに、アプリの中のファイルへ書く（RunFiles。__write）。終わったら、ウェブの画面が読んで IndexedDB に入れて送る
 // 時計はアプリを開いてからの秒（AppClock）。端末の起動からの秒は記録に入れない
 //
-// 腰スマホといっしょ（startAlong。テスト用のページ /lab/ の腰スマホの走り）：RunEngine の走りと並べて、つながっているセンサー（と心拍計）を
+// 腰スマホといっしょ（startAlong。テスト用のページ /lab/ の腰スマホの走り）：RunEngine の走りと並べて、つながっているセンサーを
 // 別の記録に残すだけ。時計は腰スマホの走りのものを受け取り、区間の印は RunEngine から mark で受け取る。声・位置・腰のスマホの値は使わない
 // （どれも RunEngine が受け持つ。画面を消しても続くのも RunEngine の位置情報と、Bluetooth で起きているため）
 import AVFoundation
@@ -240,11 +240,11 @@ final class SensorEngine: NSObject, CLLocationManagerDelegate {
   }
 
   // 腰スマホといっしょに記録する（RunEngine.start から。main で呼ぶ）。up・epochMs は腰スマホの走りの時計（同じ時計の記録にする）。
-  // o：{ haptic, heart, storage（localStorage の写しの JSON）, level }。始めた記録の id を返す（始められなければ nil）
+  // o：{ haptic, storage（localStorage の写しの JSON）, level }。始めた記録の id を返す（始められなければ nil）
   func startAlong(up: Double, epochMs: Double, userAgent: String, _ o: [String: Any]) -> String? {
     if activeInfo != nil { return nil }
     var args: [String: Any] = ["up": up, "epochMs": epochMs, "userAgent": userAgent,
-                               "alongPhone": ["haptic": (o["haptic"] as? Bool) ?? true, "heart": (o["heart"] as? Bool) ?? false]]
+                               "alongPhone": ["haptic": (o["haptic"] as? Bool) ?? true]]
     if let l = o["level"] as? String { args["level"] = l }
     guard let json = try? JSONSerialization.data(withJSONObject: args), let jsonText = String(data: json, encoding: .utf8) else { return nil }
     let (id, failed) = begin(storage: (o["storage"] as? String) ?? "{}", json: jsonText)

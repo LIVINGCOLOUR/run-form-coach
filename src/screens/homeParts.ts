@@ -8,7 +8,7 @@ export type RunMode = 'treadmill' | 'waist' | 'sensor'
 export interface HomeParts {
   modes: RunMode[] // 出す走り方（並びはホームの並び）
   picker: boolean // 走り方を選ぶボタンを出すか（1つしかなければ出さない）
-  sensors: boolean // センサー・心拍計の枠
+  sensors: boolean // センサーの枠
   labLink: boolean // テスト用のページ /lab/ への入り口
   theoryLink: boolean // フォームの見方（/theory/）への入り口。ページはカメラ版の説明がほとんどなので、出すアプリでは出さない（腰スマホの節ができるまで）
   storeNote: boolean // 出すアプリだけの、腰スマホの説明

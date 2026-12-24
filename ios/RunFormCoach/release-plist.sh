@@ -3,7 +3,7 @@
 #   ./release-plist.sh <作ったアプリの Info.plist> <RFC_SHOW_LAB>
 # App Store に出すアプリ（NO。腰スマホだけ。2026-12-19 本人の決め）は、使わない許可の文と、後ろで動く理由を消す
 # （要るものだけを求める App Store の決まり 5.1.1(iii)、後ろで動く機能は本来の目的だけ 2.5.4。docs/ios-appstore.md）：
-#   ・カメラ（トレッドミル）・マイク（スロー分析の撮影）・Bluetooth（センサー・心拍計）の許可の文
+#   ・カメラ（トレッドミル）・マイク（スロー分析の撮影）・Bluetooth（センサー）の許可の文
 #   ・ファイルのアプリから書類のフォルダを見せる印（UIFileSharingEnabled・LSSupportsOpeningDocumentsInPlace）。書類のフォルダは確かめ用だけ
 #   ・UIBackgroundModes の bluetooth-central（センサーラン）。location（外の走り）と audio（声とメトロノーム）は残す
 # 出すアプリでは、アプリの側でもカメラ・Bluetooth を使わない（WebHost.swift。許可の文がないまま使うと落ちるため）。

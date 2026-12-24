@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SensorHub } from '../ble'
-import { HeartMonitor } from '../heart'
 import { SLOTS } from '../params'
 import { installBtShim, normUuid } from './btShim'
-import { BUZZ, DATA, fakeNative, HR, HRM, SERVICE, sensor, packet, type FakePeripheral } from './fakeBle'
+import { BUZZ, DATA, fakeNative, SERVICE, sensor, packet, type FakePeripheral } from './fakeBle'
 
 // アプリの中の navigator.bluetooth の代わり（btShim.ts）を、ネイティブ（BLEHub.swift）と同じやりとりをする作り物の相手で確かめる。
-// ble.ts・heart.ts を変えずに、つなぐ・型番で枠を決める・値が届く・震わせる・切れたらつなぎ直す、が通るか。
+// ble.ts を変えずに、つなぐ・型番で枠を決める・値が届く・震わせる・切れたらつなぎ直す、が通るか。
 // 作り物の相手は BLEHub.swift の決まりを写したもの（つなぐと、サービスごとのキャラクタリスティックの一覧を返す・番号は 128 ビットの小文字）。
 // ネイティブの側そのものは、ここでは確かめられない（実機で本人が確かめる）
 
@@ -105,22 +104,9 @@ describe('アプリの中の navigator.bluetooth（btShim）', () => {
     const { bt } = setup([sensor(4)], { pick: () => 'uuid-4' })
     const d = await bt.requestDevice({ filters: [{ services: [SERVICE] }] })
     await d.gatt.connect()
-    await expect(d.gatt.getPrimaryService(HR)).rejects.toMatchObject({ name: 'NotFoundError' })
+    await expect(d.gatt.getPrimaryService(0xffd0)).rejects.toMatchObject({ name: 'NotFoundError' })
     const s = await d.gatt.getPrimaryService(SERVICE)
-    await expect(s.getCharacteristic(0x2a37)).rejects.toMatchObject({ name: 'NotFoundError' })
-  })
-
-  it('heart.ts の心拍計：選んでつなぎ、心拍を受ける', async () => {
-    const hrm: FakePeripheral = { id: 'uuid-hr', name: 'Charge 6', services: { [HR]: [HRM] }, values: {} }
-    const { native } = setup([hrm], { pick: () => 'uuid-hr' })
-    const h = new HeartMonitor()
-    expect(h.supported).toBe(true)
-    await h.connect()
-    expect(h.snapshot().status).toBe('connected')
-    const got: number[] = []
-    h.onReading((r) => got.push(r.bpm))
-    native.notify('uuid-hr', HR, HRM, [0x00, 142])
-    expect(got).toEqual([142])
+    await expect(s.getCharacteristic(0xffd1)).rejects.toMatchObject({ name: 'NotFoundError' })
   })
 
   it('返事のない頼みは、待つ長さで NetworkError にする', async () => {
