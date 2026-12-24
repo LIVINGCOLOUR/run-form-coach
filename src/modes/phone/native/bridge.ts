@@ -6,8 +6,9 @@ import { queueUpload } from '../../../core/upload/uploads'
 import type { LogChunk } from '../../../core/logChunks'
 import type { PhoneLog } from '../log'
 import type { Hud } from '../loop'
+import type { SensorHud } from '../../sensor/native/core'
 import type { PhoneKind, PhoneSession, PhoneWhere } from '../session'
-import { phoneLogPayload, savePhoneSession } from '../storage'
+import { loadCueSteps, loadPhoneHeight, loadPhoneWear, phoneLogPayload, savePhoneSession } from '../storage'
 import { nativeCall, nativeHooks, nativeHost, onNative } from '../../../core/appHost'
 
 // iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中で開いたときの、ウェブの画面とアプリの側のやりとり。
@@ -55,18 +56,33 @@ export interface NativeActive {
 }
 export const nativeActive = () => call<NativeActive | null>('active')
 
+// いっしょに記録するセンサー（テスト用のページ /lab/ だけ。ウェブの走る画面と同じ決め）。アプリの側の SensorEngine が、
+// ウェブの画面がつないでいるセンサーを引き継いで、腰スマホとは別の記録（同じ時計）に残す。
+// haptic：震わせるか（答えつきの記録は false）、storage：localStorage の写し（センサーの番号など）、level：胸の線のレベル
+export interface NativeAlongSensors {
+  haptic: boolean
+  storage: string
+  level: string
+}
+
 // 走る画面（PhoneLive）の中身：アプリの側で走りを始め（走っていれば、それにつなぐ）、画面の値を受け取る。止めるための関数を返す
+// onSensorHud：いっしょに記録しているセンサーの様子（つながっている数。sensor/native/core.ts の SensorHud）
 export function startNativeRun(o: {
   where: PhoneWhere
   kind?: PhoneKind
   sim?: number
+  sensors?: NativeAlongSensors | null
   onHud: (h: Hud) => void
+  onSensorHud?: (h: SensorHud) => void
   finishRef: { current: () => void }
   onDone: (sessionId?: string) => void
 }): () => void {
   let disposed = false
   const offHud = on('hud', (h) => {
     if (!disposed) o.onHud(h as Hud)
+  })
+  const offSensorHud = on('sensorHud', (h) => {
+    if (!disposed) o.onSensorHud?.(h as SensorHud)
   })
   const offDone = on('finished', (p) => {
     if (disposed) return
@@ -78,10 +94,14 @@ export function startNativeRun(o: {
       })
   })
   o.finishRef.current = () => void call('stop').catch(() => {})
-  void call('start', { where: o.where, kind: o.kind ?? null, sim: o.sim ?? null, voice: loadSettings().voice, userAgent: navigator.userAgent }).catch(() => {})
+  // heightCm：身長（入れた人だけ。体格と速さの目安との比べ。アプリの側の計算には localStorage がないので渡す。記録には入れない）
+  // wear：スマホの位置（腰の前か後ろか。同じくアプリの側には localStorage がないので渡す。記録に残すだけ）
+  // cueSteps：ピッチと腰の沈みの声のつまみの段（同じく渡す）
+  void call('start', { where: o.where, kind: o.kind ?? null, sim: o.sim ?? null, heightCm: loadPhoneHeight(), wear: loadPhoneWear(), cueSteps: loadCueSteps(), voice: loadSettings().voice, userAgent: navigator.userAgent, ...(o.sensors ? { sensors: o.sensors } : {}) }).catch(() => {})
   return () => {
     disposed = true
     offHud()
+    offSensorHud()
     offDone()
   }
 }

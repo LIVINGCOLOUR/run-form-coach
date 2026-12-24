@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { CUE, TONE } from '../../core/params'
-import { RECOVER } from '../../core/phrases'
-import { PHONE_CUE, PHONE_SAY } from './analyzer'
-import { PHONE_REF } from './params'
+import type { Values } from '../../core/engine'
+import { PHRASES, RECOVER } from '../../core/phrases'
+import { PHONE_CUE, PHONE_SAY, dutyOf, type PhoneItem, type PhoneSample } from './analyzer'
+import { PHONE_LIMITS, PHONE_REF, PHONE_SUSTAIN, cueLine, cueLines, type CueLines } from './params'
 import { PHONE_RAW_COLUMNS, PHONE_SECOND_COLUMNS, PHONE_STATES } from './log'
 import { toMeasure, toMotionLike, type MotionLike } from './sensor'
 import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from './session'
 import { estimate, type PhoneMeasure } from './signal'
-import { demoRun, simulateRun } from './simulate'
+import { demoRun, simulateRun, simulateStanding } from './simulate'
 
 // スマホ版の画面の裏側（センサーの値の直し方、1回の走り、記録の書き出し）を、模擬データで確かめる
 
@@ -148,7 +149,7 @@ describe('スマホ：1回の走りと記録', () => {
   })
 })
 
-describe('スマホ：上下動・接地（測って記録するだけ。声にするのはピッチだけ）', () => {
+describe('スマホ：接地（「腰が沈んで」と言う）と上下動（測って記録するだけ）', () => {
   const o: [number, number, number] = [90, 0, 0]
   const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: o }
   const texts = (said: { text: string }[]) => said.map((s) => s.text)
@@ -157,12 +158,14 @@ describe('スマホ：上下動・接地（測って記録するだけ。声に�
     ...simulateRun({ ...real, ...base, seconds: 240, seed: 21 }),
     ...simulateRun({ ...real, ...base, ...b, seconds: 90, seed: 22, t0: 240 }),
   ]
-  // 採点で「声が出たはずか」を見るときと同じく、接地・上下動も声にしたとして通す
+  // 採点で「声が出たはずか」を見るときと同じく、上下動も声にしたとして通す
   const ALL = [...PHONE_VOICED, ...PHONE_MEASURED]
 
-  it('アプリが声にするのはピッチだけ（接地・上下動は、腰の iPhone の記録が3本そろうまで声にしない）', () => {
-    expect(PHONE_VOICED).toEqual(['cadence'])
-    expect(PHONE_MEASURED).toEqual(['contact', 'bounce'])
+  it('アプリが声にするのはピッチと接地（上下動は測って記録するだけ）。接地の線は 12%、言葉は「腰が沈んで…」（2026-12-10 本人の決め）', () => {
+    expect(PHONE_VOICED).toEqual(['cadence', 'contact'])
+    expect(PHONE_MEASURED).toEqual(['bounce'])
+    expect(PHONE_LIMITS.contact.cue).toBe(12)
+    expect(PHONE_CUE.contact).toBe(PHRASES.phoneSink)
   })
 
   it('ピッチはそのままで弾む（上下動 +37%）と、上下動は線を越えて測れるが、声はかけない', () => {
@@ -186,21 +189,14 @@ describe('スマホ：上下動・接地（測って記録するだけ。声に�
     expect(run.coach.cues.some((c) => c.item === 'bounce')).toBe(true)
   }, 30000)
 
-  it('ピッチはそのままで接地の割合が増える（上下動が減って、着いている時間が延びる）と、接地は線を越えて測れるが、声はかけない', () => {
+  it('ピッチはそのままで接地の割合が増える（上下動が減って、着いている時間が延びる）と、アプリは「腰が沈んで…」と言う。崩れる前には言わない', () => {
     // 模擬データは、ばね・質量の形なので、同じピッチで上下動を 9cm → 7cm にすると、接地の割合が約2割増える
     const { run, said } = feedAll(after({ bounceCm: 7 }))
     const late = run.coach.samples.slice(-30)
-    expect(Math.min(...late.map((s) => s.values.contact ?? 0))).toBeGreaterThan(10)
-    expect(texts(said)).not.toContain(PHONE_CUE.contact)
-    expect(texts(said)).not.toContain(PHONE_CUE.bounce)
-    expect(texts(said)).not.toContain(PHONE_CUE.cadence)
-  }, 30000)
-
-  it('声にしたとして通すと（採点の --items all）、接地の声が出る', () => {
-    const { said } = feedAll(after({ bounceCm: 7 }), 1000, ALL)
-    const c = said.filter((s) => s.text === PHONE_CUE.contact)
+    expect(Math.min(...late.map((s) => s.values.contact ?? 0))).toBeGreaterThan(PHONE_LIMITS.contact.cue)
+    const c = said.filter((s) => s.text === PHRASES.phoneSink)
     expect(c.length).toBeGreaterThanOrEqual(1)
-    expect(c[0].t).toBeGreaterThan(1240)
+    expect(c[0].t).toBeGreaterThan(1240) // feedAll の時刻は 1000 から
     expect(texts(said)).not.toContain(PHONE_CUE.bounce)
     expect(texts(said)).not.toContain(PHONE_CUE.cadence)
   }, 30000)
@@ -210,6 +206,26 @@ describe('スマホ：上下動・接地（測って記録するだけ。声に�
     expect(texts(said)).not.toContain(PHONE_CUE.bounce)
     expect(texts(said)).not.toContain(PHONE_CUE.contact)
     expect(texts(said)).not.toContain(PHONE_CUE.cadence)
+  }, 30000)
+
+  it('ピッチが落ちている間は、接地の割合が線より増えても、アプリはピッチの声だけ（接地は判定しない）', () => {
+    // 上下動を 9cm → 7cm（同じピッチなら接地の割合が約2割増える）にし、同時にピッチも 172 → 155（約10%）に落とす
+    const data = after({ cadence: 155, bounceCm: 7 })
+    const { run, said } = feedAll(data)
+    // 判定していれば線を越える増えであること：測った接地の割合を、基準と比べる（落とした区間の後ろ60秒、4秒の窓）
+    const ref = run.analyzer.ref!.duty
+    const rises: number[] = []
+    for (let t = 270; t < 330; t += 5) {
+      const e = estimate(data.filter((m) => m.t >= t - 4 && m.t < t))
+      if (e) rises.push(((dutyOf(e) - ref) / ref) * 100)
+    }
+    expect(rises.length).toBeGreaterThan(5)
+    expect(Math.min(...rises)).toBeGreaterThan(PHONE_LIMITS.contact.cue)
+    expect(texts(said)).toContain(PHONE_CUE.cadence)
+    expect(texts(said)).not.toContain(PHONE_CUE.contact)
+    const low = run.coach.samples.filter((s) => (s.values.cadence ?? 0) > PHONE_LIMITS.cadence.cue)
+    expect(low.length).toBeGreaterThan(30)
+    expect(low.every((s) => s.values.contact === undefined)).toBe(true)
   }, 30000)
 
   it('ブレーキだけが大きく崩れても、声をかけない（前と後ろの見分けを確かめるまで）', () => {
@@ -295,6 +311,137 @@ describe('スマホ：ピッチの声とメトロノーム', () => {
     const ev = run.log.events.map((e) => e[1])
     expect(ev.filter((x) => x.startsWith('tone:on:cadence:17')).length).toBe(ons.length)
     expect(ev.filter((x) => x === 'tone:off:cadence').length).toBe(offs.length)
+  })
+})
+
+// 信号などで止まる直前の1〜2秒に、ピッチが一気に落ちて6秒の平均が線を越えることがある。1秒ごとの値が線の外に
+// PHONE_SUSTAIN 秒続いたときだけ言う（2026-12-10 本人の決め。params.ts の PHONE_SUSTAIN、sim/result-phone-cadence-stop.md）
+describe('スマホ：ピッチの声は、1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ', () => {
+  const o: [number, number, number] = [90, 0, 0]
+  const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, bounceCm: 8, brakingMs: 0.3, orientation: o }
+  // 172 で4分走って基準を作り、ピッチを cadence に seconds 秒だけ落として、172 に戻す
+  const withDip = (cadence: number, seconds: number) =>
+    feedAll([
+      ...simulateStanding({ seconds: 5, orientation: o, noise: 0.05 }),
+      ...simulateRun({ ...real, cadence: 172, seconds: 240, seed: 11, t0: 5 }),
+      ...simulateRun({ ...real, cadence, seconds, seed: 12, t0: 245 }),
+      ...simulateRun({ ...real, cadence: 172, seconds: 40, seed: 13, t0: 245 + seconds }),
+    ])
+  const cue = PHONE_LIMITS.cadence.cue
+  // ピッチを判定した秒の、1秒ごとの値（基準からの下がり %）から：線の外に続いたいちばん長い秒数（判定しなかった秒は飛ばす。しくみの
+  // sustained と同じ数え方）、線の外の最初の秒、6秒（CUE.window）の平均のいちばん大きい値
+  function shape(run: PhoneRun) {
+    const ss = run.coach.samples.filter((s) => s.values.cadence !== undefined).map((s) => ({ t: s.t, v: s.values.cadence! }))
+    let longest = 0
+    let from: number | null = null
+    for (const s of ss) {
+      from = s.v > cue ? (from ?? s.t) : null
+      if (from !== null) longest = Math.max(longest, s.t - from + 1)
+    }
+    const means = ss.map((s) => {
+      const w = ss.filter((x) => x.t > s.t - CUE.window && x.t <= s.t)
+      return w.reduce((a, x) => a + x.v, 0) / w.length
+    })
+    return { longest, firstOver: ss.find((s) => s.v > cue)?.t ?? null, maxMean: Math.max(...means) }
+  }
+
+  it.each([
+    [140, 3],
+    [130, 2],
+    [135, 2],
+  ])('ピッチが %i に %i 秒だけ落ちる（1秒ごとの値が線の外に2〜4秒）と、6秒の平均が線を越えても、声もメトロノームも出さない', (cadence, seconds) => {
+    const { run, said, tones } = withDip(cadence, seconds)
+    const s = shape(run)
+    // 待たなければ声が出る落ち込みであること（6秒の平均が線を越えた）と、線の外が PHONE_SUSTAIN 秒に届かないこと
+    expect(s.maxMean).toBeGreaterThan(cue)
+    expect(s.longest).toBeGreaterThanOrEqual(2)
+    expect(s.longest).toBeLessThan(PHONE_SUSTAIN)
+    expect(said.filter((x) => x.text === PHONE_CUE.cadence)).toEqual([])
+    expect(tones.filter((x) => x.on)).toEqual([])
+  }, 30000)
+
+  it('ピッチが落ちたままなら、線の外が PHONE_SUSTAIN 秒続いたところで1回言い、メトロノームを鳴らす', () => {
+    const { run, said, tones } = withDip(158, 20)
+    const s = shape(run)
+    expect(s.longest).toBeGreaterThanOrEqual(15)
+    expect(said.filter((x) => x.text === PHONE_CUE.cadence).length).toBe(1)
+    expect(tones.filter((x) => x.on).length).toBeGreaterThanOrEqual(1)
+    const c = run.coach.cues.filter((x) => x.item === 'cadence')
+    expect(c.length).toBeGreaterThanOrEqual(1)
+    // 線の外の最初の秒から数えて PHONE_SUSTAIN 秒目より前には言わない
+    expect(c[0].t - s.firstOver! + 1).toBeGreaterThanOrEqual(PHONE_SUSTAIN)
+  }, 30000)
+})
+
+// 接地の声も、ピッチと同じく、6秒の平均が線を越え、1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ。
+// 見る役（analyzer.ts）の1秒の値をここで決めて、アプリと同じ PhoneRun のしくみ（声にする項目・続く秒・一度に1つ）に通す
+describe('スマホ：接地の声は、1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ', () => {
+  const texts = (said: { text: string }[]) => said.map((s) => s.text)
+  function scripted(values: (sec: number) => Values<PhoneItem>, seconds = 120, lines?: CueLines) {
+    const run = new PhoneRun({ perfMs: 0, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, lines)
+    const a = run.analyzer
+    a.feed = () => {
+      a.moving = true
+    }
+    a.second = (_b, t, ctx) => {
+      const v = values(Math.round(t))
+      const sample: PhoneSample = { t, cadence: 172, bounceCm: 8, brakingMs: 0.3, score: ctx.score(v), quiet: ctx.quiet, mount: null, values: v }
+      return { sample, values: v, ready: true }
+    }
+    const said: { t: number; text: string }[] = []
+    for (let i = 0; i <= seconds * 50; i++) for (const e of run.feed({ t: i / 50, ax: 0, ay: 0, az: 9.8 })) if (e.type === 'speak') said.push({ t: i / 50, text: e.text })
+    return { run, said }
+  }
+  // 60秒から n 秒だけ、接地の値を v にする（ほかの秒は 0。ピッチはずっと 0）
+  const rise = (n: number, v: number) => scripted((s) => ({ cadence: 0, contact: s >= 60 && s < 60 + n ? v : 0 }))
+
+  it('線（12%）の外に PHONE_SUSTAIN 秒続くと、1回だけ「腰が沈んで…」と言う。5秒目より前には言わない', () => {
+    const { run, said } = rise(PHONE_SUSTAIN, 20)
+    const c = said.filter((s) => s.text === PHRASES.phoneSink)
+    expect(c.length).toBe(1)
+    expect(c[0].t).toBeGreaterThanOrEqual(60 + PHONE_SUSTAIN - 1)
+    expect(run.coach.cues.filter((x) => x.item === 'contact').length).toBe(1)
+    expect(texts(said)).not.toContain(PHONE_CUE.cadence)
+  })
+
+  it('つまみの真ん中はふつうの線、端は決めた線で、右ほど大きい', () => {
+    expect(cueLines()).toEqual({ cadence: PHONE_LIMITS.cadence.cue, contact: PHONE_LIMITS.contact.cue })
+    const all = (k: 'cadence' | 'contact') => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((x) => cueLine(k, x))
+    expect(all('cadence')).toEqual([4, 4.25, 4.5, 4.75, 5, 5.75, 6.5, 7.25, 8])
+    expect(all('contact')).toEqual([10, 10.5, 11, 11.5, 12, 12.75, 13.5, 14.25, 15])
+  })
+
+  it('腰の沈みのつまみで、声の線が変わる', () => {
+    const speaks = (v: number, step: number) => scripted((s) => ({ cadence: 0, contact: s >= 60 && s < 90 ? v : 0 }), 120, cueLines({ contact: step })).said.some((x) => x.text === PHRASES.phoneSink)
+    expect([9.5, 10.2, 11, 13, 16].map((v) => speaks(v, -4))).toEqual([false, true, true, true, true])
+    expect([11, 13, 16].map((v) => speaks(v, 0))).toEqual([false, true, true])
+    expect([11, 13, 16].map((v) => speaks(v, 4))).toEqual([false, false, true])
+  })
+
+  it('ピッチのつまみで、声の線が変わる。腰の沈みを判定するかの線（5%）は変わらない', () => {
+    const speaks = (v: number, step: number) => scripted((s) => ({ cadence: s >= 60 && s < 90 ? v : 0 }), 120, cueLines({ cadence: step })).said.some((x) => x.text === PHONE_CUE.cadence)
+    expect([3.8, 4.4, 6, 9].map((v) => speaks(v, -4))).toEqual([false, true, true, true])
+    expect([4.4, 6, 9].map((v) => speaks(v, 0))).toEqual([false, true, true])
+    expect([4.4, 6, 9].map((v) => speaks(v, 4))).toEqual([false, false, true])
+    // 本物の計算で：4分ふつうに走ったあと、ピッチだけ約 6.4% 下げる。線を 8% にして声が出なくても、その間は接地を判定しない
+    const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: [90, 0, 0] as [number, number, number], bounceCm: 8, brakingMs: 0.3 }
+    const data = [...simulateRun({ ...real, cadence: 172, seconds: 240, seed: 41 }), ...simulateRun({ ...real, cadence: 161, seconds: 60, seed: 42, t0: 240 })]
+    const contactSecs = (step: number) => {
+      const run = new PhoneRun({ perfMs: 0, epochMs: 0 }, { userAgent: 'test', intervalMs: 20 }, 'treadmill', undefined, undefined, cueLines({ cadence: step }))
+      for (const m of data) run.feed(m)
+      const late = run.coach.samples.filter((s) => s.t > 250 && s.values.cadence !== undefined)
+      expect(late.length).toBeGreaterThan(30)
+      expect(Math.min(...late.map((s) => s.values.cadence!))).toBeGreaterThan(5)
+      return late.filter((s) => s.values.contact !== undefined).length
+    }
+    expect([-4, 0, 4].map(contactSecs)).toEqual([0, 0, 0])
+  }, 60000)
+
+  it('線の外が4秒だけなら、6秒の平均が線を大きく越えても言わない', () => {
+    const { run, said } = rise(4, 40)
+    expect((40 * 4) / CUE.window).toBeGreaterThan(PHONE_LIMITS.contact.cue)
+    expect(said.filter((s) => s.text === PHRASES.phoneSink)).toEqual([])
+    expect(run.coach.cues.some((x) => x.item === 'contact')).toBe(false)
   })
 })
 

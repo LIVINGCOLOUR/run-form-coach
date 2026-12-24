@@ -4,8 +4,9 @@ import { PHRASES, phraseId } from '../../../core/phrases'
 import { LAB_TIME, labPlan } from '../drill'
 import { PHONE_LOG_PATHS, type PhoneLog } from '../log'
 import { PhoneLoop } from '../loop'
+import { cueLine, cueLines, type CueKnob } from '../params'
 import { PhoneRun } from '../session'
-import { demoRun } from '../simulate'
+import { demoRun, simulateRun } from '../simulate'
 import { NativeRun, replayOf, type NativeSpeak, type NativeTone } from './core'
 
 // iPhone アプリの中の計算（JavaScriptCore で動かす native/core.ts）を、模擬データで確かめる。
@@ -125,6 +126,39 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     expect(LAB_TIME.base).toBeGreaterThan(0)
   })
 
+  it('いっしょに記録するセンサー（/lab/）：sensor:log を書き、区間の印をもれなく同じ時刻で返し、結果に記録の id を入れる', () => {
+    const sim = 20
+    const kind = { kind: 'drill', drill: { version: 'lab', extra: false, order: 'head' } } as const
+    const nr = new NativeRun({ where: 'outdoor', kind, sim, up: UP0, epochMs: EPOCH, userAgent: 'test', sensorLogId: 'sensor-log-1' })
+    const marks: [number, string][] = []
+    // 頭の並びの、最初の崩しの区間の途中まで走って、長押しで終える
+    const plan = labPlan(undefined, 'head')
+    const second = plan.phases.filter((p) => p.kind === 'run')[1]
+    for (let k = 1; k * 0.25 * sim <= second.start + 10; k++) marks.push(...nr.step(UP0 + k * 0.25, host).marks)
+    const f = nr.finish(UP0 + (second.start + 10) / sim)
+    marks.push(...f.marks)
+    // 記録の events のうち、区間の印（protocol:…）と記録の種類（kind:drill:…）が、ちょうど1回ずつ・同じ時刻で写る（ウェブの markCopier と同じ）
+    const want = f.meta.events.filter(([, e]) => /^(protocol:|kind:drill:)/.test(e))
+    expect(want.length).toBeGreaterThan(4)
+    expect(marks).toEqual(want)
+    expect(marks.some(([, e]) => e === 'kind:drill:lab:head')).toBe(true)
+    // 終えたときの印（途中でやめた区間）も入る
+    expect(f.marks.length).toBeGreaterThan(0)
+    expect(f.meta.events).toContainEqual([UP0, 'sensor:log sensor-log-1'])
+    expect(f.session!.sensorLogId).toBe('sensor-log-1')
+  })
+
+  it('いっしょに記録するセンサーがないときは、印を返さず、結果にも入れない', () => {
+    const sim = 20
+    const nr = new NativeRun({ where: 'treadmill', kind: { kind: 'drill', drill: { version: 'lab', extra: false } }, sim, up: UP0, epochMs: EPOCH, userAgent: 'test' })
+    let n = 0
+    for (let k = 1; k * 0.25 * sim <= 120; k++) n += nr.step(UP0 + k * 0.25, host).marks.length
+    const f = nr.finish(UP0 + 120 / sim)
+    expect(n + f.marks.length).toBe(0)
+    expect(f.session?.sensorLogId).toBeUndefined()
+    expect(f.meta.events.some(([, e]) => e.startsWith('sensor:log'))).toBe(false)
+  })
+
   it('書けなかったかたまりは戻し、次にもう一度出す', () => {
     const sim = 10
     const nr = new NativeRun({ where: 'treadmill', sim, up: UP0, epochMs: EPOCH, userAgent: 'test' })
@@ -146,6 +180,13 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     expect(nr.run.log.events.some(([, e]) => e === PHRASES.testStart)).toBe(true)
   })
 
+  it('身長（体格と速さの目安との比べ）は、始める値から走りに渡し、記録には入れない。なければ null', () => {
+    const nr = new NativeRun({ where: 'outdoor', up: UP0, epochMs: EPOCH, userAgent: 'test', heightCm: 168 })
+    expect(nr.run.heightCm).toBe(168)
+    expect(JSON.stringify(nr.run.log)).not.toMatch(/height|168/i)
+    expect(new NativeRun({ where: 'outdoor', up: UP0, epochMs: EPOCH, userAgent: 'test' }).run.heightCm).toBeNull()
+  })
+
   it('記録した書き出しから、生の値を流し直す形にする（印のない前のウェブの記録は、並びと iOS の符号をそろえる。axes.ts）', () => {
     const columns = ['t', 'wallMs', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'state']
     const rows = [[10, 0, 1, 2, 3, 0.1, 0.2, 0.3, 0], [10.01, 0, 1, 2, 3, null, null, null, 0]]
@@ -161,4 +202,38 @@ describe('iPhone アプリの中の計算（native/core.ts）', () => {
     const nat = replayOf(JSON.stringify({ log: { columns, rows, device: { userAgent: 'Mozilla/5.0 (iPhone) RunFormCoachApp/0.1' } } }))
     expect(nat[0]).toEqual({ t: 0, ax: 1, ay: 2, az: 3, gx: 0.1, gy: 0.2, gz: 0.3 })
   })
+  // 4分ふつうに走って基準を作り、そのあと同じピッチで上下動を 9cm → 7cm（接地の割合が約2割増える）にして90秒。
+  // ウェブの PhoneRun なら「腰が沈んで…」と言う走り（session.test.ts の接地の声）を、アプリの計算に値として流す
+  const sinkRun = (cueSteps?: Partial<Record<CueKnob, number>>) => {
+    const real = { noise: 0.5, jitter: 0.02, rollDeg: 4, yawDeg: 6, impact: 20, orientation: [90, 0, 0] as [number, number, number], cadence: 172, brakingMs: 0.3 }
+    const data = [...simulateRun({ ...real, bounceCm: 9, seconds: 240, seed: 21 }), ...simulateRun({ ...real, bounceCm: 7, seconds: 90, seed: 22, t0: 240 })]
+    const nr = new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', ...(cueSteps ? { cueSteps } : {}) })
+    const said: string[] = []
+    let i = 0
+    for (let k = 1; i < data.length; k++) {
+      const until = k * 0.25
+      const flat: number[] = []
+      for (; i < data.length && data[i].t < until; i++) {
+        const d = data[i]
+        flat.push(UP0 + d.t, d.ax, d.ay, d.az, d.gx ?? 0, d.gy ?? 0, d.gz ?? 0)
+      }
+      nr.feed(flat)
+      said.push(...nr.step(UP0 + until, host).speak.map((x) => x.text))
+    }
+    return { nr, said }
+  }
+
+  it('声のつまみの段（cueSteps）が計算に届き、使った線が記録に残る。渡さない・知らない値はふつう', () => {
+    const plain = sinkRun()
+    expect(plain.said).toContain(PHRASES.phoneSink)
+    expect(plain.nr.run.log.cueLines).toEqual(cueLines())
+    const start = (cueSteps: Partial<Record<CueKnob, number>>) => new NativeRun({ where: 'treadmill', up: UP0, epochMs: EPOCH, userAgent: 'test', cueSteps }).run
+    for (const v of [-4, -1, 3]) {
+      const run = start({ cadence: v, contact: -v })
+      const want = { cadence: cueLine('cadence', v), contact: cueLine('contact', -v) }
+      expect(run.log.cueLines).toEqual(want)
+      for (const k of ['cadence', 'contact'] as const) expect(run.analyzer.items.find((x) => x.key === k)!.limits.cue).toBe(want[k])
+    }
+    expect(start({ cadence: 99, contact: 0.5 }).log.cueLines).toEqual(cueLines())
+  }, 60000)
 })

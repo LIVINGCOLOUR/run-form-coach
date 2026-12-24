@@ -128,6 +128,82 @@ a {
   font-weight: 700;
 }
 
+/* 声をかける線のつまみ（腰スマホの設定。CueSetting.tsx）。段は9つ、目盛りはつまみの止まる所に合わせる（つまみの幅 28px の半分だけ内側） */
+.cue-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  touch-action: pan-y;
+}
+.cue-slider::-webkit-slider-runnable-track {
+  height: 28px;
+  border-radius: 14px;
+  border: 0;
+  background:
+    radial-gradient(circle at center, var(--muted) 0 3.5px, transparent 4px) center / 100% 100% no-repeat,
+    radial-gradient(circle at center, #4a535d 0 2px, transparent 2.5px) center / calc((100% - 28px) / 8) 100% repeat-x,
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.cue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cue-slider::-moz-range-track {
+  height: 28px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cue-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cue-slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+.cue-ends {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font-size: 12px;
+}
+.cue-ends span:last-child {
+  text-align: right;
+}
+.cue-off {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.cue-off button {
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .share-bar {
   display: flex;
   height: 10px;
@@ -346,11 +422,72 @@ a {
   border-color: var(--accent);
 }
 
+/* ホームの腰スマホの説明の下の1行「なぜ、この2つ？」（src/why/ の画面を開く） */
+.why-open {
+  display: block;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* 結果の画面で、説明をたたんでおく欄（くわしく） */
 details.more summary {
   font-size: 12px;
   color: var(--muted);
   cursor: pointer;
+}
+
+/* ホームの設定の欄（腰スマホの基準値・身長など）。初めの値のままで走れるので、ふだんは閉じておく。押せると分かるように、行の形にする */
+details.settings {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--stage);
+}
+details.settings > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+details.settings > summary::-webkit-details-marker {
+  display: none;
+}
+details.settings > summary .hint {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+details.settings > summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.15s;
+}
+details.settings[open] > summary::after {
+  transform: rotate(-135deg) translate(-2px, -2px);
+}
+details.settings > .settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 14px 16px;
 }
 
 /* 日常では使わないもの（開発用）を閉じておく欄 */

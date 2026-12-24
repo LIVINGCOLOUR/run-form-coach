@@ -10,7 +10,8 @@ import { Posture } from './modes/camera/screens/Posture'
 import { Slow } from './modes/camera/screens/Slow'
 import { PhoneLive } from './modes/phone/screens/PhoneLive'
 import { PhoneResult } from './modes/phone/screens/PhoneResult'
-import { deletePhoneLog, loadPhoneLogStamps, loadPhoneSessions, phoneLogPayload } from './modes/phone/storage'
+import { deletePhoneLog, loadPhoneLogStamps, loadPhoneSessions, phoneEffortPayload, phoneLogPayload } from './modes/phone/storage'
+import { EFFORT_UPLOAD } from './modes/phone/effort'
 import { deleteSensorLog, loadSensorLogStamps, sensorLogPayload } from './modes/sensor/runLog'
 import { SensorLive } from './modes/sensor/screens/SensorLive'
 import { SensorResult } from './modes/sensor/screens/SensorResult'
@@ -20,6 +21,8 @@ import { registerUploadSource, startUploads } from './core/upload/uploads'
 import type { PhoneKind, PhoneSession, PhoneWhere } from './modes/phone/session'
 import type { LocationPermission } from './modes/phone/sensor'
 import { importNativeRuns, nativeActive, nativeHost } from './modes/phone/native/bridge'
+import { isStoreApp } from './core/appShape'
+import { Why } from './why/Why'
 
 export type Screen = { name: 'home' } | { name: 'live'; video?: File } | { name: 'result'; id: string } | { name: 'posture'; id: string } | { name: 'slow'; video: File }
   // スマホ版（腰）。where：外（GPS の速さで判定を止める）かトレッドミル（実機テスト。速さは一定とみなす）。
@@ -29,11 +32,14 @@ export type Screen = { name: 'home' } | { name: 'live'; video?: File } | { name:
   // センサーラン（カメラなし・腰にスマホなし。センサーだけで外を走る）。結果は記録の id で開く
   | { name: 'sensorRun' }
   | { name: 'sensorResult'; logId: string }
+  // 腰スマホが足の回転と腰の沈みから直す理由（src/why/）。ホームの「なぜ、この2つ？」から開く
+  | { name: 'why' }
 
 // 走った記録を Mac へ送るしくみ（テスト期間用。鍵を入れていない端末も、テスト期間の既定の鍵で送る）。
 // どの入り口の記録をどう取り出すかと、端末に残っている記録の一覧（開いたときに、まだ送っていないものを入れる）
 // remove：端末に残す数（uploads.ts の KEEP_RUNS）を超えて、送れた記録を消すとき
 registerUploadSource('phone', (id) => phoneLogPayload(id), loadPhoneLogStamps, deletePhoneLog)
+registerUploadSource(EFFORT_UPLOAD, phoneEffortPayload)
 registerUploadSource('camera', (id) => cameraLogPayload(id), () => loadLogStamps(), (id) => deleteLog(CAMERA_LOGS, id))
 registerUploadSource('sensor', (id) => sensorLogPayload(id), loadSensorLogStamps, deleteSensorLog)
 
@@ -113,12 +119,14 @@ export default function App() {
       )
     case 'phoneResult': {
       const s = phoneSessions.find((x) => x.id === screen.id)
-      return s ? <PhoneResult session={s} sessions={phoneSessions} onHome={() => setScreen({ name: 'home' })} /> : home()
+      return s ? <PhoneResult session={s} sessions={phoneSessions} onHome={() => setScreen({ name: 'home' })} onSaved={() => void reload()} /> : home()
     }
     case 'sensorRun':
       return <SensorLive onDone={(logId) => setScreen(logId ? { name: 'sensorResult', logId } : { name: 'home' })} />
     case 'sensorResult':
       return <SensorResult logId={screen.logId} onHome={() => setScreen({ name: 'home' })} />
+    case 'why':
+      return <Why place={isStoreApp() ? 'store' : 'web'} onHome={() => setScreen({ name: 'home' })} />
     case 'slow':
       return <Slow video={screen.video} go={setScreen} />
     case 'posture': {

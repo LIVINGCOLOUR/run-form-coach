@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { asymPct, sideMeans, sideSplit, sideSteps, type SideStep } from './side'
+import { asymPct, sideMeans, sideSplit, sideSteps, sideTendency, type SideSecond, type SideStep } from './side'
+import { SIDE_RESULT } from './params'
 import { G, contactRatioFor, simulateRun, simulateRunWithSteps, type RunSpec } from './simulate'
 import type { PhoneMeasure, Vec3 } from './signal'
 import { PhoneRun } from './session'
@@ -120,5 +121,75 @@ describe('左右の差（side.ts、記録だけ）', () => {
     // 右の1歩が長い走り：1秒ごとの値をまとめると、右の1歩の時間が長く出る
     const m = (k: string) => ok.reduce((a, row) => a + (row[col(k)] as number), 0) / ok.length
     expect(m('stepR')).toBeGreaterThan(m('stepL'))
+  })
+})
+
+// 走ったあとの左右の接地の傾き（sideTendency。結果の画面に向きだけを出す）。数字は params.ts の SIDE_RESULT
+// mins 分ぶんの1秒ごとの値を作る。pct(分) がその分の左右差の指数のおよその値（右を 100ms として、左を 100 × (1 + pct ÷ 100) に近い値にする）
+function secsOf(pcts: number[], o: { agree?: number; every?: number } = {}): SideSecond[] {
+  const out: SideSecond[] = []
+  pcts.forEach((p, k) => {
+    for (let i = 0; i < 60; i += o.every ?? 1) {
+      // 左右差の指数 p ＝ (左 − 右) ÷ 平均 × 100 になる左右
+      const l = (100 * (200 + p)) / (200 - p)
+      out.push({ t: k * 60 + i, agree: o.agree ?? 1, effL: l, effR: 100 })
+    }
+  })
+  return out
+}
+
+describe('走ったあとの左右の接地の傾き（sideTendency）', () => {
+  it('どの分も左が長ければ、左', () => {
+    const r = sideTendency(secsOf([14, 16, 12, 18, 15, 13]))
+    expect(r?.side).toBe('L')
+    expect(r?.windows).toBe(6)
+    expect(r?.share).toBe(1)
+    expect(r?.medianPct).toBeCloseTo(14.5, 5)
+  })
+
+  it('どの分も右が長ければ、右', () => {
+    expect(sideTendency(secsOf([-14, -16, -12, -18, -15]))?.side).toBe('R')
+  })
+
+  it('走りの中で向きが入れかわれば、向きを言わない（真ん中が線を越えていても）', () => {
+    // 6分のうち2分が右：同じ向きは 4/6 ＝ 67% で、SIDE_RESULT.minShare（80%）に届かない。真ん中は +14%
+    const r = sideTendency(secsOf([14, 16, -12, 18, -15, 13]))
+    expect(r).not.toBeNull()
+    expect(r!.medianPct).toBeGreaterThan(SIDE_RESULT.minPct)
+    expect(r!.share).toBeCloseTo(4 / 6, 5)
+    expect(r!.side).toBeNull()
+  })
+
+  it('使える分が足りなければ出さない（短い走り・値がそろわない分・見分けがあやしい秒）', () => {
+    expect(sideTendency(secsOf([14, 16, 12, 18]))).toBeNull()
+    // 6分あっても、1分の中の値が SIDE_RESULT.minSec 秒より少ない分は使わない
+    expect(sideTendency(secsOf([14, 16, 12, 18, 15, 13], { every: 3 }))).toBeNull()
+    // 左右の見分けが SIDE.minAgree より低い秒は使わない
+    expect(sideTendency(secsOf([14, 16, 12, 18, 15, 13], { agree: 0.7 }))).toBeNull()
+    expect(sideTendency([])).toBeNull()
+  })
+
+  it('向きはそろっていても、左右差が小さければ向きを言わない', () => {
+    const r = sideTendency(secsOf([6, 7, 5, 8, 6, 7]))
+    expect(r).not.toBeNull()
+    expect(r!.share).toBe(1)
+    expect(r!.side).toBeNull()
+  })
+
+  it('走りの結果（PhoneSession）に入る', { timeout: 60000 }, () => {
+    // 模擬データで6分走ると時間がかかるので、分ける長さを8秒に縮めて通す（あとで戻す）
+    const keep = { ...SIDE_RESULT }
+    Object.assign(SIDE_RESULT, { window: 8, minSec: 4 })
+    try {
+      const r = new PhoneRun({ perfMs: 0, epochMs: 1_760_000_000_000 }, { userAgent: 'test', intervalMs: 16.7 }, 'treadmill')
+      // contactAsym 正：右の接地が長い
+      for (const m of simulateRun({ ...CLEAN, cadence: 172, seconds: 72, seed: 19, contactAsym: 0.3 })) r.feed(m)
+      const s = r.finish().session!
+      expect(s.side).toBeTruthy()
+      expect(s.side!.windows).toBeGreaterThanOrEqual(SIDE_RESULT.minWindows)
+      expect(s.side!.side).toBe('R')
+    } finally {
+      Object.assign(SIDE_RESULT, keep)
+    }
   })
 })

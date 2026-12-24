@@ -1,5 +1,5 @@
-// センサーと心拍計に、ネイティブの CoreBluetooth でつなぐ（アプリの中のウェブの画面にも JavaScriptCore にも Web Bluetooth がないため）。
-// JS の側は navigator.bluetooth の代わり（src/modes/sensor/native/btShim.ts）で、ble.ts・heart.ts はそのまま動く。
+// センサーに、ネイティブの CoreBluetooth でつなぐ（アプリの中のウェブの画面にも JavaScriptCore にも Web Bluetooth がないため）。
+// JS の側は navigator.bluetooth の代わり（src/modes/sensor/native/btShim.ts）で、ble.ts はそのまま動く。
 //
 //   ・頼み（JS → ここ）：{ op, callId, … }。op は request（選ぶ画面）・getDevices・connect・disconnect・read・write・notify
 //   ・返す（ここ → JS）：{ ev: 'reply', callId, ok, value | error: { name, message } }、通知 { ev: 'value', id, svc, chr, data }、

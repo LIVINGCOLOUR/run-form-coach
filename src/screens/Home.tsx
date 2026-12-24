@@ -16,12 +16,17 @@ import { ShareBar } from '../ui/ShareBar'
 import type { PhoneSession } from '../modes/phone/session'
 import { requestMotionPermission } from '../modes/phone/sensor'
 import { startPhone } from '../modes/phone/screens/startPhone'
-import { appInfo, nativeHost } from '../modes/phone/native/bridge'
+import { HeightSetting } from '../modes/phone/screens/HeightSetting'
+import { CueSetting } from '../modes/phone/screens/CueSetting'
+import { WearSetting } from '../modes/phone/screens/WearSetting'
+import { nativeHost } from '../modes/phone/native/bridge'
+import { appShape } from '../core/appShape'
+import { homeParts, NATIVE_WAIST_NOTE, STORE_WAIST_NOTE, WAIST_NOTE, type RunMode } from './homeParts'
 import { flushUploads } from '../core/upload/uploads'
 import { UploadPanel } from '../ui/Upload'
 import { ContactLink } from '../ui/Contact'
+import { PrivacyLink } from '../ui/Privacy'
 import { SensorPanel } from '../modes/sensor/SensorPanel'
-import { HeartPanel } from '../modes/sensor/HeartPanel'
 import { sensors } from '../modes/sensor/ble'
 import { SENSOR_RUN_NAME } from '../modes/sensor/name'
 import { requestWakeLock as keepScreenOn } from '../core/wake'
@@ -38,10 +43,9 @@ const show = (item: ItemKey, x: number) => (item === 'landing' ? pct0(x) : `${fm
 // テスト用のページ /lab/（LabHome.tsx）に分けた（本人の決め 2026-11-17）
 
 // 走り方（入り口）。ホームのいちばん上で選び、画面の下の「はじめる」1つで始める。選んだものは端末に覚えておく
-type RunMode = 'treadmill' | 'waist' | 'sensor'
 const MODE_KEY = 'rfc.runMode'
 const MODES: { key: RunMode; label: string; note: string }[] = [
-  { key: 'waist', label: '腰スマホ', note: 'スマホを腰のベルトに付けて外を走り、ピッチが落ちたら声で知らせます。画面はつけたままにします。センサーをつなげば、いっしょに使います（振動だけ）' },
+  { key: 'waist', label: '腰スマホ', note: WAIST_NOTE },
   { key: 'treadmill', label: 'トレッドミル', note: '横に置いたカメラで全身を見て、声で知らせます。センサーをつなげば、いっしょに使います' },
   {
     key: 'sensor',
@@ -70,16 +74,16 @@ const saveMode = (m: RunMode) => {
 const NATIVE_NOTE: Partial<Record<RunMode, string>> = {
   sensor:
     'センサーだけで外を走ります（マラソンにも）。スマホは腰のポーチに入れ、画面は消してかまいません。崩れたら、その場所が震えます。始めたら、声の案内に従って2つの立ち方で3秒ずつ止まってください',
-  waist: 'スマホを腰のベルトかウエストポーチに付けて外を走り、ピッチが落ちたら声で知らせます。走り始めたら画面を消して、ポーチに入れてかまいません（アプリでは、腰スマホの走りにセンサーはまだ使いません。センサーはセンサーランで）',
+  waist: NATIVE_WAIST_NOTE,
 }
 
 export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const native = !!nativeHost()
-  // アプリの中では、センサーにつなぐ口（ネイティブの Bluetooth。sensor/native/）があるときだけ、センサーランとセンサーの枠を出す
-  const sensorOk = !native || sensors.supported
-  const modes = sensorOk ? MODES : MODES.filter((m) => m.key !== 'sensor')
+  // 出す走り方と枠は、アプリの形で決める（homeParts.ts。App Store に出すアプリは腰スマホだけ）
+  const parts = homeParts(appShape(), sensors.supported)
+  const modes = MODES.filter((m) => parts.modes.includes(m.key))
   const [mode, setMode] = useState<RunMode>(() => {
     const m = loadMode()
     return modes.some((x) => x.key === m) ? m : 'waist'
@@ -150,6 +154,13 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
   const delta = last && prev ? Math.round((last.share.good - prev.share.good) * 100) : null
   const sensorBlocked = mode === 'sensor' && sensorsOn === 0
 
+  // 腰スマホの説明の下の1行：足の回転と腰の沈みから直す理由（src/why/）を開く。くわしい話はそちらに置き、ホームには文を足さない（2026-12-24 本人の頼み）
+  const why = mode === 'waist' && (
+    <button className="why-open" onClick={() => go({ name: 'why' })}>
+      なぜ、この2つ？ ›
+    </button>
+  )
+
   // 並び（2026-11-19 本人の決め：紹介動画を見て、基本の使い方は分かっている人が使う前提）：
   //   いちばん上で走り方を選び、その下には、選んだ走り方に関わるものだけを出す
   //   （走り姿・今日の意識・前回の良い姿勢はカメラ版のもの。レベルはカメラ版とセンサー〔センサーランと、いっしょにつないだとき〕で使う）。
@@ -167,18 +178,27 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: `repeat(${modes.length}, 1fr)` }}>
-          {modes.map((m) => (
-            <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
-              {m.label}
-            </button>
-          ))}
+      {parts.picker ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="seg" role="group" aria-label="走り方" style={{ gridTemplateColumns: `repeat(${modes.length}, 1fr)` }}>
+            {modes.map((m) => (
+              <button key={m.key} aria-pressed={mode === m.key} onClick={() => chooseMode(m.key)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
+            {(native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
+          </div>
+          {why}
         </div>
-        <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-          {(native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
+      ) : (
+        // 走り方が1つ（出すアプリ）：名前は出さず、何をするアプリかを1文で、ふつうの大きさの字で言う
+        <div style={{ fontSize: 15, lineHeight: 1.7 }}>
+          {parts.storeNote ? STORE_WAIST_NOTE : modes[0].label}
+          {why}
         </div>
-      </div>
+      )}
 
       {/* 腰スマホのときも走り姿を出す（見本だけ。前回の走りと今日の意識はカメラ版の値なので出さない） */}
       {(mode === 'treadmill' || mode === 'waist') && (
@@ -294,6 +314,22 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         </button>
       )}
 
+      {/* 腰スマホの設定：ピッチと腰の沈みの声を、どのくらい崩れたらかけるか、スマホの位置（腰の前か後ろか。記録に残す）と、身長（任意。体格と速さの目安との比べ）。
+          どれも初めの値のままで走れるので、ふだんは閉じておく（最初の画面は「はじめる」だけにする。2026-12-21 本人の指摘：説明が多い） */}
+      {mode === 'waist' && (
+        <details className="settings">
+          <summary>
+            <span>設定</span>
+            <span className="hint">{parts.wear ? '声をかける基準・スマホの位置・身長' : '声をかける基準・身長'}</span>
+          </summary>
+          <div className="settings-body">
+            <CueSetting />
+            {parts.wear && <WearSetting />}
+            <HeightSetting />
+          </div>
+        </details>
+      )}
+
       {VOICE_ORDER.length > 1 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 13 }} className="muted">声（押すと試しに話します）</div>
@@ -353,24 +389,28 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-        {sensorOk && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
-        {/* 心拍計（センサーランだけ。記録するだけ） */}
-        {mode === 'sensor' && <HeartPanel />}
+        {parts.sensors && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
         <div style={{ fontSize: 12 }} className="muted">
           {mode === 'treadmill' && <>走る前に、2つの立ち方で基準を取ります{' · '}</>}
-          <a href="/theory/" style={{ color: 'var(--muted)', fontSize: 12 }}>
-            フォームの見方
-          </a>
-          {/* テスト用のページ：ウェブでは URL で開く（ホームには出さない）。アプリには URL の欄がないので、開発用に作ったアプリ（build.sh）だけここに出す。
-              App Store に出すアプリには出さない（テストの機能をふつうのアプリに出さない決まり。WebHost.swift の RFCShowLab） */}
-          {native && appInfo()?.lab && (
+          {parts.theoryLink && (
             <>
+              <a href="/theory/" style={{ color: 'var(--muted)', fontSize: 12 }}>
+                フォームの見方
+              </a>
               {' · '}
+            </>
+          )}
+          {/* テスト用のページ：ウェブでは URL で開く（ホームには出さない）。アプリには URL の欄がないので、開発用に作ったアプリ（build.sh）だけここに出す。
+              App Store に出すアプリには出さない（テストの機能をふつうのアプリに出さない決まり。WebHost.swift の RFCShowLab。homeParts.ts） */}
+          {parts.labLink && (
+            <>
               <a href="/lab/" style={{ color: 'var(--muted)', fontSize: 12 }}>
                 テスト用のページ
               </a>
+              {' · '}
             </>
           )}
+          <PrivacyLink />
         </div>
         <UploadPanel />
         <ContactLink />

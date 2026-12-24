@@ -3,7 +3,9 @@
 //   前後の軸と符号：ふつうに走っている間の加速度から決める（腰スマホのモードの src/modes/phone/signal.ts の forwardAndAp と同じ考え）。
 //     水平面の中で、1歩ごとの揺れ（ピッチの周波数とその倍）がいちばん強い向きが前後。着地の直後（上下の加速度が増えている間）に負になる側が前。
 //     別の材料（2つの立ち方の b → a・物を拾ったとき・角速度の軸・立つ → 走り出し・体ごと曲げた場面）で確かめる
-//   スマホの角速度は、記録の3つの値の並びがアプリの読み方と違っていた（gyroMapping：重力の向きの回り方 dĝ/dt = −ω × ĝ に合う並びを探す）。腰の V3 は、並びを直した角速度で見る
+//   スマホの値は、src/modes/phone/axes.ts でいまの決まり（端末の x・y・z 軸まわりの角速度、加速度は W3C の向き）にそろえて読む（no-chest-lib.ts の loadSensorRun）。
+//   前の読みのアプリ（2026-12-07 より前）の記録は角速度の並びが違っていて、この確かめで見つけた（gyroMapping：重力の向きの回り方 dĝ/dt = −ω × ĝ に合う並びを探す）。
+//   いまは、そろえた値でも「読んだまま」の並びがいちばん合うかを確かめとして残し、前の読みの並びでの値も並べる
 //   腰の生の値（加速度・角速度）があるのは 11-09（A7）だけ。ほかの記録（A4・A5・A6・N3）は1秒ごとのならした重力の向きしかないので、
 //     ① 頭 − 腰の変わりの大きさを上（頭 + 腰）と下（|頭 − 腰|）からはさむ（計画どおり）
 //     ② A7 で決めた軸を、スマホの入れ方が毎回同じという仮定で当てはめる（計画になかった。走っている間の重力の向きが SAME_PLACE 度以内のときだけ）
@@ -16,6 +18,7 @@ import { it as itAll } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { estimate, type PhoneMeasure } from '../src/modes/phone/signal'
+import { currentPhoneLog } from '../src/modes/phone/axes'
 import { DIR, MAC_DIR, angle, auc, csvSections, ctxOf, drillSections, f1, fin, loadCameraRun, loadMacRecord, loadSensorRun, med, normalSpans, nullWins, pc, quant, readLog, replay, secRows, valsOf, winOf } from './no-chest-lib'
 import type { Kind, Replayed, Run, Section, Smp, V3, Win } from './no-chest-lib'
 
@@ -355,8 +358,10 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
   const waistRawSmp: Smp[] = a7.waistRaw.map((w) => ({ tt: w.t, a: w.a, g: w.w }))
   const waistMap = gyroMapping(waistRawSmp)
   const waistSmp = waistMap ? applyMap(waistRawSmp, waistMap) : waistRawSmp
-  const waistAxRaw = sagittalAxis(waistRawSmp, axisSpans(a7)) // 記録の並びのままの角速度
-  const waistAx = sagittalAxis(waistSmp, axisSpans(a7)) // 並びを直した角速度
+  // 前の読み（2026-12-07 より前のアプリ）の並びの角速度：記録の gx・gy・gz が本当の y・z・x 軸まわりだった（axes.ts）。いまの値 (x, y, z) から作り直す
+  const oldOrder = (xs: Smp[]): Smp[] => xs.map((s) => ({ tt: s.tt, a: s.a, g: [s.g[1], s.g[2], s.g[0]] as V3 }))
+  const waistAxOld = sagittalAxis(oldOrder(waistRawSmp), axisSpans(a7)) // 前の読みの並びの角速度
+  const waistAx = sagittalAxis(waistSmp, axisSpans(a7)) // いちばん合う並びを当てた角速度（いまの決まりで読めば、読んだままと同じはず）
 
   p('# 「頭 − 腰」で、上半身の崩れを1つの項目として見られるか（sim/no-chest-headwaist.sim.ts が書き出す。手で直さない）')
   p()
@@ -375,7 +380,7 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
   p()
   p('止まっている・ゆっくり動かしている間は、重力の向きの変わり方と角速度が dĝ/dt = −ω × ĝ で結ばれる。記録の角速度の3つの値の並びと符号 48 通りのうち、いちばん合うものを探した。')
   p()
-  p('| 記録 | 機器 | 使った点 | 記録の並びのまま（x, y, z）の合い方 | いちばん合う並び（本当の x, y, z ＝ 記録の…） | その合い方 | 2番目に合う並びの合い方 |')
+  p('| 記録 | 機器 | 使った点 | 読んだままの並び（x, y, z）の合い方 | いちばん合う並び（本当の x, y, z ＝ 読んだ値の…） | その合い方 | 2番目に合う並びの合い方 |')
   p('|---|---|---|---|---|---|---|')
   const mapRow = (label: string, dev: string, m: GyroMap | null) => p(`| ${label} | ${dev} | ${m ? m.n : '—'} | ${m ? f1(m.identity, 2) : '—'} | ${m ? mapText(m) : '—'} | ${m ? f1(m.corr, 2) : '—'} | ${m ? f1(m.second, 2) : '—'} |`)
   mapRow('A7 の腰のスマホ', 'iPhone（Bluefy。ウェブの DeviceMotion）', waistMap)
@@ -384,16 +389,25 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
   const w1Map = w1Smp.length ? gyroMapping(w1Smp) : null
   if (w1) mapRow('11-14 の腰のスマホ', 'iPhone（Bluefy。センサーランの記録の生の値）', w1Map)
   const hwFile = join(DIR, 'rfc-phone-20261019-1525_phone-log-1792391117821.json')
+  let hwMap: GyroMap | null = null
   if (existsSync(hwFile)) {
-    const ph = (JSON.parse(readFileSync(hwFile, 'utf8')) as { log: { columns: string[]; rows: number[][] } }).log
+    // いまの決まりにそろえて読む（axes.ts の currentPhoneLog。この記録は Android の Chrome の前の読みなので、角速度の並びを直す）
+    const ph = currentPhoneLog((JSON.parse(readFileSync(hwFile, 'utf8')) as { log: { columns: string[]; rows: number[][]; device?: { userAgent?: string } } }).log)
     const ci = (n: string) => ph.columns.indexOf(n)
     const [it_, ix, iy, iz, jx, jy, jz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map(ci)
     const xs: Smp[] = ph.rows.filter((r) => [r[it_], r[ix], r[iy], r[iz], r[jx], r[jy], r[jz]].every(fin)).map((r) => ({ tt: r[it_], a: [r[ix], r[iy], r[iz]], g: [r[jx], r[jy], r[jz]] }))
-    mapRow('10-19 の腰のスマホ', 'Huawei（Android の Chrome）', gyroMapping(xs))
+    hwMap = gyroMapping(xs)
+    mapRow('10-19 の腰のスマホ', 'Huawei（Android の Chrome）', hwMap)
   }
   p()
-  p('`src/modes/phone/sensor.ts` の `toMeasure` は、W3C の決まり（alpha＝z 軸、beta＝x 軸、gamma＝y 軸）で gx＝beta・gy＝gamma・gz＝alpha と読む。上の表で「記録の並びのまま」が合わず、(＋z, ＋x, ＋y) がいちばん合うなら、その機器は alpha＝x 軸・beta＝y 軸・gamma＝z 軸で値を出している（記録の gx・gy・gz は、本当の y・z・x 軸まわり）。')
-  p('下の腰の V3 は、この並びを直した角速度で見る（直す前の値も並べる）。腰スマホのモードで角速度の向きを使う計算（ブレーキの向きの直し・左右の見分け）にも関わるはずだが、ここでは確かめていない。')
+  // 腰のスマホの記録で、いまの決まりで読んだままの並びがいちばん合うか（符号も ＋）
+  const phoneMaps: [string, GyroMap | null][] = [['A7', waistMap], ['11-14', w1 ? w1Map : null], ['10-19', hwMap]]
+  const isIdentity = (m: GyroMap) => m.perm.join() === '0,1,2' && m.sign.every((x) => x > 0)
+  const notId = phoneMaps.filter(([, m]) => m && !isIdentity(m)).map(([id, m]) => `${id} ${mapText(m!)}`)
+  p('スマホの値は、Mac の道具と同じく `src/modes/phone/axes.ts`（`currentSensorWaist`・`currentPhoneLog`）で、いまの決まり（端末の x・y・z 軸まわり、加速度は W3C の向き）にそろえてから読んだ。' +
+    'この確かめは、はじめ V3 が落ちたわけを調べて、前の読みのアプリ（2026-12-07 より前の `toMeasure`。gx＝beta・gy＝gamma・gz＝alpha と読んでいた）の記録の gx・gy・gz が本当の y・z・x 軸まわりだったのを見つけたもの（仕様・実装と記録での確かめは `sim/result-phone-axes.md`。アプリはそこで直した）。いまは、そろえた値の確かめとして残す。')
+  p(notId.length ? `そろえたあとも、読んだままの並びがいちばん合わない腰のスマホの記録がある：${notId.join('・')}。` : 'そろえたあとは、腰のスマホのどの記録も、読んだままの並び (+x, +y, +z) がいちばん合う。')
+  p('下の腰の V3 は、いちばん合う並びを当てた角速度で見る（いまの決まりで読めば、読んだままと同じ）。前の読みの並び（記録のまま）の値も並べる。')
   p()
 
   // ---- 前後の軸の確かめ ----
@@ -406,14 +420,14 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
   const axRow = (id: string, place: string, ax: Axis | null) =>
     p(`| ${id} | ${place} | ${ax ? ax.blocks : '—'} | ${ax ? f1(ax.f0, 2) : '—'} | ${ax ? f1(ax.spread) : '—'} | ${ax ? `${Math.round(ax.agree * 100)}%` : '—'} | ${ax && ax.gyroLeft !== null ? f1(ax.gyroLeft) : '—'} | ${ax?.gyroShare ? ax.gyroShare.map((x) => `${Math.round(x * 100)}%`).join('・') : '—'} |`)
   for (const r of all) axRow(r.id, '頭', head.get(r.id) ?? null)
-  axRow('A7', '腰のスマホ（角速度の並びを直した）', waistAx)
-  axRow('A7', '腰のスマホ（記録の並びのまま）', waistAxRaw)
-  // 11-14：A7 で見つけた並び（本当の x・y・z ＝ 記録の z・x・y）を、そのまま当てる（この記録で選び直さない）
+  axRow('A7', '腰のスマホ（いちばん合う並びを当てた）', waistAx)
+  axRow('A7', '腰のスマホ（前の読みの並び）', waistAxOld)
+  // 11-14：A7 で見つけた並びを、そのまま当てる（この記録で選び直さない。いまの決まりで読めば (+x, +y, +z)）
   const w1Ax = w1 && waistMap ? sagittalAxis(applyMap(w1Smp, waistMap), axisSpans(w1)) : null
-  const w1AxRaw = w1 ? sagittalAxis(w1Smp, axisSpans(w1)) : null
+  const w1AxOld = w1 ? sagittalAxis(oldOrder(w1Smp), axisSpans(w1)) : null
   if (w1) {
     axRow('11-14', '腰のスマホ（A7 で見つけた並びを当てた）', w1Ax)
-    axRow('11-14', '腰のスマホ（記録の並びのまま）', w1AxRaw)
+    axRow('11-14', '腰のスマホ（前の読みの並び）', w1AxOld)
   }
   for (const r of all) if (chest.get(r.id)) axRow(r.id, '胸（比べる相手）', chest.get(r.id) ?? null)
   p()
@@ -512,15 +526,18 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
   p()
   p('| 確かめ | 値 | 見方 |')
   p('|---|---|---|')
-  p(`| V3 角速度（別のセンサー）の、1歩ごとの揺れのいちばん強い軸と、加速度から決めた左右の軸の間 | ${waistAx?.gyroLeft !== null && waistAx ? f1(waistAx.gyroLeft) : '—'}°（記録の並びのままだと ${waistAxRaw?.gyroLeft !== null && waistAxRaw ? f1(waistAxRaw.gyroLeft) : '—'}°） | 30° 以内なら、前後の軸は合っている：${v3ok ? '○' : '×'} |`)
+  p(`| V3 角速度（別のセンサー）の、1歩ごとの揺れのいちばん強い軸と、加速度から決めた左右の軸の間 | ${waistAx?.gyroLeft !== null && waistAx ? f1(waistAx.gyroLeft) : '—'}°（前の読みの並びだと ${waistAxOld?.gyroLeft !== null && waistAxOld ? f1(waistAxOld.gyroLeft) : '—'}°） | 30° 以内なら、前後の軸は合っている：${v3ok ? '○' : '×'} |`)
   p(`| V4 前後の軸と、スマホの画面に直角な軸の間 | ${f1(fwdVsZ)}° | 小さければ、スマホはお腹に平らに当たっている（数だけ） |`)
   p(`| （作りの確かめ）腰スマホのモードの計算（\`signal.ts\` の \`estimate\`。6秒の窓。角速度は渡さない）で出した前の向きとの間 | ${f1(estAng)}° | 同じ考えの別の作り。0 に近ければ、この道具の計算は合っている（前と後ろが逆なら 180°） |`)
   p(`| V5 立つ → 走り出しの、腰の傾きの変わり | ${f1(standRun)}° | 正なら前（骨盤の前傾が増える向き）。公開データ（Riglet）では +4.1°（人の 3/4 が +1.4° 以上）。数だけ |`)
   p(`| （参考）立つ → 走り出しの、頭の傾きの変わり | ${f1(headStandRun)}° | 立っている間に頭をどこへ向けていたかで変わる。数だけ |`)
   p()
-  p(`確かめの結果：頭は V1 ${v1ok ? '○' : '×'}（差が 8° 以上の ${v1use.length} 本）・V2 ${v2ok === null ? '—' : v2ok ? '○' : '×'}。腰は V3 ${v3ok ? '○' : '×'}（角速度の並びを直したあと）。`)
+  p(`確かめの結果：頭は V1 ${v1ok ? '○' : '×'}（差が 8° 以上の ${v1use.length} 本）・V2 ${v2ok === null ? '—' : v2ok ? '○' : '×'}。腰は V3 ${v3ok ? '○' : '×'}（いまの決まりで読んだ角速度）。`)
   p('腰の「前と後ろ」（符号）を、この記録（A7）の中で確かめた材料は V5 の向きだけ（弱い）。あとから足した確かめ（下の「A7 で決めた腰の軸を…当てはめる」）：立つ → 走り出しはほかの4本でも前、体ごと曲げた4回（A5・A6）でも前。仮想実験では、骨盤に付けた仮想のスマホで取り違え 0/728（`sim/result-phone.md`）。')
-  p('決まった軸からは、スマホは横向きで、スマホの上の端（y 軸の正の側）が体の左を向いていることになる（左 ＝ 上 × 前 は、加速度の符号がそろって逆の機種でも変わらない。画面が体の側か外かは、その符号の決まり次第で、ここからは言えない）。本人に「ポーチの中で、スマホの上の端は体の左か右か」を聞けば、前と後ろをもう1つ別の材料で確かめられる（まだ聞いていない）。')
+  if (waistAx) p(`決まった軸からは、スマホは横向きで、スマホの上の端（y 軸の正の側）が体の${waistAx.left[1] > 0 ? '左' : '右'}を向いていることになる（左 ＝ 上 × 前 は、加速度の符号がそろって逆でも変わらない）。` +
+    `画面から外の向き（z 軸の正の側）は、いまの決まり（\`axes.ts\`。この記録は iOS のウェブとみて加速度に −1 をかけた）で読むと体の${waistAx.fwd[2] > 0 ? '前' : '後ろ'}寄りで、お腹の前のポーチなら画面は体の${waistAx.fwd[2] > 0 ? '外' : '側'}を向いていたことになる。` +
+    'ただし、この向きは、印のない前のセンサーランの記録を iOS のウェブとみる直し（`axes.ts` の legacySensorPath。推測）と、iOS のウェブの加速度の符号の直し（`sim/result-phone-axes.md` の ⑤ で足首と突き合わせた）に頼っていて、この記録の中では確かめていない（符号が逆なら、前と後ろ・画面の向きがそろって逆になる）。' +
+    '本人に「ポーチの中で、スマホの上の端は体の左か右か」を聞けば、前と後ろをもう1つ別の材料で確かめられる（まだ聞いていない）。')
   p()
   // 別の日（11-14）の記録で、腰の軸の決め方と「入れ方が毎回同じ」を確かめる（計画になかった）
   let w1FwdAng: number | null = null
@@ -529,7 +546,7 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
     const fwdAng = angle(unit(perp(waistAx.fwd, w1Ax.up)), w1Ax.fwd)
     w1FwdAng = fwdAng
     p(`別の日の記録での確かめ（11-14 18:53 のセンサーラン。頭のセンサーの値はなく、腰の生の値だけ。A7 とは別の日・別のモード）：この記録だけで決めた腰の軸は、上 ${v3(w1Ax.up)}・前 ${v3(w1Ax.fwd)}（窓 ${w1Ax.blocks}、同じ側 ${Math.round(w1Ax.agree * 100)}%）。`)
-    p(`A7 の軸との開きは、上 ${f1(upAng)}°・前 ${f1(fwdAng)}°（前と後ろが逆なら 180°）。角速度の揺れの軸と左右の軸の間は ${w1Ax.gyroLeft !== null ? f1(w1Ax.gyroLeft) : '—'}°（A7 で見つけた並びを当てた。記録のままでは ${w1AxRaw && w1AxRaw.gyroLeft !== null ? f1(w1AxRaw.gyroLeft) : '—'}°）。この記録で並びを探し直しても ${w1Map ? mapText(w1Map) : '—'}（上の表）。`)
+    p(`A7 の軸との開きは、上 ${f1(upAng)}°・前 ${f1(fwdAng)}°（前と後ろが逆なら 180°）。角速度の揺れの軸と左右の軸の間は ${w1Ax.gyroLeft !== null ? f1(w1Ax.gyroLeft) : '—'}°（A7 で見つけた並びを当てた。前の読みの並びでは ${w1AxOld && w1AxOld.gyroLeft !== null ? f1(w1AxOld.gyroLeft) : '—'}°）。この記録で並びを探し直しても ${w1Map ? mapText(w1Map) : '—'}（上の表）。`)
     p()
   }
 
@@ -1144,7 +1161,7 @@ it('頭 − 腰で、上半身の崩れを1つの項目として見られるか'
   p('| 見ること | 線 | 結果 | 満たす |')
   p('|---|---|---|---|')
   p(`| 数の床 | 猫背 6・頭を前に 4・3日・ふつう30分（符号つきの頭 − 腰） | 腰の軸を決められた A7 だけ：猫背 2・頭を前に 2・1日・ふつう ${f1(min7)}分。A7 の軸を当てはめても（仮定つき）：猫背 ${pHun.length}・頭を前に ${nHeadFwd}・${days}日・ふつう ${f1(poolMin)}分 | × 足りない（「頭を前に」が ${nHeadFwd}。今回「合格」は言えない） |`)
-  p(`| 腰の前後の軸の確かめ（V3） | 角速度の揺れの軸と、左右の軸が 30° 以内 | ${waistAx.gyroLeft !== null ? f1(waistAx.gyroLeft) : '—'}°（角速度の並びを直したあと。記録のままでは ${waistAxRaw && waistAxRaw.gyroLeft !== null ? f1(waistAxRaw.gyroLeft) : '—'}° で落ちた） | ${v3ok ? '○（直しは、別の確かめで決めた。計画になかった）' : '× 計画では、腰の符号つきの傾きは「決まらない」扱い（下の数は参考）'} |`)
+  p(`| 腰の前後の軸の確かめ（V3） | 角速度の揺れの軸と、左右の軸が 30° 以内 | ${waistAx.gyroLeft !== null ? f1(waistAx.gyroLeft) : '—'}°（いまの決まりで読んだ角速度。前の読みの並びでは ${waistAxOld && waistAxOld.gyroLeft !== null ? f1(waistAxOld.gyroLeft) : '—'}°${waistAxOld && waistAxOld.gyroLeft !== null && waistAxOld.gyroLeft > 30 ? ' で落ちた' : ''}） | ${v3ok ? '○（直しは、別の確かめで決めた。計画になかった）' : '× 計画では、腰の符号つきの傾きは「決まらない」扱い（下の数は参考）'} |`)
   p(`| 腰の前と後ろ（符号）の確かめ（あとから足した） | 数だけ | 立つ → 走り出しは ${srAll.length} 本とも ${srAll.every((x) => x > 0) ? '前（正）' : '向きがそろわない'}：${srAll.map((x) => f1(x)).join('・')}°。体ごと曲げた ${realBend.length} 回は、どれも前（+${f1(Math.min(...realBend.map((b) => b.w)))}〜+${f1(Math.max(...realBend.map((b) => b.w)))}°）${w1FwdAng !== null ? `。別の日（11-14）の記録だけで決めた前の向きは、A7 の向きと ${f1(w1FwdAng)}° の開き` : ''} | 合っている見込み（スマホの入れ方が毎回同じ、という仮定つき） |`)
   p(`| 見つける割合（A7 の 4区間） | 8割以上（＝4区間とも） | 頭 − 腰 ${bR ? pc(posOf(bR), 4) : '—'}（幅 ${bR?.M ?? '—'}°、外れ ${bR ? f1(bR.fa, 2) : '—'}/10分）。頭だけ ${bH7 ? pc(posOf(bH7), 4) : '—'}（幅 ${bH7?.M ?? '—'}°）。胸 ${bC7 ? pc(posOf(bC7), 4) : '—'}（幅 ${bC7?.M ?? '—'}°） | ${bR && posOf(bR) === 4 ? '○' : '×'} |`)
   p(`| 外れた知らせ（A7） | いまの形 + 1.0 ＝ ${f1(limit7, 2)}/10分 まで | 上の幅で 頭 − 腰 ${bR ? f1(bR.fa, 2) : '—'}・頭だけ ${bH7 ? f1(bH7.fa, 2) : '—'} | ${bR ? '○（この線を満たす幅から選んでいる）' : '×'} |`)

@@ -62,6 +62,20 @@ describe('記録を送るしくみ（uploads）', () => {
     expect((await load()).getUploadKey()).toBeNull()
   })
 
+  it('App Store に出すアプリ（__rfcApp.lab が false）は、手で入れた鍵があっても・?full=1 でも、順番待ちに入れず送らない', async () => {
+    vi.stubGlobal('location', { pathname: '/', search: '?full=1' })
+    vi.stubGlobal('window', { __rfcApp: { lab: false } })
+    store.set('rfc.uploadKey', JSON.stringify('mine')) // 開発用のアプリで入れた鍵が残っていても
+    const u = await load()
+    expect(u.getUploadKey()).toBeNull()
+    u.registerUploadSource('phone', payload('a'), async () => [{ logId: 'log-old', startedAt: Date.UTC(2026, 11, 18) }])
+    u.queueUpload('phone', 'log-a', Date.UTC(2026, 11, 19))
+    await u.backfillUploads()
+    await u.flushUploads(true)
+    expect(sent).toEqual([])
+    expect(u.uploadView()).toMatchObject({ list: [], hasKey: false })
+  })
+
   it('鍵を入れていなければテスト期間の既定の鍵を使い、手で入れた鍵があればそちらを使う', async () => {
     const u = await load()
     expect(u.TEST_UPLOAD_KEY).toBe('run')
@@ -82,6 +96,19 @@ describe('記録を送るしくみ（uploads）', () => {
     await u.flushUploads()
     expect(sent).toEqual([{ pathname: 'runs/phone/rfc-phone-20261013-0712_phone-log-1.json.gz', key: 'run' }])
     expect(u.findUpload('phone', 'phone-log-1')?.state).toBe('sent')
+  })
+
+  it('送っている途中に入れたものも、いまの分が終わったら続けて送る', async () => {
+    const u = await load()
+    let release = () => {}
+    const held = new Promise<void>((r) => (release = r))
+    u.registerUploadSource('phone', async (id) => (await held, payload(id)()))
+    u.registerUploadSource('effort', (id) => payload(id)())
+    u.queueUpload('phone', 'phone-log-1', 1)
+    u.queueUpload('effort', 'phone-log-1-e2', 1)
+    release()
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(u.findUpload('effort', 'phone-log-1-e2')?.state).toBe('sent')
   })
 
   it('開いたとき、端末に残っていて順番待ちにない記録を入れて送る。送れたものは送り直さない', async () => {

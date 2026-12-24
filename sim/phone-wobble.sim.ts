@@ -29,6 +29,7 @@ import { FATIGUE, MOUNT, PHONE, PHONE_LIMITS } from '../src/modes/phone/params'
 import { estimate, isRunning, type Estimate, type PhoneMeasure } from '../src/modes/phone/signal'
 import { hipSink, type SinkEst } from '../src/modes/phone/sink'
 import { G } from '../src/modes/phone/simulate'
+import { currentPhoneLog } from '../src/modes/phone/axes'
 
 const RBDS = process.env.RBDS_DIR
 const RUNS = process.env.RFC_RUNS_DIR ?? join(homedir(), 'Developer/research-data/runs')
@@ -327,8 +328,13 @@ function realPart(): RealOut | null {
     const sec = (drill.sections ?? []).find((s) => s.kind === 'normal' && s.kmh === 9 && s.end - s.start >= 120000)
     if (!sec) continue
     for (const pf of files.filter((f) => f.startsWith(`rfc-phone-${df.slice(6, 14)}`) && f.endsWith('.json'))) {
-      const log = JSON.parse(readFileSync(join(RUNS, pf), 'utf8')).log as { rows?: (number | null)[][]; device?: { userAgent?: string } }
-      const all = log?.rows ?? []
+      const file = JSON.parse(readFileSync(join(RUNS, pf), 'utf8')).log as { rows?: (number | null)[][]; columns?: string[]; device?: { userAgent?: string } } | undefined
+      if (!file?.rows || !file.columns) continue
+      // 生の値は、いまの決まり（src/modes/phone/axes.ts：端末の x・y・z 軸まわりの角速度、加速度は W3C の向き）にそろえて読む。
+      // 印のない前の記録（2026-12-07 より前）は、ウェブの道で角速度の並びが違い、iOS のウェブは加速度の符号が逆（currentPhoneLog が直す）。
+      // 下の表に出す値のうち、水平な軸まわりの回転（gyroSwing）とブレーキ（ジャイロで向きを直す）は、角速度の並びで値が変わる
+      const log = currentPhoneLog({ ...file, rows: file.rows, columns: file.columns })
+      const all = log.rows
       const ms = all
         .filter((r) => r[1]! >= sec.start + 60000 && r[1]! <= sec.end && r[5] !== null)
         .map((r): PhoneMeasure => ({ t: r[0]!, ax: r[2]!, ay: r[3]!, az: r[4]!, gx: r[5]!, gy: r[6]!, gz: r[7]! }))

@@ -38,9 +38,13 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     #if targetEnvironment(simulator)
     scheme.blockApi = !(d.bool(forKey: "checkProxy") || d.bool(forKey: "allowApi"))
     #endif
+    // App Store に出すアプリ（RFCShowLab が NO）は、記録を端末の外に出さない（2026-12-19 本人の決め）。
+    // ウェブの画面も送らない（core/upload/uploads.ts の getUploadKey）が、念のためアプリの側でも公開先への中継を止める
+    if !Self.showLab { scheme.blockApi = true }
     scheme.checkFiles = selfcheck != nil
     engine = RunEngine(webRoot: Self.webRoot)
     sensorEngine = SensorEngine(webRoot: Self.webRoot, sound: engine.sound)
+    engine.sensors = sensorEngine // /lab/ の腰スマホの走りで、つながっているセンサーもいっしょに記録する
     let cfg = WKWebViewConfiguration()
     cfg.setURLSchemeHandler(scheme, forURLScheme: AppScheme.name)
     cfg.applicationNameForUserAgent = "RunFormCoachApp/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")"
@@ -50,8 +54,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     let info = "window.__rfcApp = { lab: \(Self.showLab ? "true" : "false") };"
     cfg.userContentController.addUserScript(WKUserScript(source: info, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     cfg.userContentController.addUserScript(WKUserScript(source: Self.wakeLockShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。ble.ts・heart.ts より先に入れる
-    if let bt = try? String(contentsOf: Self.webRoot.appendingPathComponent("bt-shim.js"), encoding: .utf8) {
+    // navigator.bluetooth の代わり（web/bt-shim.js。src/modes/sensor/native/btShim.ts）。画面が作られるより先に入れる。
+    // App Store に出すアプリ（腰スマホだけ）には入れない：Bluetooth の許可の文を Info.plist から消すので（release-plist.sh）、使うと落ちる
+    if Self.showLab, let bt = try? String(contentsOf: Self.webRoot.appendingPathComponent("bt-shim.js"), encoding: .utf8) {
       cfg.userContentController.addUserScript(WKUserScript(source: bt, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
     // 動画（カメラ・スロー分析）は、押さなくても音なしで流せるように
@@ -84,7 +89,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     sensorEngine.push = { [weak self] type, json in self?.push(type, json) }
     engine.push = { [weak self] type, json in self?.push(type, json) }
 
-    // センサー・心拍計（BLEHub）：ウェブの画面への知らせは、値を 16ms ずつまとめて渡す。画面を消している間は値を渡さない
+    // センサー（BLEHub）：ウェブの画面への知らせは、値を 16ms ずつまとめて渡す。画面を消している間は値を渡さない
     // （ウェブの画面の JS は2秒に1回しか動かず、その間の受け手はいない。画面を消して走るセンサーランは JavaScriptCore の側が受ける）
     let ble = BLEHub.shared
     ble.add(BLEClient(name: "web", batch: 0.016) { [weak self] json in
@@ -100,11 +105,13 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
     debugLaunch(d)
     #endif
 
-    // 開くページ：前に開いていたページ（ふつうのアプリ / か、テスト用のページ /lab/）。Debug では起動の引数 -page で決めてもよい
+    // 開くページ：開発用のアプリ（showLab）は、いつもテスト用のページ /lab/ で開く（2026-12-16 本人「開発段階なので、スマホのアプリでは基本的に /lab/ の走りに」。
+    // /lab/ の中から / へ移っても、次に開いたときは /lab/ に戻る）。App Store に出すアプリは、前に開いていたページ。Debug では起動の引数 -page で決めてもよい
+    let lastOrDefault = Self.showLab ? "/lab/" : (d.string(forKey: "lastPage") ?? "/")
     #if DEBUG
-    let page = d.string(forKey: "page") ?? d.string(forKey: "lastPage") ?? "/"
+    let page = d.string(forKey: "page") ?? lastOrDefault
     #else
-    let page = d.string(forKey: "lastPage") ?? "/"
+    let page = lastOrDefault
     #endif
     webView.load(URLRequest(url: URL(string: "\(AppScheme.name)://localhost\(page == "/lab/" && Self.showLab ? "/lab/" : "/")")!))
   }
@@ -139,6 +146,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       }
       var o: [String: Any] = ["where": d.string(forKey: "autoWhere") ?? "treadmill", "userAgent": "RunFormCoachApp-autostart"]
       if let k = kinds[a] { o["kind"] = k }
+      // -autoSensors YES：いっしょに記録するセンサー（/lab/ の答えつきの記録と同じ頼み。シミュレータには Bluetooth がないので、センサーなしの記録になる。
+      // 区間の印が写るか・腰スマホの記録とつながるかを見る。模擬データ -autoSim のときは使わないので、-fakeMotion YES と組む）
+      if d.bool(forKey: "autoSensors") { o["sensors"] = ["haptic": false, "storage": "{}", "level": "intermediate"] }
       let sim = d.double(forKey: "autoSim")
       if sim > 0 { o["sim"] = sim }
       let r = engine.start(o)
@@ -167,7 +177,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
 
   func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
     guard let b = message.body as? [String: Any], let cmd = b["cmd"] as? String else { return replyHandler(nil, "bad message") }
-    if cmd != "bt" { selfcheck?.write(["ev": "web", "cmd": cmd, "args": b.filter { !["cmd", "userAgent", "storage"].contains($0.key) }]) }
+    if cmd != "bt" { selfcheck?.write(["ev": "web", "cmd": cmd, "args": b.filter { !["cmd", "userAgent", "storage", "heightCm"].contains($0.key) }]) }
     switch cmd {
     case "start":
       replyHandler(engine.start(b), nil)
@@ -175,6 +185,8 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       engine.stop()
       replyHandler(true, nil)
     case "sensorStart":
+      // センサーラン：App Store に出すアプリにはない（Bluetooth を使わない。上の bt-shim と同じ）
+      guard Self.showLab else { return replyHandler(nil, "no sensor run in this app") }
       replyHandler(sensorEngine.start(b), nil)
     case "sensorStop":
       sensorEngine.stop()
@@ -184,7 +196,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       replyHandler(true, nil)
     case "active":
       // 走っている走り（腰スマホか、センサーラン mode: 'sensor'）。ウェブの画面が開き直されたとき、走る画面に戻るため
-      replyHandler(engine.activeInfo ?? sensorEngine.activeInfo ?? NSNull(), nil)
+      // 腰スマホといっしょに記録しているだけのセンサー（along）は、センサーランの画面に戻さない
+      let sensorActive: [String: Any]? = sensorEngine.along ? nil : sensorEngine.activeInfo
+      replyHandler(engine.activeInfo ?? sensorActive ?? NSNull(), nil)
     case "runs":
       let cur = [engine.activeInfo?["logId"], sensorEngine.activeInfo?["logId"]].compactMap { $0 as? String }
       replyHandler(RunFiles.list().map { ["logId": $0, "active": cur.contains($0)] }, nil)
@@ -193,6 +207,7 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
       let file = b["file"] as? String ?? ""
       replyHandler(RunFiles.read(id, file) ?? NSNull(), nil)
     case "bt":
+      guard Self.showLab else { return replyHandler(nil, "no bluetooth in this app") }
       BLEHub.shared.handle("web", b)
       replyHandler(true, nil)
     case "say":
@@ -292,8 +307,9 @@ final class WebHost: NSObject, ObservableObject, WKScriptMessageHandlerWithReply
   private static func ours(_ o: WKSecurityOrigin) -> Bool { o.protocol == AppScheme.name && o.host == "localhost" }
 
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-    // カメラだけ（声は録らない。detector.ts の openCamera は audio: false）
-    decisionHandler(Self.ours(origin) && type == .camera ? .grant : .deny)
+    // カメラだけ（声は録らない。detector.ts の openCamera は audio: false）。
+    // App Store に出すアプリ（腰スマホだけ）はカメラも使わない（カメラの許可の文を Info.plist から消すので。release-plist.sh）
+    decisionHandler(Self.showLab && Self.ours(origin) && type == .camera ? .grant : .deny)
   }
 
   func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
@@ -464,6 +480,7 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
     case "mp4": return "video/mp4"
     case "wasm": return "application/wasm"
     case "woff2": return "font/woff2"
+    case "ttf": return "font/ttf" // 出すアプリの字の形（fonts/。release-web.sh）
     default: return "application/octet-stream"
     }
   }
@@ -524,7 +541,7 @@ final class SelfCheck {
       return JSON.stringify({ path: location.pathname, secure: window.isSecureContext, gum: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
         wakeLock: !!navigator.wakeLock, wakeShim: !!(navigator.wakeLock && navigator.wakeLock.__rfcApp), dme: typeof DeviceMotionEvent,
         dmePerm: typeof (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission), bt: !!navigator.bluetooth, btShim: !!(navigator.bluetooth && navigator.bluetooth.__rfcApp),
-        wasm: typeof WebAssembly, webgl2: !!c.getContext('webgl2'), rvfc: 'requestVideoFrameCallback' in HTMLVideoElement.prototype, app: window.__rfcApp || null })
+        wasm: typeof WebAssembly, share: typeof navigator.share, canShareFile: !!(navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] })), webgl2: !!c.getContext('webgl2'), rvfc: 'requestVideoFrameCallback' in HTMLVideoElement.prototype, app: window.__rfcApp || null })
       """
       webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] r in
         switch r {

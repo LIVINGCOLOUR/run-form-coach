@@ -1,7 +1,8 @@
-import { PHONE, SIDE } from './params'
+import { PHONE, SIDE, SIDE_RESULT } from './params'
 import { refineFreq, resample, stepCuts, stepPeriod, type PhoneMeasure, type Vec3 } from './signal'
 
-// 左右の差：腰のスマホ1台で、1歩ずつ左右の足を見分け、左右ごとの1歩の時間・有効接地時間・着地の山を出す。**記録だけ。**声・判定・画面の項目にはしない
+// 左右の差：腰のスマホ1台で、1歩ずつ左右の足を見分け、左右ごとの1歩の時間・有効接地時間・着地の山を出す。声・判定にはしない。
+// 走ったあとの結果の画面には、走り全体で接地がどちらに長めかの向きだけを出す（下の sideTendency。大きさは当てにならないので出さない）
 // （数字は params.ts の SIDE。どこまで当てになるかは sim/phone-side.sim.ts、結果 sim/result-phone-side.md）
 //
 // 左右の見分け：上下の軸まわりの回転（ジャイロ。骨盤のひねり）の、その接地の真ん中から次の接地の真ん中までの向き（その間に骨盤がひねられた向き）。
@@ -146,3 +147,49 @@ export function sideSplit(ms: PhoneMeasure[]): SideEst | null {
 // 左右差の指数（%）：(左 − 右) ÷ 左右の平均 × 100。どちらかがなければ null
 export const asymPct = (l: number | null | undefined, r: number | null | undefined) =>
   l === null || l === undefined || r === null || r === undefined || !Number.isFinite(l) || !Number.isFinite(r) || l + r <= 0 ? null : ((l - r) / ((l + r) / 2)) * 100
+
+// 走ったあとの左右の接地の傾き（結果の画面）。1秒ごとの値（記録の sideOk・effL・effR と同じもの）から、走った秒で SIDE_RESULT.window 秒ずつに分けて見る。
+// t は走った秒（一時停止中は進まない）。決まりと数字の根拠は params.ts の SIDE_RESULT
+export interface SideSecond {
+  t: number
+  agree: number | null
+  effL: number | null
+  effR: number | null
+}
+export interface SideTendency {
+  side: Side | null // 接地が長めの側。はっきりしなければ null
+  windows: number // 使った window の数
+  share: number // 真ん中と同じ向きだった window の割合
+  medianPct: number // window ごとの左右差の指数（%）の真ん中。画面には出さない（大きさは当てにならない）
+}
+
+const median = (xs: number[]) => {
+  const v = [...xs].sort((a, b) => a - b)
+  const k = v.length >> 1
+  return v.length % 2 ? v[k] : (v[k - 1] + v[k]) / 2
+}
+
+// 使える window が SIDE_RESULT.minWindows より少なければ null（結果の画面に出さない）
+export function sideTendency(secs: SideSecond[]): SideTendency | null {
+  const C = SIDE_RESULT
+  const bins = new Map<number, { l: number[]; r: number[] }>()
+  for (const s of secs) {
+    if (s.agree === null || s.agree < SIDE.minAgree || s.effL === null || s.effR === null || !Number.isFinite(s.effL) || !Number.isFinite(s.effR)) continue
+    const k = Math.floor(s.t / C.window)
+    const b = bins.get(k) ?? { l: [], r: [] }
+    b.l.push(s.effL)
+    b.r.push(s.effR)
+    bins.set(k, b)
+  }
+  const pcts: number[] = []
+  for (const b of bins.values()) {
+    if (b.l.length < C.minSec) continue
+    const p = asymPct(mean(b.l), mean(b.r))
+    if (p !== null) pcts.push(p)
+  }
+  if (pcts.length < C.minWindows) return null
+  const med = median(pcts)
+  const share = pcts.filter((p) => Math.sign(p) === Math.sign(med) && p !== 0).length / pcts.length
+  const side = share >= C.minShare && Math.abs(med) >= C.minPct ? (med > 0 ? 'L' : 'R') : null
+  return { side, windows: pcts.length, share, medianPct: med }
+}

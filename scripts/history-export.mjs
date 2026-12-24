@@ -85,6 +85,7 @@ for (const f of files) {
     skipped.push([f, `シミュレータの模擬の走り（device.sim ${log.device.sim}）`])
     continue
   }
+  if (log.mode === 'effort') continue // 走ったあとに答えたきつさ（src/modes/phone/effort.ts）だけのファイル
   const s = d.session
   if (log.mode === 'sensor') {
     if (seen.has(`sensor:${log.id}`)) continue

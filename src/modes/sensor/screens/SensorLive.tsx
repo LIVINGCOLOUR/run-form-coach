@@ -5,13 +5,12 @@ import { PHRASES } from '../../../core/phrases'
 import { keepAwake } from '../../../core/wake'
 import { queueUpload } from '../../../core/upload/uploads'
 import { sensors, type NodeView } from '../ble'
-import { heart, type HeartView } from '../heart'
 import type { GpsStatus } from '../gps'
 import { SensorRunner, type SensorRunPhase } from '../runner'
 import { SensorRunLog } from '../runLog'
 import { SENSOR_RUN_NAME } from '../name'
 import { parseKmh } from '../../camera/belt'
-import { CHEST, HEAD_PLACE, HEART, SPEED_FIT } from '../params'
+import { CHEST, HEAD_PLACE, SPEED_FIT } from '../params'
 import { loadMount, type MountState } from '../mount'
 import { MountBadge } from '../MountPicker'
 import { fitSpeedA, saveSpeedFit } from '../speedFit'
@@ -22,7 +21,6 @@ import type { SensorHud } from '../native/core'
 // 知らせは振動だけ（胸の猫背・頭が前に出る・接地が長い・左右差。ずれは短く3回、頭と接地は直ったら短く2回）。声は、立つ・待つの案内、センサーの途切れ（notice.ts）と、終わりの言葉だけ。
 // 立った姿勢と走っているかは、センサーで決める（runner.ts）。記録は 60秒ごとに端末へ書き出す（runLog.ts。7時間まで）
 // 腰のポーチに入れたこのスマホの向きも記録する（waist.ts。知らせには使わない）。
-// 心拍計をつないでいれば、心拍も記録し、今の心拍を小さく出す（heart.ts。知らせには使わない。つなぐのはホームの心拍計の枠）。
 // トレッドミルでは、ベルトの速さを入れられる（胸の、その速さで正しい前傾と、足首の速さの式の人ごとの合わせに使う。speedFit.ts）。
 //   欄は画面のいちばん上に、走っている間も出しておく：始めて少し（SENSOR_RUN_SAY.pouch 秒）でポーチに入れるので、立つ間だけ出していたら入れそびれた（2026-11-06 の2本。
 //   ベルト時速9kmで、足首の見積もりは 7.7 のまま）。胸に使うのは走る前傾を覚える時刻（走って40秒）までに入れた値、速さの合わせは終えるときの値。
@@ -64,7 +62,6 @@ function SensorLiveWeb({ onDone }: { onDone: (logId?: string) => void }) {
   const beltInvalid = beltText.trim() !== '' && beltRef.current === undefined
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nodes = useSyncExternalStore(sensors.subscribe, sensors.snapshot)
-  const hv = useSyncExternalStore(heart.subscribe, heart.snapshot)
   // 頭と胸を付けた場所（ホームで選んだもの）。2つの立ち方の案内の端に出して、毎回同じ場所に付けてもらう
   const [mount] = useState(loadMount)
 
@@ -79,7 +76,6 @@ function SensorLiveWeb({ onDone }: { onDone: (logId?: string) => void }) {
       speaking: voicePending,
       gps: true,
       waist: true,
-      heart,
       belt: () => beltRef.current,
       onChange: () => {
         setPhase(runner.phase)
@@ -141,8 +137,6 @@ function SensorLiveWeb({ onDone }: { onDone: (logId?: string) => void }) {
       runSec={runSec}
       gps={gps}
       nodes={nodes}
-      hv={hv}
-      heartFresh={hv.bpm !== null && hv.t !== null && performance.now() / 1000 - hv.t <= HEART.stale}
       mount={mount}
       beltText={beltText}
       setBeltText={setBeltText}
@@ -191,7 +185,6 @@ function SensorLiveApp({ onDone }: { onDone: (logId?: string) => void }) {
     setHolding(false)
     if (holdTimer.current) clearTimeout(holdTimer.current)
   }
-  const hv: HeartView = hud?.heart ?? heart.snapshot()
   return (
     <SensorLiveView
       phase={hud?.phase ?? 'connecting'}
@@ -199,8 +192,6 @@ function SensorLiveApp({ onDone }: { onDone: (logId?: string) => void }) {
       runSec={hud?.runSec ?? 0}
       gps={hud?.gps ?? null}
       nodes={hud?.nodes ?? webNodes}
-      hv={hv}
-      heartFresh={!!hud?.heartFresh}
       mount={mount}
       beltText={beltText}
       setBeltText={setBeltText}
@@ -222,8 +213,6 @@ function SensorLiveView(p: {
   runSec: number
   gps: GpsStatus | null
   nodes: readonly NodeView[]
-  hv: HeartView
-  heartFresh: boolean
   mount: MountState
   beltText: string
   setBeltText: (s: string) => void
@@ -235,7 +224,7 @@ function SensorLiveView(p: {
   screenNote: ReactNode
   waistNote: string
 }) {
-  const { phase, stage, runSec, gps, nodes, hv, mount, beltText, setBeltText, beltInvalid, holding, startHold, endHold } = p
+  const { phase, stage, runSec, gps, nodes, mount, beltText, setBeltText, beltInvalid, holding, startHold, endHold } = p
   const on = nodes.filter((n) => n.status === 'connected')
   const lost = nodes.filter((n) => n.name && n.status === 'lost')
   // 付けているはずなのに、つながっていない場所（自動のつなぎ直しにしくじった・選ばなかった）。切れてつなぎ直している（lost・つないでいます）のとは分けて出す
@@ -287,13 +276,6 @@ function SensorLiveView(p: {
         {missing.length > 0 && <Chip ok={false} label={`つながっていない：${missing.map((n) => n.place).join('・')}`} />}
         {lost.length > 0 && <Chip ok={false} label={`切れた：${lost.map((n) => n.place).join('・')}（つなぎ直しています）`} />}
         {p.screenChip}
-        {/* 心拍計：つないだことがある（名前がある）か、いまつながっているときだけ出す */}
-        {(hv.name || hv.status === 'connected') && (
-          <Chip
-            ok={hv.status === 'connected'}
-            label={hv.status === 'connected' ? (p.heartFresh ? `心拍 ${hv.bpm}` : '心拍：待っています') : hv.status === 'lost' ? '心拍計：切れた（つなぎ直しています）' : '心拍計：つながっていません'}
-          />
-        )}
         <Chip ok={gps === 'on'} label={gps === 'on' ? 'GPS：記録しています' : gps === 'none' ? 'GPS：このブラウザでは使えません' : gps === 'denied' ? 'GPS：許可されていません' : 'GPS：待っています'} />
       </div>
       <div className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>

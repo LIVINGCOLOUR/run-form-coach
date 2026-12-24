@@ -18,6 +18,7 @@ import { LIMITS, REL_LIMITS, FORM, LANDING, GOOD, HIP_ABS, BASE_SETTLE, BASELINE
 export { applyStrictness, STAND_REF } from '../../src/modes/camera/params'
 // 答えつきの記録（/lab/）・崩しの撮影の、スマホの記録の区間の印から区間を作る・区間ごとの値の表
 export { LAB_SETTLE, labReport, sectionsFromMarks, freeReplay, freeReport } from '../../src/modes/phone/labValues'
+export { atReport } from '../../src/modes/phone/atSegments'
 import { ABSENCE, CUE as CUE_P, HIP_REF, POWER, PRAISE, QUIET, RUNNING, SCORE } from '../../src/core/params'
 import { CUE, RECOVER, SAY, PHRASES, FORM_SAY, phraseId } from '../../src/core/phrases'
 import { activeItems } from '../../src/core/level'
@@ -29,7 +30,7 @@ import { PHONE_MEASURED, PHONE_VOICED, PhoneRun } from '../../src/modes/phone/se
 import { PHONE_CUE } from '../../src/modes/phone/analyzer'
 import { MOUNT, PHONE_LIMITS } from '../../src/modes/phone/params'
 import { currentPhoneLog } from '../../src/modes/phone/axes'
-import type { PhoneLog } from '../../src/modes/phone/log'
+import { phoneWearNote, type PhoneLog } from '../../src/modes/phone/log'
 import type { DrillOptions } from '../../src/modes/phone/drill'
 
 // --set で書き換えられる入れ物
@@ -57,7 +58,7 @@ export const ALIASES: Record<string, string> = {
   window: 'CUE.window', // 声をかける窓（秒）
   cadence: 'PHONE_LIMITS.cadence.cue', // スマホ：ピッチの下がり（%）
   bounce: 'PHONE_LIMITS.bounce.cue', // スマホ：上下動の増え（%）。いまは声にしない（--items all で声にしたとして通す）
-  contact: 'PHONE_LIMITS.contact.cue', // スマホ：接地の割合の増え（%）。いまは声にしない（--items all で声にしたとして通す）
+  contact: 'PHONE_LIMITS.contact.cue', // スマホ：接地の割合の増え（%）。「腰が沈んでいる」と言う試し（2026-12-10 から声にする）
   braking: 'PHONE_LIMITS.braking.cue', // スマホ：ブレーキ（声にしない）
 }
 
@@ -112,6 +113,9 @@ const unwrap = <T>(f: unknown): { log: T; session?: unknown } => {
 export function isPhone(file: unknown): boolean {
   return (unwrap<{ mode?: string }>(file).log as { mode?: string }).mode === 'phone'
 }
+
+// スマホの記録のスマホの位置（腰の後ろのときだけ言葉を返す。前は空。src/modes/phone/log.ts の wear）
+export const wearNote = (file: unknown): string => phoneWearNote(unwrap<PhoneLog>(file).log)
 
 // 記録にある言葉（撮ったときのもの）を、ふつうの時刻に直して返す
 export function loggedEvents(file: unknown): { events: Ev[]; clock: boolean } {
@@ -361,7 +365,7 @@ export function replayPhone(file: unknown, opts: { fromMs?: number; items?: 'all
   } else if (kindEv) warnings.push(`練習・テストの記録（${kindEv}）は、ふつうの走りとして通しました`)
   if (log.where === 'outdoor') warnings.push('外の記録です。GPS の速さは通し直していません（トレッドミルとして通しました）')
   const voiced = opts.items === 'all' ? [...PHONE_VOICED, ...PHONE_MEASURED] : PHONE_VOICED
-  const run = new PhoneRun(log.clock, { userAgent: log.device.userAgent, intervalMs: log.device.intervalMs }, 'treadmill', kind, voiced)
+  const run = new PhoneRun(log.clock, { userAgent: log.device.userAgent, intervalMs: log.device.intervalMs }, 'treadmill', kind, voiced, log.cueLines)
   const ci = (n: string) => log.columns.indexOf(n)
   const [it, iax, iay, iaz, igx, igy, igz] = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'].map(ci)
   const num = (v: number | null | undefined) => (v === null || v === undefined ? undefined : v)

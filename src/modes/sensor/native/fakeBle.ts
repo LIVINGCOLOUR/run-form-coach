@@ -11,8 +11,6 @@ export const DATA = u(0xffe1)
 export const BATTERY = u(0xffe2)
 export const BUZZ = u(0xffe3)
 export const INFO = u(0x180a)
-export const HR = u(0x180d)
-export const HRM = u(0x2a37)
 
 export interface FakePeripheral {
   id: string

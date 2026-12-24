@@ -187,7 +187,7 @@ export class CueEngine<M, S, K extends string> {
   //   鳴らしている音も止める。窓の平均だけで決めると、判定を止めた直後に、止める前の秒の値で知らせてしまうため
   //   （スマホ：速さが基準から外れた秒を判定しない）。一度だけかける声は、これとは別にかける
   // sustain：窓の平均が線を越えたうえに、1秒ごとの値が線の外にこの秒数（CUE.sustain）続いていなければ声をかけない（sustained）。
-  //   0 なら見ない（窓の平均だけ）。カメラ版は CUE.sustain、スマホ版は 0（姿勢ではなく、ピッチなどの窓の値で見ているため）
+  //   0 なら見ない（窓の平均だけ）。カメラ版は CUE.sustain、スマホ版は PHONE_SUSTAIN（src/modes/phone/params.ts。止まる直前の落ち込みで言わないため）
   constructor(analyzer: ModeAnalyzer<M, S, K>, opts: { pause?: boolean; items?: K[]; muteOthers?: boolean; holdUnjudged?: boolean; sustain?: number } = {}) {
     this.analyzer = analyzer
     this.order = analyzer.items.map((s) => s.key)
@@ -473,8 +473,10 @@ export class CueEngine<M, S, K extends string> {
 
     // 声なしで見守る時間。声をかける項目（音で知らせる項目のほか）が線を越えたら、すぐに見守りをやめて、下の声かけに進む
     // （点数の平均が下がるのを待つと、小さな崩れに気づけない。カメラ版の仮想実験で、見守り中は頭を6°前に出しても見つけたのは4割だった）。
-    // 音で知らせる項目（スマホのピッチ）は、これまでどおり点数の平均が下がってから戻る（だんだん減らす知らせ方のため）
-    if (this.quiet && this.firstOver(this.within(CUE_P.window), r, true) !== null) {
+    // 音で知らせる項目（スマホのピッチ）は、これまでどおり点数の平均が下がってから戻る（だんだん減らす知らせ方のため）。
+    // 一度だけかける声（見る役の once。スマホ：付け方がずれた・腰以外）が待っていても、見守りをやめて下で言う（見る役の崩れの声と同じ。
+    // 見守りが終わるまで待つと、付け方の声が数分遅れる）。前の声からの間（CUE.gap）は守る
+    if (this.quiet && ((this.onceDue && t - this.lastAnyCue >= CUE_P.gap) || this.firstOver(this.within(CUE_P.window), r, true) !== null)) {
       this.quiet = false
       this.quietEnd = t
       this.quietLen = QUIET.first
@@ -517,7 +519,7 @@ export class CueEngine<M, S, K extends string> {
       this.stopTone(ev)
     }
 
-    // 一度だけかける声（カメラ：最初から頭が前に出ている）
+    // 一度だけかける声（スマホ：付け方がずれた・腰以外。声なしの見守り中に来たら、上で見守りをやめてここで言う）
     if (this.onceDue && t - this.lastAnyCue >= CUE_P.gap) {
       const o = this.onceDue
       this.onceDue = null

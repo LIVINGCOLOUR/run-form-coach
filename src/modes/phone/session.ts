@@ -13,7 +13,10 @@ import { Drill, type DrillOptions } from './drill'
 import { cueText, FreeCoach, lineText } from './free'
 import { waistGait } from '../sensor/waistSit'
 import { WAIST_SIT } from '../sensor/params'
-import { PHONE } from './params'
+import { PHONE, PHONE_SUSTAIN, cueLines, type CueLines } from './params'
+import { bodyCadenceCheck, bodyCheckEvent } from './bodyCadence'
+import { sideTendency, type SideSecond, type SideTendency } from './side'
+import type { Effort } from './effort'
 
 // スマホ版の1回の走り：センサーの値を見る役と声かけのしくみに渡し、調整用の記録を取り、走り終わったら結果をまとめる
 // 画面（screens/PhoneLive.tsx）から切り離して、模擬データでテストできるようにしている
@@ -28,17 +31,18 @@ import { PHONE } from './params'
 //   state が ended なら終える
 //   終えるとき：run.finish() → 結果（短すぎれば null）と記録
 
-// 声にする項目：ピッチだけ（docs/phone-spec.md 機能2・6）。線は params.ts の PHONE_LIMITS。
-// 接地の割合・上下動は、測って記録し、結果の画面に出すだけ（PHONE_MEASURED）。仮の線（PHONE_LIMITS.contact・bounce）は
-// 実機の記録がそろうまで声にしない（本人の決め 2026-11-07）：どちらの線も Huawei の1本（崩しは1区間）だけから置いたもので、
-// 接地は、増えたら悪いという研究の根拠もない（Lussiana 2019 は人と人の比べで、同じ人の中で増えたときのことは調べていない。docs/research/phone-methods.md）。腰の iPhone の記録が3本以上
-// （ふつうの走りと、わざと腰を落とす・弾む区間）そろって線を決め直したら、PHONE_VOICED に足す。採点（npm run grade -- … --items all）では、
+// 声にする項目：ピッチと接地（docs/phone-spec.md 機能2・6）。線は params.ts の PHONE_LIMITS。
+// 接地（接地の割合の増え）は「腰が沈んでいる」と言う試し（2026-12-10 本人の決め。腰のスマホでは腰の沈みと接地が長いのを見分けられないので、
+// 言い切ってよい）。線・根拠・限りは params.ts の PHONE_LIMITS.contact。ピッチが線より下がっている秒は接地を判定しない（analyzer.ts）。
+// ふつうの走り（外・トレッドミル）と崩しの撮影（drill の version 'lab' 以外）で声にする。練習・テスト・答えつきの記録（/lab/）は、下の quiet で声にしない。
+// 上下動は、測って記録し、結果の画面に出すだけ（PHONE_MEASURED）。仮の線（PHONE_LIMITS.bounce）は
+// 実機の記録がそろうまで声にしない（本人の決め 2026-11-07）：Huawei の1本（崩しは1区間）だけから置いたもの。採点（npm run grade -- … --items all）では、
 // 声にしたとして通して「声が出たはずか」を確かめられる。
 // ブレーキは、前と後ろの見分けの仮定を確かめるまで声にしない。声にしない項目は、大きく崩れても声をかけない（しくみの muteOthers）。
 // 付け方の確認の声（mount・place）は、見る役の「一度だけかける声」なので、これとは別にかかる。ゆるい（loose）は記録だけで声にしない
-export const PHONE_VOICED: PhoneItem[] = ['cadence']
-// 仮の線で測るが、声にしない項目（上の3本の条件がそろったら声にする候補）
-export const PHONE_MEASURED: PhoneItem[] = ['contact', 'bounce']
+export const PHONE_VOICED: PhoneItem[] = ['cadence', 'contact']
+// 仮の線で測るが、声にしない項目（実機の記録がそろったら声にする候補）
+export const PHONE_MEASURED: PhoneItem[] = ['bounce']
 
 // フォームの崩れの声（崩しの撮影で、区間に入ってすぐは出さない声）。採点で声にしたとして通すときのために、声にしない項目の言葉も入れる
 const FORM_CUES = new Set<string>([...PHONE_VOICED, ...PHONE_MEASURED].map((k) => PHONE_CUE[k]))
@@ -79,6 +83,9 @@ export interface PhoneSession {
   kind?: 'practice' | 'test' | 'drill' // ないのはふつうの走り
   practice?: PracticeResult // ピッチを上げる練習の回の結果
   test?: FormTestResult // フォームのテストの値
+  // 走り全体で接地がどちらに長めか（side.ts の sideTendency。結果の画面に向きだけを出す）。測れた時間が短い・ジャイロがない端末は null。ないのは、入れる前の記録
+  side?: SideTendency | null
+  effort?: Effort // 走ったあとに本人が答えたきつさ（effort.ts。/lab/ だけで聞く）。ないのは、答えていないか、入れる前の記録
 }
 
 // 練習とテストで言わない言葉（しくみがかける、ほめる言葉と声なしの見守りの言葉）
@@ -107,7 +114,7 @@ const DRILL_SETTLE = 10
 const MIN_SAMPLES = 30
 
 export class PhoneRun {
-  readonly analyzer = new PhoneAnalyzer()
+  readonly analyzer: PhoneAnalyzer
   // holdUnjudged：速さで判定を止めた秒には新しく知らせず、鳴らしているメトロノームも止める
   readonly coach: PhoneCoach
   readonly rec: PhoneLogRecorder
@@ -124,22 +131,31 @@ export class PhoneRun {
   private looseLogged = false
   private speedRefKey: string | null = null
   private lastGate: string | null = null
+  // 身長（cm。端末の中だけ。storage.ts の loadPhoneHeight）。走り始める前に入れる。null なら体格と速さの目安とは比べない。記録には入れない
+  heightCm: number | null = null
+  private bodyChecked = false
+  // 1秒ごとの左右の値（走ったあとの左右の接地の傾きに使う）。付け方の問題（腰以外・ずれた）が分かったあとの秒は入れない
+  private sideSecs: SideSecond[] = []
 
   // voiced：声にする項目（既定は PHONE_VOICED）。採点で、声にしていない項目も声にしたとして通すときだけ渡す
-  constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED) {
+  // lines：ピッチと腰の沈みの声の線（ホームの設定。params.ts の cueLines）。記録にも残す
+  constructor(clock: { perfMs: number; epochMs: number }, device: { userAgent: string; intervalMs: number | null; sim?: number }, where: PhoneWhere, kind?: PhoneKind, voiced: PhoneItem[] = PHONE_VOICED, lines: CueLines = cueLines()) {
+    this.analyzer = new PhoneAnalyzer(lines)
     this.where = where
     this.kind = kind?.kind ?? null
     // 練習とテストでは、どの項目でも知らせない（ピッチが落ちたときのメトロノームを鳴らさない）
     // 崩しの撮影では、ふつうの走りと同じくピッチで知らせる。答えつきの記録（drill の version 'lab'）は、わざと崩している間に
     // 直す声がかかると崩し方が変わるので知らせない（採点の --items all は、ふつうの走りとして通し直して「声が出たはずか」を見る）
     const quiet = !!kind && (kind.kind !== 'drill' || kind.drill.version === 'lab')
-    this.coach = new PhoneCoach(this.analyzer, { pause: true, items: quiet ? [] : voiced, muteOthers: true, holdUnjudged: true })
+    // sustain：1秒ごとの値が線の外に PHONE_SUSTAIN 秒続いたときだけ知らせる（止まる直前の1〜2秒の落ち込みで言わないため。params.ts）
+    this.coach = new PhoneCoach(this.analyzer, { pause: true, items: quiet ? [] : voiced, muteOthers: true, holdUnjudged: true, sustain: PHONE_SUSTAIN })
     this.lastState = this.coach.state
     if (kind?.kind === 'practice') this.practice = new PracticeRun(kind.plan)
     if (kind?.kind === 'drill') this.drill = new Drill(kind.drill, clock.perfMs / 1000)
     if (kind?.kind === 'drill' && kind.drill.version === 'lab') this.free = new FreeCoach()
     if (where === 'outdoor') this.analyzer.speed = new SpeedTrack()
     this.rec = new PhoneLogRecorder(clock, device, where)
+    this.rec.log.cueLines = lines
     this.rec.event(clock.perfMs / 1000, `state:${this.coach.state}`)
     if (kind)
       this.rec.event(
@@ -242,7 +258,7 @@ export class PhoneRun {
           this.held = this.held.filter((h) => !(h.e.type === 'tone' && h.e.item === e.item))
           continue
         }
-        // フォームの崩れの声（いまはピッチだけ。採点で声にしたとして通す接地・上下動も）とメトロノームは、走る区間に入って DRILL_SETTLE 秒たってから
+        // フォームの崩れの声（ピッチ・接地。採点で声にしたとして通す上下動も）とメトロノームは、走る区間に入って DRILL_SETTLE 秒たってから
         // （しくみの窓は休みをまたぐので、前の区間の値で次の区間の始めに言わないように）。それより前に来たものは捨てる
         const at = this.drill.at(t)
         const pitch = (e.type === 'tone' && e.on) || (e.type === 'speak' && FORM_CUES.has(e.text))
@@ -270,6 +286,14 @@ export class PhoneRun {
       this.speedRefKey = speedKey
       this.rec.event(t, `ref:speed:${a.refSpeed === null ? 'none' : a.refSpeed.toFixed(2)}`)
     }
+    // 体格と速さの目安との比べ（bodyCadence.ts）：走り始めの基準ができたとき1回だけ。見なかった・言わなかったときも理由を記録に残す。
+    // 練習・テスト・崩しの撮影・答えつきの記録では言わない（ふつうの走りだけ）
+    if (!this.bodyChecked && a.ref) {
+      this.bodyChecked = true
+      const c = bodyCadenceCheck({ heightCm: this.heightCm, base: a.ref.cadence, speedMs: a.speed ? a.refSpeed : undefined, special: this.kind !== null })
+      this.rec.event(t, bodyCheckEvent(c))
+      if (c.result === 'low') ev.push({ type: 'speak', text: PHRASES.phoneCadenceBody })
+    }
     if (this.coach.state !== this.lastState) {
       this.lastState = this.coach.state
       this.rec.event(t, `state:${this.coach.state}`)
@@ -279,6 +303,7 @@ export class PhoneRun {
       const ls = this.analyzer.lastSecond
       const s = ss[this.seen++]
       this.rec.second(t, s, ls?.est ?? null, ls?.mount ?? null, ls?.sink ?? null, ls?.side ?? null)
+      if (ls?.side && !this.analyzer.mount.issue) this.sideSecs.push({ t: s.t, agree: ls.side.agree, effL: ls.side.effL, effR: ls.side.effR })
       // 練習：1秒ごとに、鳴らす・止める・テンポを変えるを決める
       if (this.practice) {
         const p = this.practice.second(s.t, s.cadence, this.analyzer.ref?.cadence ?? null, this.coach.state === 'running')
@@ -351,6 +376,7 @@ export class PhoneRun {
     if (this.kind) session.kind = this.kind
     if (this.practice) session.practice = this.practice.result()
     if (this.kind === 'test') session.test = formTestOf(session.samples, session.mount, this.where)
+    session.side = sideTendency(this.sideSecs)
     log.fatigue = session.fatigue ?? null
     session.logId = log.id
     log.sessionId = session.id

@@ -33,6 +33,18 @@
       a.cta { display: block; text-align: center; padding: 16px; border-radius: 30px; background: #c8f03c; color: #0a0c0e; font-weight: 900; text-decoration: none; letter-spacing: 1px; }
       .note { font-size: 12px; color: #6b7480; }
       .brand { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 3px; font-weight: 700; font-size: 18px; }
+      /* 段階（src/why/ のページの段階と同じ中身・同じ見た目） */
+      .steps { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+      .steps h2 { margin: 0 0 2px; font-size: 20px; font-weight: 900; }
+      .step { display: flex; gap: 14px; padding: 16px 18px; border: 1px solid #262c33; border-radius: 20px; background: #14181c; }
+      .step b { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #c8f03c; color: #0a0c0e; font: 700 22px/34px 'Barlow Condensed', sans-serif; text-align: center; }
+      .step h3 { margin: 0; font-size: 16px; font-weight: 900; line-height: 34px; }
+      .step p { font-size: 13px; }
+      .step p.see { color: #f2f4f5; font-size: 15px; font-weight: 700; }
+      .step p.see span { display: inline-block; }
+      .steps a { display: inline-flex; align-items: center; min-height: 44px; color: #c8f03c; font-size: 15px; font-weight: 700; line-height: 1.6; text-decoration: none; }
+      .step a { margin-bottom: -10px; }
+      .steps .next { padding-left: 28px; font-size: 15px; }
     </style>
   </head>
   <body>
@@ -42,6 +54,29 @@
       <video src="run-form-coach-modes.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video>
       <p>使い方は3つ。腰のスマホ、トレッドミルの横に置いたスマホ、体に付けるセンサー。走っている間ずっとあなたのフォームを見て、崩れた瞬間に、声や振動で知らせます。教室で教わったフォームも、ひとりの練習で崩さずに身につけられます。</p>
       <a class="cta" href="/">アプリを開く</a>
+      <section class="steps">
+        <h2>1つずつ、段階を追って</h2>
+        <div class="step">
+          <b>1</b>
+          <div>
+            <h3>腰スマホ</h3>
+            <p>スマホ1台を腰に付けて、外を走る</p>
+            <p class="see"><span>足の回転・</span><span>腰の沈み</span></p>
+            <a href="https://apps.apple.com/jp/app/id6850218861">App Store で見る ›</a>
+          </div>
+        </div>
+        <p class="next">↓　2つが落ち着いたら、次は姿勢へ</p>
+        <div class="step">
+          <b>2</b>
+          <div>
+            <h3>トレッドミル</h3>
+            <p>横に置いたスマホのカメラで、全身を見る</p>
+            <p class="see"><span>猫背・</span><span>頭の位置・</span><span>上体の傾き・</span><span>着地の位置</span></p>
+            <a href="/">ウェブ版を開く ›</a>
+          </div>
+        </div>
+        <a href="/why/">なぜこの順番？　研究・モデルの作り方・使ったデータ ›</a>
+      </section>
       <p><a href="/theory/" style="color:#c8f03c">フォームの見方</a>：研究データから作った見本のフォームと、9つの観点それぞれの根拠。</p>
       <p class="note">※紹介動画には開発中の機能を含みます。</p>
     </main>

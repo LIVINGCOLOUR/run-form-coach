@@ -1,7 +1,7 @@
 // iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中で、navigator.bluetooth の代わりをする。
 // アプリの中のウェブの画面（WKWebView）と、画面の外の JS（JavaScriptCore）には Web Bluetooth がないので、
-// ネイティブの CoreBluetooth（RunFormCoach/BLEHub.swift）につなぎ、ble.ts・heart.ts が使う分だけを同じ形で出す。
-// ble.ts・heart.ts は変えずにそのまま動く（Safari・Bluefy では、これは入らない）。
+// ネイティブの CoreBluetooth（RunFormCoach/BLEHub.swift）につなぎ、ble.ts が使う分だけを同じ形で出す。
+// ble.ts は変えずにそのまま動く（Safari・Bluefy では、これは入らない）。
 //
 // 使う分：requestDevice（選ぶ画面はネイティブ）・getDevices、device の id・name・gatt・'gattserverdisconnected'、
 //   gatt の connected・connect・disconnect・getPrimaryService、service の getCharacteristic、

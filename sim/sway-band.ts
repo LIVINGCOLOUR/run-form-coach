@@ -8,6 +8,7 @@ import { virtualPhone, type SmoothRun } from './phone-data'
 import { trackOf, wobblePhone, type Mount } from './wobble'
 import { BASE_SKIP, LAB_SETTLE, type LabSection } from '../src/modes/phone/labValues'
 import type { PhoneLog } from '../src/modes/phone/log'
+import { currentPhoneLog } from '../src/modes/phone/axes'
 import type { PhoneMeasure } from '../src/modes/phone/signal'
 import { WAIST_SIT } from '../src/modes/sensor/params'
 import { findJump } from '../scripts/treadmill/replay'
@@ -130,7 +131,9 @@ export function real1109(RUNS_DIR: string): Real | string {
   if (!existsSync(drillPath) || !existsSync(phonePath)) return `記録のファイルがない（${RUNS_DIR}）`
   const drill = JSON.parse(readFileSync(drillPath, 'utf8')) as { sections: (Omit<LabSection, 'end'> & { end: number | null; after?: string })[]; jumpAt?: number }
   const phone = JSON.parse(readFileSync(phonePath, 'utf8')) as { log?: PhoneLog } & PhoneLog
-  const log: PhoneLog = phone.log ?? phone
+  // 生の値は、いまの決まり（src/modes/phone/axes.ts：端末の x・y・z 軸まわりの角速度、加速度は W3C の向き）にそろえて読む。
+  // この記録（2026-11-09、iOS の Bluefy）は印のない前の記録なので、角速度の並びと加速度の符号を直す（ブレーキはジャイロで向きを直すので、並びで値が変わる）
+  const log: PhoneLog = currentPhoneLog(phone.log ?? phone)
   const raw = rawOf(log.rows as (number | null)[][], log.columns)
   // 1秒の値は、生の値を今のコードで出し直す（仮想の走りと同じ道。③ はアプリが記録した1秒の値を使ったので、少し違う）
   const ss = appSecs(raw, raw[0].t, raw[raw.length - 1].t)
