@@ -98,7 +98,7 @@ RFC_SHOW_LAB=NO ./ios/RunFormCoach/build.sh device   # /lab/ なし（出すア�
 
 - どれも先に `npm run build` を流し、`web/` を作り直す（`web/` は作ったものなのでリポジトリに入れない）。計算の JS（`phone-core.js`・`sensor-core.js`）と `bt-shim.js` は `js/vite.config.mjs` で作り、`jsc-prelude.js` は写す。
 - iPhone の署名は、有料の登録（Apple Developer Program）をしたチーム（チームの ID は鍵束から読み、表示しない）。開発用のアプリの ID は `dev.runformcoach.app`。2026-12-21 に見た開発用のプロファイルの期限は 2027-12-17（前の無料のチームのときは7日で開けなくなった）。
-- `BUILD=<番号> ./ios/RunFormCoach/build.sh store`：App Store に出すアプリ（`/lab/` なし・Release・版 1.0）を作り、配る用の署名で `.ipa` に書き出す（`$OUT/store/`）。ID は `com.monworks.runformcoach`（開発用と別。App Store に上げたあとは変えられない）。ここでは上げない。上げるときは `DEST=upload` を付ける（本人の OK のあと。同じ番号では2回上げられないので `BUILD` を増やす）。
+- `BUILD=<番号> ./ios/RunFormCoach/build.sh store`：App Store に出すアプリ（`/lab/` なし・Release。版は `VERSION`、既定は次に出す 1.1）を作り、配る用の署名で `.ipa` に書き出す（`$OUT/store/`）。ID は `com.monworks.runformcoach`（開発用と別。App Store に上げたあとは変えられない）。ここでは上げない。上げるときは `DEST=upload` を付ける（本人の OK のあと。同じ番号では2回上げられないので `BUILD` を増やす）。
 - 初めてのときは iPhone の「設定 → 一般 → VPNとデバイス管理」で開発元を信頼する。
 - 許可：位置情報（走り始めたとき。「Appの使用中は許可」）・Bluetooth（センサーをつなぐとき）・カメラ（トレッドミル）・動き（聞かれたら許可。腰スマホの走りで気圧計を使うので、「モーションとフィットネス」を聞かれるはず。実機で確かめていない）。
 

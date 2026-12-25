@@ -2,7 +2,7 @@
 # iPhone アプリ（腰スマホ・トレッドミル・センサーラン）を作って入れる。手順は docs/ios-app.md
 #   ./ios/RunFormCoach/build.sh sim      シミュレータで作って入れる（動きのセンサーはない。模擬データで試す）
 #   ./ios/RunFormCoach/build.sh device   ケーブルでつないだ iPhone に作って入れる
-#   BUILD=<番号> ./ios/RunFormCoach/build.sh store   App Store に出すアプリを作り、上げる形（.ipa）に書き出す（$OUT/store/。上げるのは別の手。docs/ios-app.md）
+#   BUILD=<番号> ./ios/RunFormCoach/build.sh store   App Store に出すアプリ（版は VERSION。既定は次に出す 1.1）を作り、上げる形（.ipa）に書き出す（$OUT/store/。上げるのは別の手。docs/ios-app.md）
 #   ./ios/RunFormCoach/build.sh web      ウェブの束（web/）だけ作り直す
 # 1. ウェブのアプリを作り（npm run build）、紹介動画（promo）と、紹介サイトのページ（why。同じ中身はアプリの中の画面にある）と、プライバシーポリシー（privacy。アプリは公開先のページを Safari で開く）を除いて web/ に写す（カメラ版の骨格の推定 mediapipe・models は入れる。電波のない所でも使えるように）
 # 2. 腰スマホ・センサーランの計算を JavaScriptCore 用の1つの JS（web/phone-core.js・web/sensor-core.js。前置きは js/jsc-prelude.js）に、
@@ -63,7 +63,7 @@ if [ "$MODE" = store ]; then
   rm -rf "$OUT/store" && mkdir -p "$OUT/store"
   xcodebuild -project RunFormCoach.xcodeproj -scheme RunFormCoach -configuration Release -destination "generic/platform=iOS" \
     -derivedDataPath "$OUT" -archivePath "$OUT/store/RunFormCoach.xcarchive" -allowProvisioningUpdates \
-    DEVELOPMENT_TEAM="$TEAM" PRODUCT_BUNDLE_IDENTIFIER="$STORE_ID" MARKETING_VERSION="${VERSION:-1.0}" CURRENT_PROJECT_VERSION="${BUILD:-1}" RFC_SHOW_LAB=NO -quiet archive
+    DEVELOPMENT_TEAM="$TEAM" PRODUCT_BUNDLE_IDENTIFIER="$STORE_ID" MARKETING_VERSION="${VERSION:-1.1}" CURRENT_PROJECT_VERSION="${BUILD:-1}" RFC_SHOW_LAB=NO -quiet archive
   cat > "$OUT/store/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
