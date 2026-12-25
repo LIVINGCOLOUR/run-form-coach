@@ -1,9 +1,10 @@
 import { Fragment, useLayoutEffect, type ReactNode } from 'react'
-import { DATA, END, GLOSS, ITEMS, LEAD, MODEL_GLOSS, MODEL_STEPS, MODEL_USE, STAGES, STAGES_BETWEEN, STAGES_NOTE, STAGES_TITLE, STUDIES, STUDY_COUNT, THEORY_LINK, TITLE, type Item, type Place, type Stage } from './content'
+import { DATA, END, GLOSS, ITEMS, LEAD, MODEL_GLOSS, MODEL_STEPS, MODEL_USE, STAGES, STAGES_BETWEEN, STAGES_NOTE, STAGES_TITLE, STUDIES, STUDY_COUNT, THEORY_LINK, TITLE, type Fact, type Item, type Place, type Stage } from './content'
 import { Footprints, SunkRunner } from './figures'
 import './why.css'
 
-// 「なぜ、この2つ？」のページ。中身は content.ts。紹介サイト（/why/）では全部開いて、アプリの中では2つの理由と段階だけを先に見せ、研究・作り方・データはたたむ
+// 「なぜ、この2つ？」のページ。中身は content.ts。先に見せるのは、2つの理由（絵・研究1つ・アプリでの見方）と段階だけ。
+// ほかの研究・作り方・データは、紹介サイト（/why/）でもアプリの中でも、同じ形でたたむ（2026-12-25 本人の頼み：「折り畳んだりして見やすくして」）
 // onHome：アプリの中で、ホームに戻る
 export function Why({ place, onHome }: { place: Place; onHome?: () => void }) {
   useTopInApp(!!onHome)
@@ -15,7 +16,7 @@ export function Why({ place, onHome }: { place: Place; onHome?: () => void }) {
         <ItemCard key={x.key} item={x} />
       ))}
       <Stages place={place} />
-      <Parts open={place === 'site'} />
+      <Parts />
       <p className="why-end">{END}</p>
       {place !== 'store' && (
         <a className="why-go" href="/theory/">
@@ -23,7 +24,7 @@ export function Why({ place, onHome }: { place: Place; onHome?: () => void }) {
         </a>
       )}
       {onHome && (
-        <button className="primary" onClick={onHome}>
+        <button className="primary quiet" onClick={onHome}>
           ホームへ
         </button>
       )}
@@ -63,7 +64,7 @@ function Head() {
       <h1>
         {TITLE[0]}
         <br />
-        <span>{TITLE[1]}</span>
+        {TITLE[1]}
       </h1>
       <p>{LEAD}</p>
       <p className="why-small">{GLOSS}</p>
@@ -73,27 +74,37 @@ function Head() {
 
 function ItemCard({ item }: { item: Item }) {
   return (
-    <section className="card">
+    <section className="why-item">
       <h2>{item.title}</h2>
       {item.key === 'cadence' ? <Footprints /> : <SunkRunner />}
-      <ul className="why-facts">
-        {item.facts.map((f) => (
-          <li key={f.text}>
-            {f.text}
-            {f.by.map((b) => (
-              <div key={b.who}>
-                <span>{b.who}</span>
-                {b.how && <span>{b.how}</span>}
-              </div>
-            ))}
-          </li>
-        ))}
-      </ul>
-      <p className="why-see">
+      <Facts list={item.facts.slice(0, 1)} />
+      <div className="why-see">
         <b>アプリでは</b>
-        {item.see}
-      </p>
+        <p>{item.see}</p>
+      </div>
+      <Fold title="くわしく" hint={item.more}>
+        <Facts list={item.facts.slice(1)} />
+        {item.how && <p className="why-how">{item.how}</p>}
+      </Fold>
     </section>
+  )
+}
+
+function Facts({ list }: { list: Fact[] }) {
+  return (
+    <ul className="why-facts">
+      {list.map((f) => (
+        <li key={f.text}>
+          {f.text}
+          {f.by.map((b) => (
+            <div key={b.who}>
+              <span>{b.who}</span>
+              {b.how && <span>{b.how}</span>}
+            </div>
+          ))}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -114,7 +125,7 @@ function Stages({ place }: { place: Place }) {
 
 function StageCard({ no, stage, place }: { no: number; stage: Stage; place: Place }) {
   return (
-    <div className="card why-stage">
+    <div className="why-stage">
       <div className="num">{no}</div>
       <div>
         <h3>
@@ -140,32 +151,24 @@ function StageCard({ no, stage, place }: { no: number; stage: Stage; place: Plac
   )
 }
 
-function Parts({ open }: { open: boolean }) {
+function Parts() {
   return (
     <div className="why-parts">
-      <Part title="参考にした研究" hint={`${STUDY_COUNT}本`} open={open}>
+      <Fold title="参考にした研究" hint={`${STUDY_COUNT}本`}>
         <Studies />
-      </Part>
-      <Part title="モデルの作り方" hint={`${MODEL_STEPS.length}つの手順`} open={open}>
+      </Fold>
+      <Fold title="モデルの作り方" hint={`${MODEL_STEPS.length}つの手順`}>
         <Model />
-      </Part>
-      <Part title="精度を上げるために使うデータ" open={open}>
+      </Fold>
+      <Fold title="精度を上げるために使うデータ">
         <DataList />
-      </Part>
+      </Fold>
     </div>
   )
 }
 
-// 研究・作り方・データの1つずつ。閉じるときは、ホームの「設定」と同じ行の形にする
-function Part({ title, hint, open, children }: { title: string; hint?: string; open: boolean; children: ReactNode }) {
-  if (open) {
-    return (
-      <section className="why-part">
-        <h2>{title}</h2>
-        {children}
-      </section>
-    )
-  }
+// たたむ所。ホームの「設定」と同じ行の形にする
+function Fold({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <details className="settings">
       <summary>

@@ -5,6 +5,7 @@ import page from '../../why/index.html?raw'
 import { APP_STORE_URL } from '../core/site'
 import { PHONE_VOICED } from '../modes/phone/session'
 import { REFS, WAIST_REFS } from '../theory/refs'
+import { blocks, firstView, NOTE_MAX } from '../ui/firstView'
 import { DATA, ITEMS, STAGES, STAGES_BETWEEN, STAGES_TITLE, STUDIES, type Place } from './content'
 import { Why } from './Why'
 
@@ -43,6 +44,13 @@ describe('書いてはいけない言葉', () => {
     expect(html('site').match(/<figcaption>[^<]*違いは大きめに描いています/g)).toHaveLength(2)
   })
 
+  // 猫背のときも同じ値が増えることがあり、原因は分けられない。どの出し方でも、判定の説明（アプリでは）に、たたまずに書く（2026-12-25 本人の決め）
+  it.each<Place>(['site', 'web', 'store'])('腰の沈みは、原因までは見分けられず、結果として腰が落ちているとみる、と先に見せる所に書く（%s）', (place) => {
+    const see = firstView(html(place)).split('アプリでは')[2].split('</section>')[0]
+    expect(see).toMatch(/原因までは見分けられません/)
+    expect(see).toMatch(/結果として腰が落ちている/)
+  })
+
   it('センサーランは書かない（段階は腰スマホ → トレッドミルの2つ）', () => {
     expect(html('site')).not.toContain('センサーラン')
     expect(STAGES.map((s) => s.name)).toEqual(['腰スマホ', 'トレッドミル'])
@@ -75,19 +83,33 @@ describe('文献', () => {
   })
 })
 
+// 文字が多くて読みにくいので、先に見せるのは絵・研究1つ・アプリでの見方と段階だけにした（2026-12-25 本人の頼み：「折り畳んだりして見やすくして」）
+describe('先に見せる所とたたむ所', () => {
+  it.each<Place>(['site', 'web', 'store'])('ほかの研究・作り方・データは、どこに出しても同じ形でたたみ、はじめは閉じておく（%s）', (place) => {
+    const s = html(place)
+    const folds = [...s.matchAll(/<details class="settings"><summary><span>(.*?)<\/span>/g)].map((m) => m[1])
+    expect(folds).toEqual(['くわしく', 'くわしく', '参考にした研究', 'モデルの作り方', '精度を上げるために使うデータ'])
+    expect(s.match(/<details/g)).toHaveLength(folds.length)
+  })
+
+  it.each<Place>(['site', 'web', 'store'])('先に見せる文は、1つ80字まで・全部で800字まで（%s）', (place) => {
+    const seen = blocks(firstView(html(place)))
+    for (const s of seen) expect(s.length, s).toBeLessThanOrEqual(NOTE_MAX)
+    expect(seen.join('').length).toBeLessThanOrEqual(800)
+  })
+})
+
 describe('出す場所ごとの違い', () => {
-  it('紹介サイト：左上は /promo/、段階から App Store とウェブ版、最後にフォームの見方。全部開いたまま', () => {
+  it('紹介サイト：左上は /promo/、段階から App Store とウェブ版、最後にフォームの見方', () => {
     const s = html('site')
     expect(hrefs(s).filter((u) => !urls.includes(u))).toEqual(['/promo/', APP_STORE_URL, '/', '/theory/'])
-    expect(s).not.toContain('<details')
     expect(s).not.toContain('ホーム')
   })
 
-  it('ウェブのアプリの中：左上はホーム。論文のほかのリンクはフォームの見方だけ。研究・作り方・データはたたむ', () => {
+  it('ウェブのアプリの中：左上はホーム。論文のほかのリンクはフォームの見方だけ', () => {
     const s = html('web')
     expect(hrefs(s).filter((u) => !urls.includes(u))).toEqual(['/theory/'])
     expect(s).toContain('‹ ホーム</button>')
-    expect(s.match(/<details class="settings">/g)).toHaveLength(3)
     expect(s).not.toContain('いまのアプリ')
   })
 
@@ -97,7 +119,6 @@ describe('出す場所ごとの違い', () => {
     expect(hrefs(s)).toEqual(urls)
     expect(s).toMatch(/腰スマホ<small>いまのアプリ<\/small>/)
     expect(s).toMatch(/トレッドミル<small>ウェブ版<\/small>/)
-    expect(s.match(/<details class="settings">/g)).toHaveLength(3)
   })
 })
 
