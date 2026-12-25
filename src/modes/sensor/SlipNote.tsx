@@ -16,7 +16,7 @@ export function SlipNote({ logId, store }: { logId?: string; store?: string }) {
   }, [logId, store])
   if (!notes.length) return null
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--warn)', fontSize: 14, fontWeight: 700, lineHeight: 1.6 }}>
+    <div className="alert">
       {notes.map((n) => (
         <div key={n}>{n}</div>
       ))}

@@ -1,10 +1,20 @@
+/* 見た目の決まり（2026-12-25 本人の決め：黒と黄緑はそのまま、4つを直す）
+   1. アプリの名前は日本語の字で書く（AppTitle）。英字のロゴと丸い印は使わない
+   2. 箱（--surface の面）は、押せるものと、声の文（.cue）だけ。細い枠線は付けない。
+      読むだけのものは箱に入れず、見出し（.h）と間（.part）と1本の線（.rows・.two）で分ける。見落とすと困る注意（.alert）だけは、色の面にする
+   3. 黄緑（--accent）は、その画面の主役1つだけ（ホーム＝はじめる、走っている間＝ピッチの数字、走ったあと＝声なしで保てた時間）。
+      ほかに使うのは、色に決まった意味があるものだけ（良い走りの帯・正しいフォームの点線・スマホの向きが合った印・選んだ点）
+   4. 小さい字は 13px から、字の灰色は --muted まで。--faint は線と印だけで、字には使わない
+   5. 説明は最初に並べない（同じ日の本人の頼み：「折り畳んだりして見やすくして」）。最初に見せるのは、その画面で要る一言だけ（1つ80字まで）。
+      残りは「くわしく」などの行（More・details.settings）にたたむ。見分けられないこと・危ないこと・動いていないことの知らせは、たたまない。
+      画面ごとの字数の上限は、ui/firstView.ts を使うテストで見る */
 :root {
   --bg: #0a0c0e;
   --surface: #14181c;
-  --stage: #101316;
   --line: #262c33;
+  --rule: #3a424b; /* 絵の地面・グラフの軸（--line より明るい線） */
   --text: #f2f4f5;
-  --muted: #9aa3ad;
+  --muted: #b4bcc5;
   --faint: #6b7480;
   --accent: #c8f03c;
   --warn: #ff8a3d;
@@ -36,7 +46,9 @@ button {
 }
 
 a {
-  color: var(--accent);
+  color: inherit;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 3px;
 }
 
 .page {
@@ -65,26 +77,140 @@ a {
   color: var(--muted);
 }
 
+.app-title {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+
+/* 見出し */
+.h {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* 小さい字（説明・単位・日付） */
+.s {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 読むだけの欄。箱に入れない */
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+/* 押せる箱（前回の走りなど） */
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  border: 0;
+  border-radius: 16px;
   padding: 16px 18px;
 }
 
+/* 絵を置く場所 */
 .stage {
   position: relative;
-  border-radius: 20px;
-  background: var(--stage);
-  border: 1px solid #1e2429;
   overflow: hidden;
+}
+
+/* 声で言ったこと（Caption） */
+.cue {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.6;
+}
+.cue svg {
+  flex: none;
+}
+
+/* 見落とすと困る注意 */
+.alert {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 138, 61, 0.14);
+  color: var(--warn);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* 2つの値を、1本の線で分けて並べる */
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 0 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.two > i {
+  background: var(--line);
+}
+
+/* 名前と値を1行ずつ並べる表（Stat と details.more を入れる） */
+.rows {
+  border-top: 1px solid var(--line);
+}
+.rows > * {
+  border-bottom: 1px solid var(--line);
+}
+.stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  font-size: 15px;
+}
+.stat > :first-child {
+  flex-shrink: 0;
+}
+.stat > :last-child {
+  display: flex;
+  flex-wrap: wrap; /* 字を大きくしたときは、添える値を数字の下へ送る */
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 10px;
+  text-align: right;
+}
+.stat .num {
+  font-size: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 表の中の、値を大きく出す1つ（よい例との差・走りの数字） */
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+}
+
+/* グラフの軸の字（svg の中） */
+.axis {
+  fill: var(--muted);
+  font-family: var(--num);
+  font-size: 14px;
 }
 
 .icon-btn {
   width: 44px;
   height: 44px;
   border-radius: 22px;
-  border: 1px solid var(--line);
+  border: 0;
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -101,7 +227,55 @@ a {
   color: #0a0c0e;
   font-size: 18px;
   font-weight: 900;
-  letter-spacing: 2px;
+  letter-spacing: 0.04em;
+}
+/* 主役が別にある画面の大きなボタン（走っている間の「長押しで終える」、結果の「ホームへ」） */
+.primary.quiet {
+  background: var(--line);
+  color: var(--text);
+}
+
+/* 小さめのボタン（センサーをつなぐ・決める など） */
+.btn {
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--line);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 文の形のボタンとリンク（下線） */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 数字を入れる欄（身長・ベルトの速さ） */
+.field {
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--line);
+  color: var(--text);
+  font-family: var(--num);
+  font-size: 16px;
+}
+.field::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.field[aria-invalid='true'] {
+  border-color: var(--warn);
 }
 
 .seg {
@@ -109,12 +283,16 @@ a {
   gap: 4px;
   padding: 4px;
   background: var(--surface);
-  border: 1px solid var(--line);
   border-radius: 14px;
+}
+/* 設定の箱の中では、箱と同じ色になって見えなくなるので、背景の色にする */
+.settings-body .seg {
+  background: var(--bg);
 }
 
 .seg button {
   height: 44px;
+  padding: 0 2px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -144,9 +322,8 @@ a {
   border: 0;
   background:
     radial-gradient(circle at center, var(--muted) 0 3.5px, transparent 4px) center / 100% 100% no-repeat,
-    radial-gradient(circle at center, #4a535d 0 2px, transparent 2.5px) center / calc((100% - 28px) / 8) 100% repeat-x,
-    var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+    radial-gradient(circle at center, var(--faint) 0 2px, transparent 2.5px) center / calc((100% - 28px) / 8) 100% repeat-x,
+    var(--line);
 }
 .cue-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -154,19 +331,19 @@ a {
   height: 28px;
   border: 0;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--text);
 }
 .cue-slider::-moz-range-track {
   height: 28px;
   border-radius: 14px;
-  background: var(--surface);
+  background: var(--line);
 }
 .cue-slider::-moz-range-thumb {
   width: 28px;
   height: 28px;
   border: 0;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--text);
 }
 .cue-slider:focus-visible {
   outline: 2px solid var(--accent);
@@ -176,7 +353,7 @@ a {
 .cue-ends {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cue-ends span:last-child {
   text-align: right;
@@ -186,22 +363,10 @@ a {
   align-items: center;
   gap: 12px;
   margin-top: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--warn);
-  border-radius: 12px;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 13px;
 }
 .cue-off button {
   flex: none;
-  height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--line);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .share-bar {
@@ -213,19 +378,19 @@ a {
 }
 
 .chip {
+  flex: none;
   height: 36px;
   padding: 0 14px;
   border-radius: 18px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--text);
-  background: var(--line);
-  color: var(--text);
+  background: var(--text);
+  color: var(--bg);
   font-weight: 700;
 }
 
@@ -271,8 +436,8 @@ a {
   max-width: 180px;
   padding: 6px 16px;
   border-radius: 22px;
-  border: 1.5px solid var(--text);
-  background: rgba(10, 12, 14, 0.78);
+  border: 0;
+  background: var(--line);
   color: var(--text);
   font-size: 15px;
   font-weight: 700;
@@ -280,7 +445,6 @@ a {
   text-align: left;
 }
 .end-btn.confirm {
-  border-color: var(--warn);
   background: var(--warn);
   color: #0a0c0e;
 }
@@ -313,10 +477,8 @@ a {
   font-weight: 900;
   line-height: 1.35;
 }
-.live-panel details summary {
-  font-size: 13px;
-  color: var(--muted);
-  cursor: pointer;
+.live-panel details.more > summary {
+  min-height: 44px; /* 映像をせまくしない */
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .live.preview {
@@ -400,7 +562,6 @@ a {
   padding: 10px 18px;
   border-radius: 28px;
   background: rgba(10, 12, 14, 0.86);
-  border: 1px solid var(--line);
 }
 
 /* ホームのスマホ版：やること（走る・練習・テスト）のボタン。どれも同じ形 */
@@ -413,13 +574,13 @@ a {
   padding: 12px 14px;
   min-height: 60px;
   text-align: left;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 14px;
-  background: var(--stage);
+  background: var(--surface);
 }
 
 .phone-action:active {
-  border-color: var(--accent);
+  background: var(--line);
 }
 
 /* ホームの腰スマホの説明の下の1行「なぜ、この2つ？」（src/why/ の画面を開く） */
@@ -430,69 +591,75 @@ a {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
-  font-size: 14px;
+  color: var(--text);
+  font-size: 15px;
   font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 5px;
 }
 
-/* 結果の画面で、説明をたたんでおく欄（くわしく） */
-details.more summary {
-  font-size: 12px;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-/* ホームの設定の欄（腰スマホの基準値・身長など）。初めの値のままで走れるので、ふだんは閉じておく。押せると分かるように、行の形にする */
-details.settings {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--stage);
-}
-details.settings > summary {
+/* たたんでおく欄。押せると分かるように、行の形にして、右に中身の一言（.hint）と向きの印を出す
+   settings：ホームの設定（腰スマホの基準値・身長など。初めの値のままで走れるので、ふだんは閉じておく）
+   more：説明や細かい値（くわしく）・日常では使わないもの（開発用） */
+details.settings > summary,
+details.more > summary {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 52px;
-  padding: 0 14px;
+  padding: 8px 0; /* 名前が2行になっても、上下の線にくっつかない */
   font-size: 15px;
-  font-weight: 700;
   cursor: pointer;
   list-style: none;
 }
-details.settings > summary::-webkit-details-marker {
+details.settings > summary::-webkit-details-marker,
+details.more > summary::-webkit-details-marker {
   display: none;
 }
-details.settings > summary .hint {
+details.settings > summary .hint,
+details.more > summary .hint {
   flex: 1;
   min-width: 0;
   text-align: right;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted);
 }
-details.settings > summary::after {
+details.settings > summary::after,
+details.more > summary::after {
   content: '';
   flex: none;
   width: 7px;
   height: 7px;
+  margin: 0 2px 0 auto;
   border-right: 2px solid var(--muted);
   border-bottom: 2px solid var(--muted);
   transform: rotate(45deg) translate(-2px, -2px);
   transition: transform 0.15s;
 }
-details.settings[open] > summary::after {
+details.settings[open] > summary::after,
+details.more[open] > summary::after {
   transform: rotate(-135deg) translate(-2px, -2px);
+}
+details.settings {
+  border-radius: 16px;
+  background: var(--surface);
+}
+details.settings > summary {
+  padding: 8px 18px;
+  font-size: 16px;
+  font-weight: 700;
 }
 details.settings > .settings-body {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 4px 14px 16px;
+  padding: 4px 18px 16px;
 }
-
-/* 日常では使わないもの（開発用）を閉じておく欄 */
-details.dev summary {
-  font-size: 12px;
-  color: var(--faint);
-  cursor: pointer;
+details.more > .more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 2px 0 16px;
 }

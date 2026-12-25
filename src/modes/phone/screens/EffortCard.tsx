@@ -36,8 +36,8 @@ export function EffortCard({ session: s, onSaved }: { session: PhoneSession; onS
 
   if (effort && !open) {
     return (
-      <div className="card row" style={{ gap: 12 }}>
-        <div style={{ fontSize: 14 }}>{TEXT.label}</div>
+      <div className="row" style={{ gap: 12 }}>
+        <div style={{ fontSize: 15 }}>{TEXT.label}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <span style={{ fontSize: 15, fontWeight: 700 }}>{effortLabel(effort)}</span>
           <button className="chip" onClick={() => setOpen(true)}>
@@ -48,19 +48,19 @@ export function EffortCard({ session: s, onSaved }: { session: PhoneSession; onS
     )
   }
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: 'var(--accent)' }}>
+    <div className="part">
       <div>
-        <div style={{ fontSize: 17, fontWeight: 900 }}>{TEXT.ask}</div>
-        <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>{TEXT.note}</div>
+        <div className="h">{TEXT.ask}</div>
+        <div className="s">{TEXT.note}</div>
       </div>
       <div role="group" aria-label={TEXT.ask} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {EFFORT_STEPS.map((x) => (
-          <button key={x.rpe} className="chip" aria-pressed={effort?.rpe === x.rpe} onClick={() => void choose(x.rpe)} style={{ height: 46, borderRadius: 14, fontSize: 15, color: 'var(--text)' }}>
+          <button key={x.rpe} className="chip" aria-pressed={effort?.rpe === x.rpe} onClick={() => void choose(x.rpe)} style={{ height: 46, borderRadius: 14, fontSize: 15 }}>
             {x.label}
           </button>
         ))}
       </div>
-      {failed && <div style={{ fontSize: 12, color: 'var(--warn)' }}>{TEXT.failed}</div>}
+      {failed && <div style={{ fontSize: 13, color: 'var(--warn)' }}>{TEXT.failed}</div>}
     </div>
   )
 }

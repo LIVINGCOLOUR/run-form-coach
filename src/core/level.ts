@@ -7,9 +7,9 @@ export type Level = 'beginner' | 'intermediate' | 'advanced'
 
 export const LEVEL_LABEL: Record<Level, string> = { beginner: '初心者', intermediate: '中級', advanced: '上級' }
 export const LEVEL_NOTE: Record<Level, string> = {
-  beginner: '注意することを1つずつ増やします。大きな崩れだけ言います',
-  intermediate: '前かがみと腰の高さから始めます。声をかける線はふつうです',
-  advanced: '最初からすべての項目を見ます。小さな崩れも言います',
+  beginner: '注意を1つずつ増やし、大きな崩れだけ言います',
+  intermediate: '前かがみと腰の高さから始め、ふつうの線で言います',
+  advanced: '最初からすべての項目を見て、小さな崩れも言います',
 }
 
 // 段階ごとに、新しく足す項目と、走り出す前に言うこと。最後の段階（STEPS.length）は「すべて」。

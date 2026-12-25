@@ -6,11 +6,13 @@ import { PHRASES } from '../core/phrases'
 import { Logic } from './Logic'
 import { REFS } from './refs'
 import { ContactLink } from '../ui/Contact'
+import { More } from '../ui/parts'
 
 // 脚の長さに対する割合を、小数1桁の % に
 const pct1 = (x: number) => `${Math.round(x * 1000) / 10}`
 
-// フォームの見方：見本のフォームが何から作られているか、9つの観点それぞれの基準・ずれたときに何が起きるか・根拠
+// フォームの見方：見本のフォームが何から作られているか、9つの観点それぞれの基準・ずれたときに何が起きるか・根拠。
+// 先に見せるのは、絵と短い一言だけ。くわしい話・数字・文献は消さずに、たたんで置く（2026-12-25 本人の頼み：「折り畳んだりして見やすくして」「画面上での説明とかも見やすくして」）
 // 見本の数字は src/modes/camera/reference.json（研究データから作ったもの）から出す
 
 const ideal = REFERENCE.ideal
@@ -22,16 +24,13 @@ const stanceMax = (curve: number[], pct: number) => Math.round(Math.max(...curve
 const IDEAL = demoStride({ lean: 7, head: 0, drop: 0 })
 
 type Status = 'coach' | 'record' | 'next'
-const STATUS: Record<Status, { label: string; color: string }> = {
-  coach: { label: '声かけあり', color: 'var(--accent)' },
-  record: { label: '測って記録', color: '#9AA3AD' },
-  next: { label: '準備中', color: '#6B7480' },
-}
+const STATUS: Record<Status, string> = { coach: '声かけあり', record: '測って記録', next: '準備中' }
 
 interface Point {
   no: string
   title: string
-  base: ReactNode // 見本（基準）
+  base: string // 見本（基準）。絵の下に、いつも出す
+  data?: string // 見本と並べる、日本のランナーなどの測定値。ここから下は「くわしく」の中
   off: ReactNode // ずれると何が起きるか
   how: ReactNode // アプリでの見方
   status: Status
@@ -44,9 +43,9 @@ const POINTS: Point[] = [
   {
     no: '01',
     title: '頭の位置',
-    base: '耳が肩の真上にある。走り出したら、まず頭がはっきり前に出ていないかを見て、出ていれば直してもらう。直した形を今日の基準にして、そこから前に出たら声をかける。',
+    base: '耳が肩の真上にある。',
     off: '頭が前に出ると、首と肩が頭を支え続けることになり、上体も前に引っぱられやすい。',
-    how: `首の角度が${FORM.head.neck}°、頭の位置（肩→耳の前傾）が${FORM.head.headLean}°を両方越えたら、走り出しに直してもらう（アプリの骨格の点では、よい姿勢でも大きく出るので、はっきり前に出たときだけ）。そのあとは、今日の基準から${LIMITS.head.cue}°以上前に出た状態が続いたら声をかける。`,
+    how: `首の角度が${FORM.head.neck}°、頭の位置（肩→耳の前傾）が${FORM.head.headLean}°を両方越えたら、走り出しに直してもらう（アプリの骨格の点では、よい姿勢でも大きく出るので、はっきり前に出たときだけ）。そのあとは、直した形を今日の基準にして、そこから${LIMITS.head.cue}°以上前に出た状態が続いたら声をかける。`,
     status: 'coach',
     refs: [],
     demo: { lean: 7, head: 12, drop: 0 },
@@ -55,7 +54,8 @@ const POINTS: Point[] = [
   {
     no: '02',
     title: '上体の傾き',
-    base: '腰から肩にかけて、わずかに前に傾く（見本は7°）。5000mのレースで測ると、接地のときの上体の前傾は日本の一流選手で約8.6°、ケニアの選手で約12.4°だった（筑波大学）。',
+    base: '腰から肩にかけて、わずかに前に傾く（見本は7°）。',
+    data: '5000mのレースで測ると、接地のときの上体の前傾は日本の一流選手で約8.6°、ケニアの選手で約12.4°だった（筑波大学）。',
     off: '97人のランナーを調べた研究では、上体がまっすぐに近い人ほど記録が良かった（関係は弱く、エネルギーの消費とは関係がなかった）。上体を前に倒すと、膝の負担は減るが（7°ほど倒して約6%。減らなかった研究もある）、そのぶんお尻（股関節）の負担が増え、倒した角度に比例して大きくなった。大きく倒すと、エネルギーの消費も増えた（胴の前傾を約5°から12〜16°にして約2%、17〜22°で約8%）。人が自分で選ぶ前傾は、エネルギーの消費がいちばん少ないところに近かった。倒れすぎず、反りすぎずが目安。',
     how: `走り出しに、腰から肩の線が${FORM.trunk.min}〜${FORM.trunk.max}°、足首から肩の線が${FORM.body.min}〜${FORM.body.max}°（正しいフォームの範囲）に入っているかを見て、外れていれば1つずつ直してもらう。そのあとは、整えた形より腰から肩の線が${REL_LIMITS.trunk.cue}°以上、足首から肩の線が${REL_LIMITS.body.cue}°以上、前に倒れたり後ろに起きたりした状態が続いたら声をかける。背中が丸まった形（猫背）は、腰から肩の線の前傾と首の角度が、整えた形からいっしょに増えたとき（小さいほうが${LIMITS.hunch.cue}°を越えたとき）に、前かがみとは別に「${PHRASES.cueHunch}」と言う（横からの骨格の点では背中の曲がりそのものは測れないので、丸まると一緒に動く上体の線と頭で見る）。線の高さはランナーのレベルで変わる（上級ほどきびしい）。走る前のいつもの立ち方（a）からの頭の位置の差と、上体${STAND_REF.hunchTrunk}°以上かつ頭の位置${STAND_REF.hunchHead}°以上という決まった線（本人の記録だけで合わせた候補）は、記録するだけで声にはしない。`,
     status: 'coach',
@@ -97,7 +97,8 @@ const POINTS: Point[] = [
   {
     no: '06',
     title: 'ピッチ',
-    base: `毎分${REFERENCE.cadence}歩（研究データのランナーが、キロ4分10秒前後で走ったときの平均）。日本の男子大学生では、ジョグ（時速約10km）で毎分171.7歩（大阪学院大学・龍谷大学）、トレッドミルの時速15kmで約181歩（筑波大学）。トレッドミルでは地面よりピッチが高めに出る（日本体育大学ほか）。`,
+    base: `毎分${REFERENCE.cadence}歩（研究データのランナーが、キロ4分10秒前後で走ったときの平均）。`,
+    data: '日本の男子大学生では、ジョグ（時速約10km）で毎分171.7歩（大阪学院大学・龍谷大学）、トレッドミルの時速15kmで約181歩（筑波大学）。トレッドミルでは地面よりピッチが高めに出る（日本体育大学ほか）。',
     off: 'いつものピッチを5〜10%上げると、膝が吸収するエネルギーが減り、着地のブレーキと上下動も小さくなった。歩幅が小さくピッチが高い人ほど、エネルギーの消費が少なかった。フルマラソンの前後に同じ速さのトレッドミルで測ると、レースのあともピッチは落ちず、むしろ増える傾向だった（青森県スポーツ科学センター・筑波大学、13人）。',
     how: `足首が腰より一番前に出た瞬間を1歩として数え、1分あたりの歩数を出す（研究データの仮想実験で本当の値との差は±2歩／分ほど）。ピッチはベルトの速さと人で変わるので、ピッチそのものでは声をかけない。走り始めの自分（今日の基準）から、直近${GAIT_DRIFT.window}秒のピッチが${LIMITS.pitch.cue}%以上下がった状態が続いたら、「足の回転が落ちています」と1回だけ言い、あとはその日のテンポのメトロノームで知らせる（スマホ版と同じ）。ベルトの速さを変えた・変えたかもしれない秒（速さの目安が基準から±${Math.round(GAIT_DRIFT.speedTol * 100)}%を越えた）とそのあと${GAIT_DRIFT.after}秒は比べない。仮想実験で、ふつうの走りとベルトの速さを変えただけの走りの外れた声は10分あたり0.01回以下、同じ速さでピッチを下げた人の6割に声が出た。`,
     status: 'coach',
@@ -138,96 +139,96 @@ export function Theory() {
   return (
     <main style={{ maxWidth: 720, margin: '0 auto', padding: 'max(24px, env(safe-area-inset-top)) 16px 48px', display: 'flex', flexDirection: 'column', gap: 28 }}>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <a href="/" style={{ fontFamily: 'var(--num)', letterSpacing: 3, fontWeight: 700, fontSize: 16, color: 'var(--muted)', textDecoration: 'none' }}>
-          RUN FORM COACH
+        <a href="/" style={{ alignSelf: 'flex-start', fontSize: 15, fontWeight: 700 }}>
+          ランフォームコーチ
         </a>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 900, lineHeight: 1.35 }}>
           フォームの見方
           <br />
-          <span style={{ color: 'var(--accent)' }}>見本と、9つの観点</span>
+          見本と、9つの観点
         </h1>
         <p style={P}>
-          ランフォームコーチは、研究データから作った「見本のフォーム」を基準に、走っている人のフォームがどれだけずれているかを見ます。
-          このページでは、見本が何から作られているか、9つの観点それぞれで「見本はどういう走りか」「ずれると何が起きるか」「アプリでどう見ているか」を、根拠の研究と一緒に紹介します。
+          研究データから作った「見本のフォーム」を基準に、走っている人のフォームがどれだけずれているかを見ます。
         </p>
       </header>
 
-      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <section style={SECTION}>
         <H2>判定の根拠</H2>
         <p style={P}>判定の基本は、日本の研究です。</p>
         <ul style={UL}>
           <li>
-            <b>着地</b>：日本の市民ランナーの約96%がかかとから着地しているという調査（福井大学、ハーフマラソン1,254人）
+            <b>着地</b>：かかとで着くかどうかではなく、足が体よりどれだけ前に着いたかを見ます。日本の市民ランナーの約96%は、かかとから着地しています（福井大学）
             <Cite id="tanaka" />
-            をふまえ、かかと着地そのものではなく「足が体よりどれだけ前に着いたか」を見ています。
           </li>
           <li>
-            <b>ピッチ</b>：日本人ランナーの測定（筑波大学、大阪学院大学・龍谷大学、日本体育大学 ほか）
+            <b>ピッチ</b>：日本人ランナーの測定を参考にしています（筑波大学・日本体育大学 ほか）
             <Cite id="yamauchi" />
             <Cite id="tanji" />
             <Cite id="kashiwagi" />
-            を参考にしています。ジョグで1分間に約170歩、トレッドミルでは地面より高めに出ます。
           </li>
           <li>
-            <b>上体の前傾</b>：日本の一流選手の測定（筑波大学、日本陸上競技連盟の協力。前傾 約8.6°）
+            <b>上体の前傾</b>：日本の一流選手の測定（約8.6°）と照らし合わせています（筑波大学、日本陸上競技連盟の協力）
             <Cite id="enomoto" />
-            と照らし合わせています。
           </li>
         </ul>
-        <p style={P}>ほかに、海外の研究も参考にしています。</p>
-        <ul style={UL}>
-          <li>
-            ピッチを少し上げると着地の負担が減る（ウィスコンシン大学マディソン校、2011年）
-            <Cite id="heiderscheit" />
-          </li>
-          <li>
-            体の前傾・大また・走りの効率の関係（ラフバラー大学、2017年 ほか）
-            <Cite id="folland" />
-          </li>
-          <li>
-            見本の走り姿：公開された走りの計測データ（ブラジル・ABC連邦大学、2017年）
-            <Cite id="fukuchi" />
-          </li>
-          <li>
-            骨格の認識：Google の MediaPipe
-            <Cite id="mediapipe" />
-          </li>
-        </ul>
+        <More title="ほかに参考にしているもの" hint="海外の研究など" plain>
+          <ul style={UL}>
+            <li>
+              ピッチを少し上げると着地の負担が減る（ウィスコンシン大学マディソン校、2011年）
+              <Cite id="heiderscheit" />
+            </li>
+            <li>
+              体の前傾・大また・走りの効率の関係（ラフバラー大学、2017年 ほか）
+              <Cite id="folland" />
+            </li>
+            <li>
+              見本の走り姿：公開された走りの計測データ（ブラジル・ABC連邦大学、2017年）
+              <Cite id="fukuchi" />
+            </li>
+            <li>
+              骨格の認識：Google の MediaPipe
+              <Cite id="mediapipe" />
+            </li>
+          </ul>
+        </More>
       </section>
 
       <section style={SECTION}>
         <H2>見本のフォーム</H2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, alignItems: 'start' }}>
-          <div className="stage" style={{ height: 300 }}>
-            <Mannequin frames={IDEAL} upperColor="var(--accent)" width={330} height={300} viewBox="0 0 330 300" transform="translate(40,-8) scale(0.66)" />
-            <div style={{ position: 'absolute', left: 12, top: 10, fontSize: 12, color: '#C9CFD5' }}>実際の速さ（毎分{REFERENCE.cadence}歩）</div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p style={P}>
-              脚の動き（股関節・膝・足首の角度、接地の長さ）は、いつも走っている人（論文では28人。10kmをキロ5分より速く走る人たち）をトレッドミルで3Dモーションキャプチャした公開データ
-              <Cite id="fukuchi" />
-              から作っています。キロ4分10秒前後（サブ3のペース）に合わせ、秒速3.5mと4.5mのデータを合わせました。
-            </p>
-            <p style={P}>
-              データ全体の平均は「ふつうに走っている人」の走りで、かかとから着く人が多く、着地のすねは平均で前に{Math.round(normal.shankAtContact[0])}°倒れています。
-              そこで見本は、<b>着地のすねが鉛直に近い上位4分の1の脚（{ideal.limbs}本・{ideal.runners}人）</b>の平均にしました。
-            </p>
-            <Numbers />
-          </div>
+        <div className="stage" style={{ height: 300 }}>
+          <Mannequin frames={IDEAL} upperColor="var(--accent)" width={330} height={300} viewBox="0 0 330 300" transform="translate(40,-8) scale(0.66)" />
+          <div className="s" style={{ position: 'absolute', left: 0, top: 4 }}>実際の速さ（毎分{REFERENCE.cadence}歩）</div>
         </div>
-        <KneeChart />
-        <Note>
-          データにないもの：腕（脚と反対に振り、肘は90°前後とした）、上体の傾き（7°とした）、頭。股関節の角度は骨盤から見た太ももの角度なので、骨盤の前傾ぶん（データにない）を、接地中に膝が一番曲がった瞬間に足首が腰の真下に来るとして決めています。
-          走りの上下動（跳ね）は、市民ランナー860人の実測（7.7 ± 1.2cm）
-          <Cite id="malisoux" />
-          に合わせました。平面の骨格では骨盤や腕の動きがないぶん上下動が小さく出るため、アニメーションでは接地中の膝をデータの平均より少し深く（最大約51°）曲げています。
-        </Note>
+        <p style={P}>
+          いつも走っている人を計測した公開データ
+          <Cite id="fukuchi" />
+          のうち、着地のすねが鉛直に近い上位4分の1の脚（{ideal.limbs}本・{ideal.runners}人）の平均です。
+        </p>
+        <More hint="作り方・数字・膝の曲がり" plain>
+          <p style={P}>
+            脚の動き（股関節・膝・足首の角度、接地の長さ）は、いつも走っている人（論文では28人。10kmをキロ5分より速く走る人たち）をトレッドミルで3Dモーションキャプチャした公開データ
+            <Cite id="fukuchi" />
+            から作っています。キロ4分10秒前後（サブ3のペース）に合わせ、秒速3.5mと4.5mのデータを合わせました。
+          </p>
+          <p style={P}>
+            データ全体の平均は「ふつうに走っている人」の走りで、かかとから着く人が多く、着地のすねは平均で前に{Math.round(normal.shankAtContact[0])}°倒れています。
+            そこで見本は、すねが鉛直に近い上位4分の1だけで作りました。
+          </p>
+          <Numbers />
+          <KneeChart />
+          <Note>
+            データにないもの：腕（脚と反対に振り、肘は90°前後とした）、上体の傾き（7°とした）、頭。股関節の角度は骨盤から見た太ももの角度なので、骨盤の前傾ぶん（データにない）を、接地中に膝が一番曲がった瞬間に足首が腰の真下に来るとして決めています。
+            走りの上下動（跳ね）は、市民ランナー860人の実測（7.7 ± 1.2cm）
+            <Cite id="malisoux" />
+            に合わせました。平面の骨格では骨盤や腕の動きがないぶん上下動が小さく出るため、アニメーションでは接地中の膝をデータの平均より少し深く（最大約51°）曲げています。
+          </Note>
+        </More>
       </section>
 
       <section style={SECTION}>
         <H2>9つの観点</H2>
         <p style={P}>
-          見本の形（点線）と、ずれた形を重ねて見せています。「声かけあり」は今のアプリで走りながら声をかけている観点、「測って記録」は記録だけしている観点、「準備中」はこれから入れる観点です。
+          見本の形（点線）と、ずれた形を重ねています。
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {POINTS.map((p) => (
@@ -240,26 +241,30 @@ export function Theory() {
 
       <section style={SECTION}>
         <H2>このページの数字について</H2>
-        <ul style={{ ...P, margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <li>研究の多くは、3Dモーションキャプチャなどの精密な装置で測ったものです。アプリはスマホ1台で真横から撮るので、同じ精度では測れません。特に膝や足首の角度は数度の誤差があり、奥側の脚は使えません。</li>
-          <li>声をかける線（5°・15°など）や、判定のロジックの数字は、今は仮の値です。実際の記録を見ながら合わせていきます。</li>
-          <li>研究で分かっているのは「その傾向がある」ということで、一人ひとりの最適なフォームは体格や走力で変わります。アプリが目指すのは、その日のフォームを正しいフォーム（その速さのよい例）と比べて、1つずつ近づけることです。</li>
-          <li>けがの診断や治療のためのものではありません。痛みがあるときは医療機関に相談してください。</li>
-        </ul>
+        <p style={P}>けがの診断や治療のためのものではありません。痛みがあるときは医療機関に相談してください。</p>
+        <More hint="測る精度・仮の値・人による違い" plain>
+          <ul style={UL}>
+            <li>研究の多くは、3Dモーションキャプチャなどの精密な装置で測ったものです。アプリはスマホ1台で真横から撮るので、同じ精度では測れません。特に膝や足首の角度は数度の誤差があり、奥側の脚は使えません。</li>
+            <li>声をかける線（5°・15°など）や、判定のロジックの数字は、今は仮の値です。実際の記録を見ながら合わせていきます。</li>
+            <li>研究で分かっているのは「その傾向がある」ということで、一人ひとりの最適なフォームは体格や走力で変わります。アプリが目指すのは、その日のフォームを正しいフォーム（その速さのよい例）と比べて、1つずつ近づけることです。</li>
+          </ul>
+        </More>
       </section>
 
       <section style={SECTION}>
         <H2>参考にした研究</H2>
-        <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {Object.entries(REFS).map(([id, r]) => (
-            <li key={id} id={`ref-${id}`} style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--muted)' }}>
-              {r.text}{' '}
-              <a href={r.url} target="_blank" rel="noreferrer">
-                リンク
-              </a>
-            </li>
-          ))}
-        </ol>
+        <More title="文献の一覧" hint={`${Object.keys(REFS).length}本`}>
+          <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {Object.entries(REFS).map(([id, r]) => (
+              <li key={id} id={`ref-${id}`}>
+                {r.text}{' '}
+                <a href={r.url} target="_blank" rel="noreferrer">
+                  リンク
+                </a>
+              </li>
+            ))}
+          </ol>
+        </More>
       </section>
 
       <a className="primary" href="/" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
@@ -279,12 +284,18 @@ function H2({ children }: { children: ReactNode }) {
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: 'var(--faint)' }}>{children}</p>
+  return (
+    <p className="s" style={{ margin: 0 }}>
+      {children}
+    </p>
+  )
 }
 
+// 文献の番号。押すと、たたんである一覧を先に開いてから、その行へ行く（閉じたままだと、行き先が見えず動かないブラウザがある）
 function Cite({ id }: { id: string }) {
+  const open = () => document.getElementById(`ref-${id}`)?.closest('details')?.setAttribute('open', '')
   return (
-    <a href={`#ref-${id}`} style={{ fontSize: 12, marginLeft: 2, textDecoration: 'none' }}>
+    <a href={`#ref-${id}`} onClick={open} style={{ marginLeft: 2, fontSize: 13, color: 'var(--muted)' }}>
       [{REFS[id].key}]
     </a>
   )
@@ -298,13 +309,13 @@ function Numbers() {
     ['接地中の膝の曲がり', `最大${stanceMax(ideal.knee[0], ideal.stancePct)}°`, `データ全体 最大${stanceMax(normal.knee[0], normal.stancePct)}°`],
   ]
   return (
-    <div className="card" style={{ padding: '6px 16px' }}>
+    <div className="rows">
       {rows.map(([k, v, n]) => (
-        <div key={k} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
-          <div style={{ fontSize: 14 }}>{k}</div>
+        <div key={k} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '10px 0' }}>
+          <div style={{ fontSize: 15 }}>{k}</div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>{v}</div>
-            <div style={{ fontSize: 11, color: 'var(--faint)' }}>{n}</div>
+            <div className="h">{v}</div>
+            <div className="s">{n}</div>
           </div>
         </div>
       ))}
@@ -314,32 +325,33 @@ function Numbers() {
 
 // 1周（0〜100%）の膝の曲がり：見本（線）と、データ全体の平均±標準偏差（帯）
 function KneeChart() {
-  const W = 680
-  const H = 220
-  const pad = { l: 52, r: 16, t: 10, b: 30 }
+  // スマホの幅でも、中の字が 13px より小さくならない大きさ
+  const W = 360
+  const H = 190
+  const pad = { l: 40, r: 20, t: 8, b: 26 }
   const x = (i: number) => pad.l + (i / 100) * (W - pad.l - pad.r)
   const y = (v: number) => pad.t + (1 - v / 120) * (H - pad.t - pad.b)
   const line = (c: number[]) => c.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')
   const [m, sd] = normal.knee
   const band = m.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v + sd[i]).toFixed(1)}`).join('') + m.map((_, j) => m.length - 1 - j).map((i) => `L${x(i).toFixed(1)} ${y(m[i] - sd[i]).toFixed(1)}`).join('') + 'Z'
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>膝の曲がり（1周＝2歩のあいだ）</div>
+    <div className="part" style={{ maxWidth: 520 }}>
+      <div className="h">膝の曲がり（1周＝2歩のあいだ）</div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="膝の曲がりの見本と、データ全体の範囲">
-        <rect x={x(0)} y={pad.t} width={x(ideal.stancePct) - x(0)} height={H - pad.t - pad.b} fill="#1A2016" />
-        <text x={x(ideal.stancePct / 2)} y={pad.t + 24} fill="#7C8A5A" fontSize={20} textAnchor="middle">
+        <rect x={x(0)} y={pad.t} width={x(ideal.stancePct) - x(0)} height={H - pad.t - pad.b} fill="rgba(200, 240, 60, 0.1)" />
+        <text x={x(ideal.stancePct / 2)} y={pad.t + 18} fill="var(--muted)" fontSize={14} textAnchor="middle">
           接地
         </text>
         {[0, 30, 60, 90, 120].map((v) => (
           <g key={v}>
-            <path d={`M${pad.l} ${y(v)}H${W - pad.r}`} stroke="#1E2429" />
-            <text x={pad.l - 6} y={y(v) + 7} fill="#6B7480" fontSize={18} textAnchor="end">
+            <path d={`M${pad.l} ${y(v)}H${W - pad.r}`} stroke="var(--line)" />
+            <text x={pad.l - 6} y={y(v) + 5} className="axis" textAnchor="end">
               {v}°
             </text>
           </g>
         ))}
         {[0, 25, 50, 75, 100].map((i) => (
-          <text key={i} x={x(i)} y={H - 4} fill="#6B7480" fontSize={18} textAnchor="middle">
+          <text key={i} x={x(i)} y={H - 6} className="axis" textAnchor="middle">
             {i}%
           </text>
         ))}
@@ -347,7 +359,7 @@ function KneeChart() {
         <path d={line(m)} stroke="#9AA3AD" strokeWidth={1.5} strokeDasharray="5 4" fill="none" />
         <path d={line(ideal.knee[0])} stroke="var(--accent)" strokeWidth={3} fill="none" />
       </svg>
-      <div style={{ display: 'flex', gap: 16, fontSize: 12, color: 'var(--muted)', flexWrap: 'wrap' }}>
+      <div className="s" style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap' }}>
         <span>
           <span style={{ display: 'inline-block', width: 18, height: 3, background: 'var(--accent)', verticalAlign: 'middle', marginRight: 6 }} />
           見本（着地がきれいな上位4分の1）
@@ -362,18 +374,17 @@ function KneeChart() {
 }
 
 function PointCard({ p }: { p: Point }) {
-  const st = STATUS[p.status]
   return (
-    <article className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span className="num" style={{ fontSize: 22, color: 'var(--accent)' }}>
+    <article style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 18, borderTop: '1px solid var(--line)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+        <span className="num" style={{ fontSize: 22 }}>
           {p.no}
         </span>
-        <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>{p.title}</h3>
-        <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 10, border: `1px solid ${st.color}`, color: st.color }}>{st.label}</span>
+        <h3 style={{ flexGrow: 1, margin: 0, fontSize: 18, fontWeight: 900 }}>{p.title}</h3>
+        <span className="s">{STATUS[p.status]}</span>
       </div>
       {p.demo && (
-        <div className="stage" style={{ height: 170, display: 'flex', justifyContent: 'center' }}>
+        <div className="stage" style={{ height: 170, paddingLeft: 90, display: 'flex', justifyContent: 'center' }}>
           <Mannequin
             frames={demoStride(p.demo)}
             ghost={IDEAL}
@@ -384,7 +395,7 @@ function PointCard({ p }: { p: Point }) {
             viewBox="0 0 170 170"
             transform="translate(14,-6) scale(0.38)"
           />
-          <div style={{ position: 'absolute', left: 12, top: 10, fontSize: 11, color: '#C9CFD5', lineHeight: 1.6 }}>
+          <div className="s" style={{ position: 'absolute', left: 0, top: 4 }}>
             <span style={{ color: 'var(--warn)' }}>■</span> {p.offLabel}
             <br />
             <span style={{ color: 'var(--accent)' }}>┄</span> 見本
@@ -392,13 +403,16 @@ function PointCard({ p }: { p: Point }) {
         </div>
       )}
       <Field label="見本">{p.base}</Field>
-      <Field label="ずれると">
-        {p.off}
-        {p.refs.map((r) => (
-          <Cite key={r} id={r} />
-        ))}
-      </Field>
-      <Field label="アプリでは">{p.how}</Field>
+      <More hint="ずれると・アプリでは" plain>
+        {p.data && <Field label="測った例">{p.data}</Field>}
+        <Field label="ずれると">
+          {p.off}
+          {p.refs.map((r) => (
+            <Cite key={r} id={r} />
+          ))}
+        </Field>
+        <Field label="アプリでは">{p.how}</Field>
+      </More>
     </article>
   )
 }
@@ -406,7 +420,7 @@ function PointCard({ p }: { p: Point }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <div style={{ fontSize: 11, color: 'var(--faint)', letterSpacing: 1 }}>{label}</div>
+      <div className="s">{label}</div>
       <div style={{ fontSize: 14, lineHeight: 1.75, color: '#D5DADF' }}>{children}</div>
     </div>
   )

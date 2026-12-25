@@ -268,12 +268,13 @@ export function noNextNote(rows: FormRow[]): string {
 // 行の言葉を1文に（記録の書き出しや、確かめの道具で使う）。例「よい例より 0.8° 起きています」
 export const gapSentence = (row: FormRow) => (row.state === 'in' ? 'よい例の範囲です' : `よい例より ${row.gap} ${row.word}${row.state === 'near' ? '（ほぼ同じ）' : ''}`)
 
-// 次の一歩の説明（結果の画面）。声にしない着地の線を越えたときは、走り出しに整えるのではなく、走り出す前に伝える
+// 次の一歩の説明（結果の画面）。差の数字は、すぐ上の「よい例との差」にあるので言い直さない。
+// 声にしない着地の線を越えたときは、走り出しに整えるのではなく、走り出す前に伝える
 export function nextNote(n: Next): string {
-  if (n.kind === 'line' && !voicedLine(n.group)) return '試しの線から一番外れていた項目です（まだ声はかけません）。次の走り出しに、この1つを伝えます'
+  if (n.kind === 'line' && !voicedLine(n.group)) return '試しの線から一番外れていました（まだ声はかけません）。次の走り出しに、この1つを伝えます'
   return n.kind === 'line'
-    ? '声をかける線から一番外れていた項目です。次の走り出しで、まずここを整えます'
-    : `どの項目も声をかける線の内側でした。よい例から一番離れていた項目です（よい例より ${gapOf(n.group, n.gap)} ${GAP_WORD[n.item]}）。次の走り出しに、この1つを伝えます`
+    ? '声をかける線から一番外れていました。次の走り出しで、まずここを整えます'
+    : 'よい例から一番離れていた項目です（声をかける線の内側）。次の走り出しに、この1つを伝えます'
 }
 
 // 今日の意識：ホームに出す1つと、走り出す前に言う1つ（say）を、ここで決める（同じものにする。一度に意識できるのは1つ）
@@ -294,7 +295,8 @@ export function todayFocus(sessions: Session[], p: Progress): Focus {
     const say = startPhrase(p)
     if (p.step >= ALL) return { title: 'すべての項目を見ます', reason: p.justUp ? say : '崩れたときだけ声をかけます。走り出しに、正しいフォームの線へ整えます', say }
     const s = STEPS[p.step]
-    const reason = p.justUp && s.up ? s.up : `${Math.round(LEVEL.minRunSec / 60)}分以上の走りで、これについて声がかからない走りが${LEVEL.advanceAfter}回続いたら、次へ進みます（いま ${p.clean}/${LEVEL.advanceAfter}回）`
+    const left = LEVEL.advanceAfter - p.clean // 次の段階まで、あと何回か
+    const reason = p.justUp && s.up ? s.up : `${Math.round(LEVEL.minRunSec / 60)}分以上の走りで、あと${left > 1 ? `${left}回続けて` : `${left}回`}この声がなければ次へ`
     return { title: s.title, reason, say }
   }
   if (p.justUp) return stage()
@@ -308,15 +310,13 @@ function focusOf(sessions: Session[], p: Progress, stage: () => Focus): Focus {
   if (compared) {
     const n = nextItem(last)
     if (n) {
-      const r = last.form!.find((x) => x.group === n.group)!
-      const good = goodFor(last)
-      const was = `前回は${n.group === 'head' ? '頭' : GROUP_LABEL[n.group]}が ${valueText(r)}`
+      // 前回の値と目指す値は、ホームの走り姿の右に数字で出す（Home.tsx）。線やよい例の範囲は、結果の画面の「よい例との差」にある
+      const kmh = goodFor(last).kmh
+      const was = `前回の${n.group === 'head' ? '頭' : GROUP_LABEL[n.group]}は、`
       const reason =
         n.kind === 'line'
-          ? voicedLine(n.group)
-            ? `${was}（${lineName(n.group)} ${rangeText(n.group)}）。走り出しに、まずここを整えます`
-            : `${was}（${lineName(n.group)} ${rangeText(n.group)}）。足が体より前に着いていました。この1つだけを意識します`
-          : `${was}（よい例 ${goodText(n.group, good)}${good.kmh !== undefined ? `、時速${kmh1(good.kmh)}km` : ''}）。声をかける線の内側ですが、よい例より ${gapOf(n.group, n.gap)} ${past(GAP_WORD[n.item])}。この1つだけを意識します`
+          ? `${was}${lineName(n.group)}の外でした。${voicedLine(n.group) ? '走り出しに、まずここを整えます' : '足が体より前に着いていました'}`
+          : `${was}${kmh !== undefined ? `時速${kmh1(kmh)}kmの` : ''}よい例より ${gapOf(n.group, n.gap)} ${past(GAP_WORD[n.item])}`
       return { item: n.item, next: n, title: NEXT_TEXT[n.item].title, reason, say: FOCUS[n.item] }
     }
   }
@@ -344,6 +344,8 @@ export interface GaitRow {
 
 const pct1 = (x: number) => `${Math.round(x * 1000) / 10}`
 
+// 走りの数字の「くわしく」（測り方）に出す、どの行にも共通のこと
+export const GAIT_HOW = `数字は、走っていた間の1歩ずつの値の真ん中です。「ふつうの走り」は研究データの${GAIT.typical.runs}本（時速${GAIT.typical.kmh.min}〜${GAIT.typical.kmh.max}km）の、下から1割〜上から1割で、よい例ではありません。`
 export const GAIT_NO_CONTACT = '接地時間は、カメラ（毎秒13コマ前後）では測れないので出していません。'
 
 // kmh：その走りの速さ（Session.speedKmh）。腰の高さの範囲は、速いほど低いので、その速さにずらして比べる（params.ts の typicalHipAt）
@@ -351,9 +353,8 @@ export function gaitRows(g: GaitResult, standingHip?: number, kmh?: number): Gai
   const rows: GaitRow[] = []
   const T = GAIT.typical
   const stateOf = (x: number, r: { min: number; max: number }) => (x < r.min ? 'low' : x > r.max ? 'high' : 'in')
-  const typical = `研究データのふつうの走り（時速${T.kmh.min}〜${T.kmh.max}km、${T.runs}本の下から1割〜上から1割）`
+  const typical = (r: { min: number; max: number }) => `ふつうの走り ${pct1(r.min)}〜${pct1(r.max)}%`
   const hipT = typicalHipAt(kmh)
-  const hipTypical = kmh === undefined ? typical : `研究データのふつうの走り（${T.runs}本の下から1割〜上から1割を、時速${kmh1(kmh)}kmにずらしたもの。速いほど腰は低い）`
   if (g.cadence !== undefined) {
     rows.push({ key: 'cadence', label: 'ピッチ', parts: [{ label: '', value: `${Math.round(g.cadence)}`, unit: '歩／分' }], note: 'トレッドミルの速さで変わります。同じ速さの走りどうしで比べてください' })
   }
@@ -363,7 +364,7 @@ export function gaitRows(g: GaitResult, standingHip?: number, kmh?: number): Gai
       key: 'vo',
       label: '上下動（脚の長さに対して）',
       parts: [{ label: '', value: pct1(g.vo), unit: '%' }],
-      range: `${typical} ${pct1(T.vo.min)}〜${pct1(T.vo.max)}%`,
+      range: typical(T.vo),
       state,
       ...(state === 'in' ? {} : { word: state === 'low' ? '範囲より小さめです' : '範囲より大きめです' }),
       note: '毎秒12〜13コマでは山と谷のコマを取り逃がすので、本当の上下動より小さく出ます。範囲も同じ測り方で出しています',
@@ -376,10 +377,10 @@ export function gaitRows(g: GaitResult, standingHip?: number, kmh?: number): Gai
       key: 'hip',
       label: '腰の高さ（立った姿勢に対して）',
       parts: [{ label: '', value: pct1(h), unit: '%' }],
-      range: `${hipTypical} ${pct1(hipT.min)}〜${pct1(hipT.max)}%`,
+      range: typical(hipT),
       state,
       ...(state === 'in' ? {} : { word: state === 'low' ? '範囲より低めです' : '範囲より高めです' }),
-      note: '人どうしの比べは誤差が大きく（±2%ほど）、ふつうの範囲の幅と同じくらいあるので、目安です。走っている間に腰が落ちたときは、声でお知らせしています',
+      note: `${kmh === undefined ? '' : `速いほど腰は低いので、ふつうの走りの範囲は、時速${kmh1(kmh)}kmのところにずらしています。`}人どうしの比べは誤差が大きく（±2%ほど）、ふつうの範囲の幅と同じくらいあるので、目安です。走っている間に腰が落ちたときは、声でお知らせしています`,
     })
   }
   if (g.arm !== undefined && g.elbow !== undefined) {

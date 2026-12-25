@@ -75,23 +75,21 @@ export function Slow({ video: file, go }: { video: File; go: (x: Screen) => void
 
       {phase.name === 'loading' && <p className="muted">骨格のモデルを読み込んでいます…</p>}
       {phase.name === 'scan' && (
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="part">
           <div>1コマずつ骨格を取っています… {Math.round(phase.done * 100)}%</div>
           <div style={{ height: 8, borderRadius: 4, background: 'var(--line)', overflow: 'hidden' }}>
-            <div style={{ width: `${phase.done * 100}%`, height: 8, background: 'var(--accent)' }} />
+            <div style={{ width: `${phase.done * 100}%`, height: 8, background: 'var(--text)' }} />
           </div>
-          <div className="muted" style={{ fontSize: 12 }}>
+          <div className="s">
             スロー動画はコマが多いので、10秒の動画で1〜2分かかります。
           </div>
         </div>
       )}
       {phase.name === 'error' && (
         <>
-          <div className="card" style={{ color: 'var(--warn)', lineHeight: 1.7 }}>
-            {phase.message}
-          </div>
+          <div className="alert">{phase.message}</div>
           {phase.scan && (
-            <button onClick={() => exportScan(phase.scan!, null)} style={LINK}>
+            <button onClick={() => exportScan(phase.scan!, null)} className="link">
               骨格の記録を書き出す（うまくいかなかった原因を調べるため。映像なし）
             </button>
           )}
@@ -100,14 +98,12 @@ export function Slow({ video: file, go }: { video: File; go: (x: Screen) => void
       {phase.name === 'result' && <Report report={phase.report} scan={phase.scan} />}
 
       <div style={{ flexGrow: 1 }} />
-      <button className="primary" onClick={() => go({ name: 'home' })}>
+      <button className="primary quiet" onClick={() => go({ name: 'home' })}>
         ホームへ
       </button>
     </main>
   )
 }
-
-const LINK = { background: 'none', border: 0, padding: 0, color: 'var(--muted)', textDecoration: 'underline', fontSize: 12, alignSelf: 'flex-start' } as const
 
 // 分析に使った骨格の数字（映像なし）を書き出す
 function exportScan(scan: Scan, report: SlowReport | null) {
@@ -124,7 +120,7 @@ function exportScan(scan: Scan, report: SlowReport | null) {
 }
 
 type Tone = 'good' | 'mid' | 'bad'
-const TONE: Record<Tone, string> = { good: 'var(--accent)', mid: '#C9CFD5', bad: 'var(--warn)' }
+const TONE: Record<Tone, string> = { good: 'var(--text)', mid: 'var(--muted)', bad: 'var(--warn)' }
 
 function Report({ report: r, scan }: { report: SlowReport; scan: Scan }) {
   const n = r.contacts.length
@@ -184,27 +180,27 @@ function Report({ report: r, scan }: { report: SlowReport; scan: Scan }) {
 
   return (
     <>
-      <div className="muted" style={{ fontSize: 13, lineHeight: 1.7 }}>
+      <div className="s">
         {r.slow > 1 ? `${r.slow}倍のスロー動画として読みました（実際の時間で毎秒約${Math.round(r.framesPerSec)}コマ）。` : `実際の速さの動画として読みました（毎秒約${Math.round(r.framesPerSec)}コマ）。`}
         接地を{n}回見つけました（確信度：{confidence}）。
       </div>
       <Landing report={r} scan={scan} />
-      <div className="card" style={{ padding: '4px 16px' }}>
+      <div className="rows">
         {rows.map((x) => (
-          <div key={x.label} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
-            <div style={{ fontSize: 14 }}>{x.label}</div>
+          <div key={x.label} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '12px 0' }}>
+            <div style={{ fontSize: 15 }}>{x.label}</div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 18, fontWeight: 700, color: TONE[x.tone] }}>{x.value}</div>
-              <div style={{ fontSize: 11, color: 'var(--faint)' }}>{x.ref}</div>
+              <div className="s">{x.ref}</div>
             </div>
           </div>
         ))}
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.7 }}>
+      <p className="s" style={{ margin: 0 }}>
         スマホ1台・真横からの2Dの測定です。手前の脚だけで数え、左右は同じとみなしています。cm は脚の長さを約90cmとした目安です。見本との比べ方は
         <a href="/theory/">フォームの見方</a>にあります。
       </p>
-      <button onClick={exportData} style={LINK}>
+      <button onClick={exportData} className="link">
         分析の記録を書き出す（骨格の数字だけ・映像なし）
       </button>
     </>
@@ -232,7 +228,7 @@ function Landing({ report: r, scan }: { report: SlowReport; scan: Scan }) {
   return (
     <div className="stage" style={{ display: 'flex', flexDirection: 'column' }}>
       <canvas ref={ref} style={{ width: '100%', height: 'auto', display: 'block' }} />
-      <div style={{ position: 'absolute', left: 10, top: 8, fontSize: 12, color: '#fff', textShadow: '0 1px 2px #000' }}>着地の瞬間</div>
+      <div style={{ position: 'absolute', left: 10, top: 8, fontSize: 13, color: '#fff', textShadow: '0 1px 2px #000' }}>着地の瞬間</div>
     </div>
   )
 }

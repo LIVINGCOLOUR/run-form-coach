@@ -25,6 +25,8 @@ import { SensorRunLog } from '../../sensor/runLog'
 import { queueUpload } from '../../../core/upload/uploads'
 import { IN_LAB } from '../../../core/lab'
 import { isStoreApp } from '../../../core/appShape'
+import { Caption, Status } from '../../../ui/parts'
+import { LocationNotice, MotionNotice } from './LiveNotices'
 
 // スマホ版の走る画面（ウェブ）。スマホを腰のベルトに付けて走る。画面はつけたまま使う（消えないようにしておく）
 // 声は共通のしくみ（engine.ts）が決め、言葉と音声は phrases.ts のものを使う
@@ -281,7 +283,7 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
   }, [])
 
   const note =
-    hud.state === 'waiting' ? '腰のベルトにスマホを付けて、走り出すと始まります' : hud.state === 'paused' ? '一時停止中。走り出すと再開します' : hud.quiet ? '声なしで確認中' : hud.refCadence === null ? '走り始めの基準を作っています（3分）' : ''
+    hud.state === 'waiting' ? 'スマホを腰に付けて、走り出すと始まります' : hud.state === 'paused' ? '一時停止中。走り出すと再開します' : hud.quiet ? '声なしで確認中' : hud.refCadence === null ? '走り始めの基準を作っています（3分）' : ''
   const showNote = !!note && kind?.kind !== 'drill' && !(kind?.kind === 'test' && hud.state === 'running') && !(kind?.kind === 'practice' && hud.practiceBase !== null)
   // 記録するセンサーの数（アプリの中では、アプリの側の記録が引き継いだもの。届くまではウェブの画面がつないでいるもの）
   const recNodes = native && along ? along.nodes : nodes
@@ -294,32 +296,36 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
 
   return (
     <main className="page" style={{ gap: 14 }}>
-      <div className="row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 10, height: 10, borderRadius: 5, background: hud.state === 'running' ? 'var(--accent)' : 'var(--faint)' }} />
-          {label && <div style={{ fontSize: 15, fontWeight: 700 }} className="muted">{label}</div>}
-        </div>
+      <div className="row" style={{ gap: 12 }}>
         <div className="num" style={{ fontSize: 44 }}>{mmss(hud.elapsed)}</div>
+        <div style={{ textAlign: 'right' }}>
+          {label && <div className="h">{label}</div>}
+          <div className="s">{native ? '画面を消しても測ります' : <Status ok={hud.wake} label={hud.wake ? '画面は消えません' : '画面が消えるかも'} />}</div>
+        </div>
       </div>
+      {/* ウェブは、画面が消えると測れない。走り出す前は、自動で消えないときも、消さないように言う（ホームの説明には書かない） */}
+      {!native && (!hud.wake || hud.state === 'waiting') && (
+        <div className="s">{hud.wake ? '画面はつけたままにします（消すと測れません）。' : '画面が消えると測れません。設定の「画面表示と明るさ」→「自動ロック」を「なし」にしてください。'}</div>
+      )}
 
       {hud.drill && <DrillCard d={hud.drill} />}
-      {sim && <div style={{ fontSize: 12, color: 'var(--warn)' }}>模擬データで試しています（{sim}倍の速さ。速さは一定とみなします）</div>}
-      {!sim && where === 'treadmill' && <div style={{ fontSize: 12, color: 'var(--warn)' }}>トレッドミルで試しています（GPS は使わず、速さは一定とみなします）</div>}
+      {sim && <div style={{ fontSize: 13, color: 'var(--warn)' }}>模擬データで試しています（{sim}倍の速さ。速さは一定とみなします）</div>}
+      {!sim && where === 'treadmill' && <div style={{ fontSize: 13, color: 'var(--warn)' }}>トレッドミルで試しています（GPS は使わず、速さは一定とみなします）</div>}
       {kind?.kind === 'practice' && (
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, lineHeight: 1.6 }}>
-          <div style={{ fontWeight: 700 }}>ピッチを上げる練習　{kind.plan.n} / {PRACTICE.runs} 回目</div>
-          <div className="muted">
+        <div className="part" style={{ gap: 4 }}>
+          <div className="h">ピッチを上げる練習　{kind.plan.n} / {PRACTICE.runs} 回目</div>
+          <div className="s">
             {hud.practiceBase === null
               ? 'はじめの3分で、今のピッチを測っています。いつもどおり走ってください'
               : `自分のピッチ ${Math.round(hud.practiceBase)} 歩/分 → 目標 ${Math.round(hud.practiceBase * (1 + PRACTICE.target / 100))} 歩/分（+${PRACTICE.target}%）。音に足音を合わせてください`}
           </div>
-          {practiceOnShare(kind.plan.n) < 1 && <div className="muted">今日は、ときどき音が止まります（鳴らす時間 {Math.round(practiceOnShare(kind.plan.n) * 100)}%）。止まっても同じリズムで</div>}
+          {practiceOnShare(kind.plan.n) < 1 && <div className="s">今日は、ときどき音が止まります（鳴らす時間 {Math.round(practiceOnShare(kind.plan.n) * 100)}%）。止まっても同じリズムで</div>}
         </div>
       )}
       {kind?.kind === 'test' && (
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, lineHeight: 1.6 }}>
-          <div style={{ fontWeight: 700 }}>フォームのテスト　残り {mmss(Math.max(0, FORM_TEST.seconds - hud.elapsed))}</div>
-          <div className="muted">
+        <div className="part" style={{ gap: 4 }}>
+          <div className="h">フォームのテスト　残り {mmss(Math.max(0, FORM_TEST.seconds - hud.elapsed))}</div>
+          <div className="s">
             {prevTest?.speed
               ? `前のテストの速さ ${pace(prevTest.speed)}/km に合わせて、平らな道を走ってください（いま ${pace(hud.speed)}/km）`
               : prevTest
@@ -328,69 +334,48 @@ export function PhoneLive({ sim, where, location, kind, sessions = [], onDone }:
           </div>
         </div>
       )}
-      {showNote && <div style={{ fontSize: 14 }} className="muted">{note}</div>}
+      {showNote && <div style={{ fontSize: 15, lineHeight: 1.6 }}>{note}</div>}
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="part" style={{ gap: 12 }}>
         <div className="row">
-          <div style={{ fontSize: 13 }} className="muted">ピッチ</div>
-          <div style={{ fontSize: 12 }} className="muted">{hud.tone ? `♪ メトロノーム ${Math.round(hud.tempo ?? 0)}` : hud.refCadence !== null ? `走り始め ${Math.round(hud.refCadence)} 歩/分${hud.refLater || !diag ? '' : '（仮）'}` : diag ? '基準はまだ' : ''}</div>
+          <div className="h">ピッチ</div>
+          <div className="s">{hud.tone ? `♪ メトロノーム ${Math.round(hud.tempo ?? 0)}` : hud.refCadence !== null ? `走り始め ${Math.round(hud.refCadence)} 歩/分${hud.refLater || !diag ? '' : '（仮）'}` : diag ? '基準はまだ' : ''}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-          <div className="num" style={{ fontSize: 96, lineHeight: 0.85, color: 'var(--accent)' }}>{hud.cadence !== null ? Math.round(hud.cadence) : '—'}</div>
-          <div style={{ fontSize: 14, paddingBottom: 4 }} className="muted">歩/分</div>
+          <div className="num" style={{ fontSize: 128, lineHeight: 0.82, color: 'var(--accent)' }}>{hud.cadence !== null ? Math.round(hud.cadence) : '—'}</div>
+          <div style={{ fontSize: 16, paddingBottom: 4 }}>歩/分</div>
         </div>
         <Spark values={hud.cadences} ref_={hud.refCadence} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div className="two">
         <Small label="上下動" value={hud.bounceCm !== null ? hud.bounceCm.toFixed(1) : '—'} unit="cm" />
+        <i />
         <Small label="着地のブレーキ" value={hud.brakingMs !== null ? hud.brakingMs.toFixed(2) : '—'} unit="m/s" />
       </div>
 
-      {where === 'outdoor' && !sim && !kind && hud.state === 'running' && hud.gate && !hud.mount && (
-        <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--line)', fontSize: 13, lineHeight: 1.6 }} className="muted">
-          {GATE_TEXT[hud.gate]}（声もメトロノームも出しません）
-        </div>
+      {where === 'outdoor' && !sim && !kind && hud.state === 'running' && hud.gate && !hud.mount && hud.gpsError !== 1 && (
+        <div style={{ fontSize: 14, lineHeight: 1.6 }}>{GATE_TEXT[hud.gate]}（声もメトロノームも出しません）</div>
       )}
-      {where === 'outdoor' && !sim && kind && hud.gpsError === 1 && (
-        <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>
-          位置情報が許可されていないので、速さが分かりません。{kind.kind === 'test' ? '速さがそろっているかを確かめられません。' : '練習のメトロノームは鳴らします。'}
-        </div>
-      )}
-      {where === 'outdoor' && !sim && !kind && hud.gpsError === 1 && (
-        <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>
-          位置情報が許可されていないので、速さが分からず、ピッチの判定（声とメトロノーム）を止めています。記録は取ります。設定の「プライバシーとセキュリティ」→「位置情報サービス」→{native ? '「ランフォームコーチ」' : '「Safari の Web サイト」'}で許可してください。{IN_LAB && 'トレッドミルなら、上の「どこで走る？」で「トレッドミル」を選んでから始めてください。'}
-        </div>
-      )}
+      {where === 'outdoor' && !sim && hud.gpsError === 1 && <LocationNotice native={native} kind={kind?.kind} />}
       {hud.mount && <div style={{ padding: '10px 14px', borderRadius: 14, background: 'var(--warn)', color: '#0A0C0E', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{MOUNT_TEXT[hud.mount]}</div>}
-      {hud.noData && (
-        <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>
-          {native
-            ? '動きのセンサーの値が届いていません。アプリをいったん閉じて開き直し、もう一度ホームから始めてください。'
-            : '動きのセンサーの値が届いていません。許可しなかったときは、Safari をいったん閉じて開き直し、もう一度ホームから始めてください。'}
+      {hud.noData && <MotionNotice native={native} />}
+
+      {diag && (
+        <div className="s" style={{ display: 'flex', gap: '2px 14px', flexWrap: 'wrap' }}>
+          <Status ok={hud.hz >= 30} label={`センサー ${hud.hz}回/秒`} />
+          <Status ok={hud.gyro} label={hud.gyro ? 'ジャイロ あり' : 'ジャイロ なし'} />
+          {where === 'outdoor' && !sim && <Status ok={hud.speed !== null} label={hud.speed !== null ? `GPS ${pace(hud.speed)}/km${hud.refSpeed !== null ? `（基準 ${pace(hud.refSpeed)}）` : ''}` : 'GPS なし'} />}
+          {lab && !sim && <Status ok={recNodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${recNodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
         </div>
       )}
-
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {diag && <Chip ok={hud.hz >= 30} label={`センサー ${hud.hz}回/秒`} />}
-        {diag && <Chip ok={hud.gyro} label={hud.gyro ? 'ジャイロ あり' : 'ジャイロ なし'} />}
-        {native ? <Chip ok label="画面を消しても測ります" /> : <Chip ok={hud.wake} label={hud.wake ? '画面は消えません' : '画面が消えるかも'} />}
-        {diag && where === 'outdoor' && !sim && <Chip ok={hud.speed !== null} label={hud.speed !== null ? `GPS ${pace(hud.speed)}/km${hud.refSpeed !== null ? `（基準 ${pace(hud.refSpeed)}）` : ''}` : 'GPS なし'} />}
-        {lab && !sim && <Chip ok={recNodes.some((n) => n.status === 'connected')} label={`記録するセンサー ${recNodes.filter((n) => n.status === 'connected').length}個（震えません）`} />}
-      </div>
-      {!hud.wake && !native && <div style={{ fontSize: 12 }} className="muted">画面が消えると測れません。設定の「画面表示と明るさ」→「自動ロック」を「なし」にしてください。</div>}
 
       <div style={{ flexGrow: 1 }} />
 
-      {hud.caption && (
-        <div className="pill" style={{ alignSelf: 'center', maxWidth: '100%' }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" style={{ flexShrink: 0 }}><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>
-          <div style={{ fontSize: 16, fontWeight: 900, lineHeight: 1.4 }}>{hud.caption}</div>
-        </div>
-      )}
+      {hud.caption && <Caption text={hud.caption} />}
 
       <button
-        className="primary"
+        className="primary quiet"
         onPointerDown={startHold}
         onPointerUp={endHold}
         onPointerLeave={endHold}
@@ -409,13 +394,13 @@ function DrillCard({ d }: { d: NonNullable<Hud['drill']> }) {
   const { phase, remaining, next } = d
   const running = phase.kind === 'run'
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6, borderColor: running ? 'var(--accent)' : undefined }}>
-      <div className="row" style={{ fontSize: 13 }}>
-        <span className="muted">{d.lab ? '答えつきの記録' : '崩しの撮影'}{running ? `　区間 ${d.n} / ${d.of}` : ''}</span>
-        <span className="muted">{phase.kind === 'done' ? '' : phase.kind === 'free' ? '走った時間' : '残り'}</span>
+    <div className="part" style={{ gap: 6 }}>
+      <div className="row s">
+        <span>{d.lab ? '答えつきの記録' : '崩しの撮影'}{running ? `　区間 ${d.n} / ${d.of}` : ''}</span>
+        <span>{phase.kind === 'done' ? '' : phase.kind === 'free' ? '走った時間' : '残り'}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.15, color: running ? 'var(--accent)' : undefined, minWidth: 0 }}>{phase.name}</div>
+        <div style={{ fontSize: 30, fontWeight: 900, lineHeight: 1.15, minWidth: 0 }}>{phase.name}</div>
         {phase.kind !== 'done' && <div className="num" style={{ fontSize: 56, lineHeight: 0.9, flexShrink: 0 }}>{mmss(Math.ceil(remaining))}</div>}
       </div>
       {phase.how && <div style={{ fontSize: 15, lineHeight: 1.5 }}>{phase.how}</div>}
@@ -432,20 +417,12 @@ function DrillCard({ d }: { d: NonNullable<Hud['drill']> }) {
 
 function Small({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
-    <div className="card" style={{ padding: '12px 14px' }}>
-      <div style={{ fontSize: 12 }} className="muted">{label}</div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-        <span className="num" style={{ fontSize: 34 }}>{value}</span>
-        <span style={{ fontSize: 12, paddingBottom: 3 }} className="muted">{unit}</span>
+    <div>
+      <div className="s">{label}</div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, paddingTop: 4 }}>
+        <span className="num" style={{ fontSize: 36 }}>{value}</span>
+        <span className="s" style={{ lineHeight: 1.3 }}>{unit}</span>
       </div>
-    </div>
-  )
-}
-
-function Chip({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 16, background: ok ? 'rgba(200,240,60,0.16)' : 'rgba(255,138,61,0.16)', border: `1px solid ${ok ? 'var(--accent)' : 'var(--warn)'}`, fontSize: 13, fontWeight: 700, color: ok ? 'var(--accent)' : 'var(--warn)' }}>
-      {ok ? '✓' : '・'} {label}
     </div>
   )
 }

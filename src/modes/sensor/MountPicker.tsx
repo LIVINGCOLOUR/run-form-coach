@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MOUNTS } from './params'
 import { mountLabel, type Mount } from './mount'
+import { More } from '../../ui/parts'
 
 // 頭と胸のセンサーを付ける場所を選ぶ（ホームの「センサー」の枠。SensorPanel.tsx）。横から見た人型の絵（右が前）の点でも、横の文字でも選べる。
 // 選んだ点は緑、ほかは灰色。判定の数字は場所で変えない（params.ts の MOUNTS）
@@ -39,28 +40,27 @@ export function MountPicker({ initial, onDone }: { initial: Mount; onDone: (m: M
     ...MOUNTS.chest.map((p) => ({ key: `c-${p.id}`, x: p.x, y: p.y, on: m.chest === p.id, label: p.label, pick: () => setM((v) => ({ ...v, chest: p.id })) })),
   ]
   const option = (on: boolean) =>
-    ({ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 8px', borderRadius: 10, border: `1px solid ${on ? 'var(--accent)' : 'var(--line)'}`, background: 'transparent', color: on ? 'var(--text)' : 'var(--muted)', fontSize: 13, textAlign: 'left' }) as const
+    ({ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 40, padding: '6px 10px', borderRadius: 10, border: 0, background: on ? 'var(--line)' : 'var(--surface)', color: on ? 'var(--text)' : 'var(--muted)', fontWeight: on ? 700 : 400, fontSize: 14, textAlign: 'left' }) as const
   const dot = (on: boolean) => <span style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, background: on ? 'var(--accent)' : 'var(--faint)' }} />
   const group = (title: string, items: readonly { id: string; label: string; note: string }[], sel: string, pick: (id: string) => void) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 12, fontWeight: 700 }}>{title}</div>
+      <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
       {items.map((p) => (
         <button key={p.id} onClick={() => pick(p.id)} style={option(sel === p.id)} aria-pressed={sel === p.id}>
           {dot(sel === p.id)}
           <span style={{ minWidth: 0 }}>
             {p.label}
-            {p.note && <span className="muted" style={{ fontSize: 11 }}>（{p.note}）</span>}
+            {p.note && <span className="s" style={{ fontWeight: 400 }}>（{p.note}）</span>}
           </span>
         </button>
       ))}
     </div>
   )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, borderRadius: 12, border: '1px solid var(--line)' }}>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>付ける場所</div>
-      <div className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-        頭と胸のセンサーを付ける場所を選んでください。毎回同じ場所に付けると、走りどうしを比べやすくなります。
-        見方はどの場所でも同じです（いまの線は、{mountLabel('head', 'forehead')}と{mountLabel('chest', 'sternum')}で付けた記録から決めました）。
+    <div className="part">
+      <div className="h">付ける場所</div>
+      <div className="s">
+        頭と胸のセンサーを付けた場所を選んでください。毎回同じ場所に付けると、走りを比べやすくなります。
       </div>
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <MountFigure width={104} points={points} />
@@ -69,7 +69,10 @@ export function MountPicker({ initial, onDone }: { initial: Mount; onDone: (m: M
           {group('胸', MOUNTS.chest, m.chest, (id) => setM((v) => ({ ...v, chest: id as Mount['chest'] })))}
         </div>
       </div>
-      <button onClick={() => onDone(m)} style={{ height: 40, borderRadius: 20, border: '1px solid var(--text)', background: 'transparent', color: 'var(--text)', fontSize: 14, fontWeight: 700 }}>
+      <More hint="場所と見方">
+        見方はどの場所でも同じです。いまの線は、{mountLabel('head', 'forehead')}と{mountLabel('chest', 'sternum')}で付けた記録から決めました。
+      </More>
+      <button onClick={() => onDone(m)} className="btn">
         決める
       </button>
     </div>
@@ -92,8 +95,8 @@ export function MountBadge({ mount, head, chest }: { mount: Mount; head: boolean
     words.push(`胸：${p.label}`)
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, alignSelf: 'flex-end' }} className="muted">
-      <span style={{ fontSize: 12 }}>{words.join('、')}</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, alignSelf: 'flex-end' }} className="s">
+      <span>{words.join('、')}</span>
       <MountFigure width={22} points={points} />
     </div>
   )

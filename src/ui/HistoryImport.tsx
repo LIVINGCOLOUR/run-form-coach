@@ -6,7 +6,6 @@ import { markImported } from '../core/upload/uploads'
 // テスト用のページ（/lab/）の「Mac から前の記録を取り込む」。npm run history:export で作ったファイル（rfc-history-….json.gz）を選ぶ。
 // iPhone では「ファイル」から選べる（アプリの書類のフォルダ「このiPhone内 → アプリ」に置いたもの、AirDrop で受け取ったもの）。
 // 結果は画面に出す（アプリの中のウェブの画面では alert が出ないため）
-const linkStyle = { background: 'none', border: 0, padding: 0, color: 'var(--muted)', textDecoration: 'underline', fontSize: 12, textAlign: 'left' } as const
 
 async function importHistoryFile(file: Blob): Promise<ImportResult> {
   const parsed = parseHistory(await readHistoryText(file))
@@ -31,10 +30,10 @@ export function HistoryImport({ onDone }: { onDone?: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <>
-      <button onClick={() => ref.current?.click()} disabled={busy} style={linkStyle}>
+      <button onClick={() => ref.current?.click()} disabled={busy} className="link">
         {busy ? '取り込んでいます…' : 'Mac から前の記録を取り込む（npm run history:export のファイル）'}
       </button>
-      {msg && <div style={{ fontSize: 12, lineHeight: 1.6, color: msg.error ? 'var(--warn)' : undefined }}>{msg.text}</div>}
+      {msg && <div className="s" style={{ color: msg.error ? 'var(--warn)' : 'var(--text)' }}>{msg.text}</div>}
       <input
         ref={ref}
         type="file"
