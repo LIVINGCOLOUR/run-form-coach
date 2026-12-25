@@ -126,6 +126,13 @@ describe('出す場所ごとの違い', () => {
 describe('紹介サイトの入り口（/promo/）', () => {
   const plain = promo.replace(/<[^>]+>/g, '')
 
+  // 「フォームの見方」は、ほぼトレッドミルの説明。どの使い方の説明かが場所で分かるように、「トレッドミル」の箱の中に置く（2026-12-25 本人の OK）
+  it('フォームの見方への入り口は、段階の「トレッドミル」の箱の中だけにある', () => {
+    const box = promo.split('<h3>トレッドミル</h3>')[1].split('</div>')[0]
+    expect(box).toContain('<a href="/theory/">フォームの見方')
+    expect(promo.match(/href="\/theory\/"/g)).toHaveLength(1)
+  })
+
   it('段階の名前・使い方・見るもの・行き先が、/why/ と同じ', () => {
     expect(plain).toContain(STAGES_TITLE)
     expect(plain).toContain(STAGES_BETWEEN)

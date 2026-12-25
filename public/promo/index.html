@@ -33,7 +33,7 @@
       a.cta { display: block; text-align: center; padding: 16px; border-radius: 30px; background: #c8f03c; color: #0a0c0e; font-weight: 900; text-decoration: none; letter-spacing: 1px; }
       .note { font-size: 12px; color: #6b7480; }
       .brand { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 3px; font-weight: 700; font-size: 18px; }
-      /* 段階（src/why/ のページの段階と同じ中身・同じ見た目） */
+      /* 段階（中身は src/why/ のページの段階と同じ。フォームの見方への入り口だけ、こちらは「トレッドミル」の箱の中に置く） */
       .steps { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
       .steps h2 { margin: 0 0 2px; font-size: 20px; font-weight: 900; }
       .step { display: flex; gap: 14px; padding: 16px 18px; border: 1px solid #262c33; border-radius: 20px; background: #14181c; }
@@ -43,7 +43,8 @@
       .step p.see { color: #f2f4f5; font-size: 15px; font-weight: 700; }
       .step p.see span { display: inline-block; }
       .steps a { display: inline-flex; align-items: center; min-height: 44px; color: #c8f03c; font-size: 15px; font-weight: 700; line-height: 1.6; text-decoration: none; }
-      .step a { margin-bottom: -10px; }
+      .step a { display: flex; width: fit-content; padding: 10px 0; box-sizing: border-box; } /* 2行に折れても、箱の下の線にくっつかない */
+      .step a:last-child { margin-bottom: -10px; }
       .steps .next { padding-left: 28px; font-size: 15px; }
     </style>
   </head>
@@ -73,11 +74,11 @@
             <p>横に置いたスマホのカメラで、全身を見る</p>
             <p class="see"><span>猫背・</span><span>頭の位置・</span><span>上体の傾き・</span><span>着地の位置</span></p>
             <a href="/">ウェブ版を開く ›</a>
+            <a href="/theory/">フォームの見方　見本と9つの観点 ›</a>
           </div>
         </div>
         <a href="/why/">なぜこの順番？　研究・モデルの作り方・使ったデータ ›</a>
       </section>
-      <p><a href="/theory/" style="color:#c8f03c">フォームの見方</a>：研究データから作った見本のフォームと、9つの観点それぞれの根拠。</p>
       <p class="note">※紹介動画には開発中の機能を含みます。</p>
     </main>
   </body>
