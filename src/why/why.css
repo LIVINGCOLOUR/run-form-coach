@@ -1,6 +1,6 @@
 /* 「なぜ、この2つ？」（Why.tsx）。色と部品は index.css のものを使い、ここにはこのページだけの形を置く */
 .why {
-  gap: 20px;
+  gap: 28px;
 }
 .why p,
 .why h1,
@@ -21,9 +21,6 @@
   font-size: clamp(24px, 7.4vw, 30px);
   font-weight: 900;
   line-height: 1.35;
-}
-.why h1 span {
-  color: var(--accent);
 }
 .why h2 {
   font-size: 20px;
@@ -49,7 +46,7 @@
 .why header .why-small {
   margin-top: 6px;
 }
-.why > section.card {
+.why-item {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -71,16 +68,22 @@
   text-decoration: none;
 }
 .why-go {
-  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 5px;
 }
 
-/* 絵 */
+/* 絵。読むだけのものなので、箱に入れない（公開中の index.css には、まだ .stage の箱がある。このページだけ先に出しても、同じ見た目にする） */
+.why .stage {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
 .why-prints {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .why-prints svg {
   display: block;
@@ -89,7 +92,8 @@
 }
 .why-fig figcaption {
   margin-top: 6px;
-  font-size: 12px;
+  text-wrap: balance;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -103,11 +107,11 @@
 }
 .why-legend {
   position: absolute;
-  left: 14px;
-  top: 12px;
-  font-size: 12px;
+  left: 0;
+  top: 4px;
+  font-size: 13px;
   line-height: 1.7;
-  color: #c9cfd5;
+  color: var(--muted);
 }
 
 /* 2つの理由 */
@@ -117,35 +121,37 @@
   gap: 12px;
 }
 .why-facts li {
-  padding-left: 12px;
-  border-left: 3px solid var(--accent);
   font-weight: 700;
   line-height: 1.6;
+  text-wrap: balance; /* 「た。」だけが次の行に落ちないように */
 }
 .why-facts li div {
   margin-top: 2px;
-  font-size: 12.5px;
+  text-wrap: wrap;
+  font-size: 13px;
   font-weight: 400;
+  color: var(--muted);
 }
 .why-facts li div span {
   display: inline-block;
   margin-right: 10px;
-  color: #c9cfd5;
 }
-.why-facts li div span + span {
-  color: var(--muted);
-}
-.why .why-see {
+.why-see {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
-  font-size: 13px;
-  line-height: 1.7;
-  color: #c9cfd5;
 }
 .why-see b {
-  display: block;
+  font-size: 13px;
   color: var(--muted);
   font-weight: 400;
+}
+.why .why-see p,
+.why .why-how {
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 /* 段階 */
@@ -153,7 +159,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 12px;
 }
 .why-stage {
   display: flex;
@@ -161,28 +166,20 @@
 }
 .why-stage > .num {
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #0a0c0e;
-  font-size: 22px;
+  width: 18px;
+  font-size: 30px;
   line-height: 34px;
-  text-align: center;
 }
 .why-stage h3 {
   min-height: 34px;
 }
 .why-stage small {
-  padding: 2px 10px;
-  border-radius: 10px;
-  background: var(--line);
-  color: #c9cfd5;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 400;
 }
 .why .why-between {
-  padding-left: 28px;
+  padding-left: 32px;
   color: var(--muted);
 }
 .why-items {
@@ -195,14 +192,11 @@
   margin-bottom: -10px;
 }
 
-/* 研究・作り方・データ。紹介サイトでは開いたまま、アプリの中では1行ずつにたたむ（details.settings の形） */
+/* 研究・作り方・データ（1行ずつにたたむ。details.settings の形） */
 .why-parts {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.why-parts > section {
-  margin-top: 26px;
 }
 .why-part {
   display: flex;
@@ -231,7 +225,8 @@
   color: var(--muted);
 }
 .why-rows a > span {
-  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
 }
 .why-people .num {
   margin-right: 2px;
@@ -250,7 +245,6 @@
   flex: none;
   width: 18px;
   font-size: 24px;
-  color: var(--accent);
 }
 .why .why-end {
   font-size: 13px;
