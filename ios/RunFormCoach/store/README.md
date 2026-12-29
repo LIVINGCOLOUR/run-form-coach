@@ -4,7 +4,19 @@ App Store Connect の説明文・スクリーンショット・プライバシ�
 最初の版は「腰スマホだけ・日本語だけ・日本だけ・無料」（2026-12-19 本人の決め）。声はピッチと腰の沈み（12-19 の「ピッチだけ」から、2026-12-21 に本人が変えた）。上下動・ブレーキ・左右差・気圧計の高さは、記録するか走ったあとに見せるだけ。
 審査で止まりそうなところと出典は `docs/ios-appstore.md`。この文書は、Mindstella（`~/Developer/Seiza/apps/keisaku/store/README.md`、2026-12-17 に審査へ）の形にそろえた。
 
-## いまの状態（2026-12-26）
+## いまの状態（2026-12-29）
+
+**1.1（6）を 2026-12-29 09:33 に TestFlight に上げた。これを審査に出す。** 本人の決め（2026-12-29）：「位置情報がない時は声でも知らせるのは追加して。テスト〔本人の走り〕を待たず更新したい」。
+
+- 1.0 から変わること：画面の見た目と説明（1.1（4）と同じ）、位置情報の許可がないことを走り出す前に声でも言う（`phoneNoLocation`）。**声をかける決まりは 1.0 のまま**（ピッチ 5%・腰の沈み 12%、坂は見ない）。
+- 坂の見分けと腰の沈みの 5% は、坂の走りで確かめたあとの版（1.2）で出す。その形で先に上げた 1.1（5）は、審査に出さない（枝 `phone-downhill-pitch`）。
+- 上げる前に見た：束の版・名前・許可の文・後ろの動き・`RFCShowLab` NO。`web/` 195 ファイルは、シミュレータで動かしたものと同じ。シミュレータで、位置情報を断ると新しい声が鳴り、許可すると鳴らない。実機では見ていない。
+- 「このバージョンの新機能」：
+  > 画面を見やすくしました。
+  > 位置情報の許可がないときは、走り出す前に声でも知らせます。
+  > 声をかける決まりは前と同じです。
+
+### 前の状態（2026-12-26）
 
 **次の版 1.1（4）を、2026-12-26 07:58 に TestFlight に上げた（内部テストの本人だけ。審査には出していない）。** 本人の OK（「画面の直しだけを入れた 1.1 を作って、TestFlight に上げていいですか」→「はい」）のあと。
 
@@ -134,7 +146,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 > The user wears the iPhone in a waist belt or waist pouch and runs outdoors. During the first minutes of a run the app measures the runner's own cadence (steps per minute). If the cadence stays more than 5% below that baseline, the app says one short Japanese voice cue and then plays a short metronome at the starting tempo. It also says a short cue when the estimated share of each step spent on the ground stays clearly above the baseline ("your hips are sinking"). Both thresholds can be adjusted with sliders under "設定" (Settings) on the home screen; the cadence default of 5% is based on published running research, and the app says so when the user moves away from it. Other values (vertical bounce, braking, left/right difference, barometric altitude change) are only recorded, and some are shown on the result screen after the run.
 >
 > HOW TO TEST
-> 1. On the home screen, tap the large button "はじめる" (Start). Allow Location ("While Using the App") and Motion & Fitness when asked.
+> 1. On the home screen, tap the large button "はじめる" (Start). Allow Location ("While Using the App") and Motion & Fitness when asked. If Location is not allowed, the app cannot judge the run; it says so by voice before the run starts and shows how to fix it.
 > 2. Put the iPhone in a waist pouch or running belt and run outdoors for at least 5 minutes. The first 30 seconds to 3 minutes are used to build the baseline, so there is no cue before that.
 > 3. You may lock the screen. Measuring, the voice cue and the metronome continue.
 > 4. To see a cadence cue, run at your normal pace for about 5 minutes, then deliberately take longer, slower steps at the same speed for about 20 seconds.
@@ -165,7 +177,7 @@ iPhone の動きのセンサー（加速度・ジャイロ）で腰の揺れを�
 
 ## スクリーンショット
 
-`store/screenshots/large`・`medium` に5枚ずつ（2026-12-22 に 1.0（3）の画面で撮り直した。シミュレータ iPhone 18 Pro Max・iPhone 17）：1 ホーム、2 ピッチの声、3 腰の沈みの声、4 走ったあと、5 「設定」を開いたところ（基準値のつまみ2つと身長）。本物の画面だが、走りは模擬データ（約12分。ピッチを約7% 落とすところと、上下動を減らして接地の割合を増やすところを1回ずつ）、位置もシミュレータの作り物。撮ったシミュレータ用のアプリの `web/` は、上げた 1.0（3）の束の `web/` と同じ（190 ファイルの SHA-256 が同じ）。App Store Connect に上げたのは medium の5枚。
+`store/screenshots/large`・`medium` に5枚ずつ（2026-12-29 に 1.1（6）の画面で撮り直した。シミュレータ iPhone 18 Pro Max・iPhone 17）：1 ホーム、2 ピッチの声、3 腰の沈みの声、4 走ったあと、5 「設定」を開いたところ（基準値のつまみ2つと身長）。本物の画面だが、走りは模擬データ（約12分。ピッチを約7% 落とすところと、上下動を減らして接地の割合を増やすところを1回ずつ）、位置もシミュレータの作り物。撮ったシミュレータ用のアプリの `web/` は、上げた 1.1（6）の束の `web/` と同じ（195 ファイル）。App Store Connect に上げるのは medium の5枚。
 
 - 大きさは Mindstella と同じ2つ：large（1320×2868）と medium（1206×2622）。Mindstella の文書では、Apple が求めるのは medium の大きさ（iPhone with Dynamic Island, medium display）が最低1枚。iPhone 専用なので iPad の分は要らない。（未確認：こちらでは Apple の文書を読み直していない。上げる画面で求められる大きさを見る）
 - シミュレータで、出すアプリと同じ設定（`RFC_SHOW_LAB=NO`。/lab/ への入り口が写らないもの）で本物の画面を撮る。走りは模擬データなので、数字は作りもの。撮り方（12-21・12-22）：Debug の起動の引数 `-selfcheck YES -replay <模擬の走りの記録>` で動かし、シミュレータに入れる写しにだけ、設定を開く・「はじめる」を押すための小さなスクリプトと、模擬の位置を通す直しを足した（リポジトリには入れていない。同じ速さで約12分かかる）。
