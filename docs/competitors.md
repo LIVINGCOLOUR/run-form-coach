@@ -10,34 +10,43 @@
 - 映像は端末の外に出さない
 - 弱み：カメラ版はトレッドミルの上でしか使えない（外は腰スマホとセンサーラン。姿勢まで見られるのはセンサーだけ）
 
-## 地図（2026-10-09 時点）
+## 地図（2027-01-01 時点）
+
+> 2027-01-01 は、この調べの環境から App Store・Google Play・公式サイトのページを開けなかった（通信の設定で止められた）。今回足した・書き換えた中身は、Web 検索の結果の要約（ストアの説明文の抜き書き）による。ストアの版・評価数・料金は、ページで確かめていない。GitHub のページだけは開いて確かめた。
 
 ### 1. カメラ × 走っている最中に声で直す（このアプリと同じ席）
 
 | 名前 | 中身 | 見立て |
 |---|---|---|
-| [RunForm AI - Running Coach](https://apps.apple.com/app/id6763226958) | 中国系の個人開発（Zhang Wei）。トレッドミルの横に iPhone を置き、走りながら声で指導、13項目とうたう。月 $2.99〜3.99 | 評価数が表示されない。宣伝文だけで、ライバル未満 |
+| [RunForm AI - Running Coach](https://apps.apple.com/app/id6763226958) | 中国系の個人開発（Zhang Wei）。トレッドミルの横に iPhone を置き、走りながら声で指導、13項目・18の言葉とうたう。無料で月5回の「深い解析」、あとは月・3か月・年の定期払い（2027-01-01 の検索の要約。前は月 $2.99〜3.99） | 評価は0件のまま（よそのアプリの集計サイトの値。ページでは未確認）。宣伝文だけで、ライバル未満 |
+| [RunAlign: Knees and Spine](https://apps.apple.com/app/id6829002871)（2027-01-01 に初めて見つけた） | iPhone だけ。トレッドミルの横か前にスマホを立て、1・2・3・5分ごとに10秒だけフォームを見て、そのたびに短い声を1つ言う、とうたう。ひざと背骨に注目。2次元の関節の推定 | **この席に入ってきた製品**。ただし見続けるのではなく、間をあけて少しだけ見る。開発元・料金・評価数・出た日は未確認（検索の要約だけ。ページは開けていない） |
+| [KneeDrive](https://apps.apple.com/us/app/kneedrive/id6761278359) | 「ライブ」は短い区間を撮ってすぐ結果を見せる。トレッドミル用は横から撮って、時間をおいて比べる | 走りながら声で直すとは書いていない（検索の要約）。同じ席ではなく、撮ってすぐ見る形 |
 | [running-form-analyzer](https://github.com/henryczup/running-form-analyzer)、[RunTrack](https://github.com/DrDraesel/runtrack) | GitHub の個人の試作。カメラ＋骨格推定＋その場の表示や音声 | 製品ではない |
 | [Gait Coach](https://github.com/mihirk460/gait_analysis)（2026-09） | 作りはこのアプリとほぼ同じ（iPhone の Safari＋MediaPipe、横と後ろ、読み上げ） | 作者は実機の iPhone で動かしていないと書いている。製品ではない |
+| [runningcoach](https://github.com/aileene9-personal/runningcoach)（2027-01-01 に見つけた） | ブラウザ＋MediaPipe、トレッドミルで後ろか横から撮る。声は1つずつ、約25秒ごと。崩れが約6秒続いたときだけ言い、長い走りでは同じ声を減らす。既定で見るのは腰の落ち（左右）。走ったあとにピッチと腰の落ちのグラフ。GitHub Pages で公開 | 考え方はこのアプリにいちばん近い（1つずつ・続いたら言う・減らす）。星0、実機で確かめたとは書いていない。製品ではない（GitHub のページで確かめた） |
 
-**ちゃんとした製品はまだない。空いている席。**
+**ちゃんとした製品はまだない。** 新しく RunAlign が「トレッドミルの横のスマホで見て声で言う」とうたい始めたが、間をあけて10秒だけ見る形で、見続けて崩れたときに直す形ではない。席は半分空いている。
 
 ### 2. カメラ × 撮ってから解析（混み合っている）
 
 | 名前 | 中身 | 見立て |
 |---|---|---|
-| [Ochy](https://apps.apple.com/jp/app/running-gait-analysis-ochy/id1531481638)（フランス） | 短い動画から解析。トレッドミル用の設定あり（v19.2.0）。月1,500円、年5,000円。英語のみ。評価58件・平均4.5 | **一番手強い**。[170万ドルの資金、adidas adiClub と連携](https://www.businesswire.com/news/home/20250219340484/en/AI-Running-Gait-Platform-Ochy-Secures-1.7M-Pre-Seed-Funding-and-Announces-Integration-within-adidas-adiClub-Program/)、[イギリス陸連と提携](https://www.englandathletics.org/about-us/our-partners/ochy/)。その場で見るモードを足してくる可能性が一番高い |
+| [Ochy](https://apps.apple.com/jp/app/running-gait-analysis-ochy/id1531481638)（フランス） | 短い動画から解析。トレッドミル用の設定あり。月1,500円、年5,000円（2026-10 の値）。英語のみ。評価58件・平均4.5（2026-10 の値）。Google Play は 2026-12-19 に更新（検索の要約）。App Store の更新の説明は、撮った解析を見返す画面（区間の操作・拡大・後ろからの全画面）の話 | **一番手強い**。その場で見るモードは、2027-01-01 の検索では見つからなかった。[足の3D計測の Volumental とつなぎ、イギリスの靴店 Runners Need で使われ始めた](https://product.ferryman.app/en/articles/2026-11-03-ochy/)（2026-11 の記事）。靴店の売り場の道具の方向に進んでいる。[170万ドルの資金、adidas adiClub と連携](https://www.businesswire.com/news/home/20250219340484/en/AI-Running-Gait-Platform-Ochy-Secures-1.7M-Pre-Seed-Funding-and-Announces-Integration-within-adidas-adiClub-Program/)、[イギリス陸連と提携](https://www.englandathletics.org/about-us/our-partners/ochy/)。その場で見るモードを足してくる可能性が一番高い |
 | [RUN!](https://prtimes.jp/main/html/rd/p/000000005.000166599.html)（TNQ Tech、国内） | 3D姿勢解析、床反力の推定、点数化、ストレッチの提案。2025-10 発表 | 撮った後に解析 |
 | [Form Atlas](https://note.com/runner_vision/n/nd39424678c15)、[AI陸上トレーナー](https://play.google.com/store/apps/details?id=com.harutowatanabe.mealier&listing=track-and-field&hl=ja)、[Run Pose Pro](https://apps.apple.com/jp/app/run-pose-pro/id6748298583)、[AIスポーツトレーナー](https://ai-sportstrainer.com/columns/track-and-field-app-comparison)（国内） | 個人や小さな会社。動画から解析 | 撮った後に解析 |
 | [RunForm AI: Running Gait](https://apps.apple.com/us/app/runform-ai-running-gait/id6753753064)（PacoStudio） | 動画を上げると横・後ろから20以上の項目。クレジット制。評価5件・平均3.4 | 撮った後に解析 |
 | Run AiK、StrideIQ | 30秒の動画から解析 | 撮った後に解析 |
+| [Twinrun](https://apps.apple.com/app/id6841560862)（2027-01-01 に見つけた。フランスの理学療法士 Nicolas Litchman の監修） | 自分の走りに、リズムの合うトップ選手の走りを重ねて見せる。着地・ひざ・上体・上下動・ピッチ。解析ごとに払う（定期払いなし）。店やコーチ向けの Pro もある | 撮った後に解析（検索の要約） |
+| [GaitLab Coach](https://apps.apple.com/us/app/gaitlab-coach-run-pain-free/id6755685826) | 横から60秒の動画で、1〜10の点と、痛みの元の崩れと、4週間の計画。$4.99 の買い切りと書いたページもある | 撮った後に解析。けがの予防をうたう（「けが 62% 減」は宣伝文で、根拠は未確認） |
+| [Run Fun Voice Coach](https://apps.apple.com/app/id6752311992) | スマホの前を走って撮るか動画を上げ、解析はクラウド。走っている間の声は Apple Watch（Series 8 以降）と AirPods で、声は ElevenLabs | 走っている間の声は時計のデータで、カメラは撮った後（検索の要約） |
 
 ### 3. 体に付けるセンサー × その場で声（カメラなし）
 
 | 名前 | 中身 | 見立て |
 |---|---|---|
-| [StrideCoach](https://apps.apple.com/jp/app/id6746169274)（Beflex、韓国） | **AirPods の動きのセンサー**で、走りながら声で指導。ピッチ・接地時間・上下動・衝撃・**頭の角度**・左右差など8項目。月800円、年5,000円。評価16件・平均4.9 | **一番近い対抗馬**。外でも使え、機器も要らない。ただし頭しか見えず、上体・体全体・腰は見えない |
-| [Runmetrix](https://runmetrix.casio.com/jp/application/)（カシオ・アシックス） | 腰のセンサー（14,080円）。走りながらの「[リアルタイムコーチング](https://runmetrix.casio.com/jp/rtc/)」（目的別に基本・健康・フォーム改善。イヤホンが要る）を足した | リアルタイムコーチングは**トレッドミルでは使えない**と公式に書いてある（2026-10-20 確認）。声で何を言うかは未確認 |
+| [StrideCoach](https://apps.apple.com/jp/app/id6746169274)（Beflex、韓国） | **AirPods の動きのセンサー**で、走りながら声で指導。ピッチ・接地時間・上下動・衝撃・**頭の角度**・左右差など8項目。月800円、年5,000円（2026-10 の値）。日本 評価16件、米国 約28件・平均約4.7（2027-01-01 の検索の要約。ページでは未確認）。最近の更新は「プロフィールのタブを足した」 | **一番近い対抗馬**。外でも使え、機器も要らない。ただし頭しか見えず、上体・体全体・腰は見えない |
+| [Runmetrix](https://runmetrix.casio.com/jp/application/)（カシオ・アシックス） | 腰のセンサー（14,080円）。走りながらの「[リアルタイムコーチング](https://runmetrix.casio.com/jp/rtc/)」（目的別に基本・健康・フォーム改善。イヤホンが要る）を足した | リアルタイムコーチングは**トレッドミルでは使えない**と公式に書いてある（2026-10-20 確認）。ストアの説明には「トレッドミル計測に対応」とあるが、いつからか、コーチングもトレッドミルで使えるようになったかは未確認（2027-01-01、検索の要約）。声で何を言うかは未確認 |
+| [RunSense](https://apps.apple.com/app/id6763195853)（2027-01-01 に見つけた） | 端末の動きのセンサーで、その場でフォームを見て、崩れたら振動と声で知らせる、とうたう。ピッチ・接地時間・上下動・腕の左右差、0〜100の点、どの区間で疲れて崩れたか。声は有料版。Apple Watch の版もある | 「スマホ（か時計）だけで、走りながら声で知らせる」とうたう初めてのもの。どこに付けるか（腰・ポケット・腕）、開発元、評価数は未確認（検索の要約だけ） |
 | [Lumo Run](https://lumobodytech.com/lumo-run) | 腰のセンサーで、その場で声でフォーム指導していた | **販売終了**。その場のフォーム指導に払い続けてもらう難しさの前例 |
 | NURVV Run（中敷き）、STRIV（中敷き） | 足裏のセンサーで、その場の指導 | 今の状態は未確認 |
 
@@ -45,11 +54,12 @@
 
 | 名前 | 中身 |
 |---|---|
+| Technogym | Google Cloud と組んだ「AI のしくみ」を発表。カメラでのランのフォーム指導は、2027-01-01 の検索では見つからなかった（Life Fitness も見つからなかった） |
 | [Visbody Creator600](https://visbody.com/visbody-creator600/) | 視覚センサー付きのAIトレッドミル。ジム・リハビリ施設・チーム向け。見積もり制。**トレッドミルごと買い替え**が要る |
 | [Runeasi](https://runeasi.ai/)、[DorsaVI](https://dorsavi.com/ai-motion-analysis/) | 理学療法士向け。センサーや動画AI |
 | [LEOMO Performance Center Tokyo](https://jp.leomo.io/pages/lpco) | センサーを5か所に付ける対面の有料診断 |
 | [ジー・サーチ ランニングフォーム診断](https://kyodonewsprwire.jp/index.php/release/202510297997) | 富士通の骨格認識。法人向け |
-| Peloton Run Analysis（2026-10-01 開始） | 新しいトレッドミルのカメラで、ピッチ・歩幅・上下動を見て、走った後に点数（1〜100）と助言。**走っている最中は直さない**：ウィスコンシン大学の生体力学の専門家に相談して「走りながら歩幅を大きく変えさせるのは気が散る・危ない」と判断した（[Pelobuddy](https://www.pelobuddy.com/?p=45644)）。このアプリは、この点への答えを持っておく |
+| Peloton Run Analysis（2026-10-01 開始） | 2027-01-01 の検索でも、走った後だけのまま（その場の声はない）。その場の声は筋トレのほうだけ。新しいトレッドミルのカメラで、ピッチ・歩幅・上下動を見て、走った後に点数（1〜100）と助言。**走っている最中は直さない**：ウィスコンシン大学の生体力学の専門家に相談して「走りながら歩幅を大きく変えさせるのは気が散る・危ない」と判断した（[Pelobuddy](https://www.pelobuddy.com/?p=45644)）。このアプリは、この点への答えを持っておく |
 
 ### 5. 時計（Apple Watch・Garmin）との比較（2026-10-12）
 
@@ -89,7 +99,7 @@
 
 ストアの説明（iTunes の検索 API・Google Play のページ、2026-12-10 に読んだ値）と公式ページで調べた。どのアプリ・時計も実際には使っていない。
 
-**スマホを腰・ポケットに入れて、走っている最中にフォームを声で直すアプリは、見つからなかった。** 近いもの：
+**スマホを腰・ポケットに入れて、走っている最中にフォームを声で直すアプリは、見つからなかった。**（2027-01-01 追記：[RunSense](https://apps.apple.com/app/id6763195853) が「端末の動きのセンサーで、崩れたら振動と声」とうたっている。付ける場所は未確認。上の地図の3に載せた）近いもの：
 
 | 名前 | 何が違うか |
 |---|---|
@@ -127,15 +137,33 @@
 - 確かめていない：Apple Watch の通知が振動か音か、Garmin の声の日本語、時計が同じ通知を何度も鳴らすか
 - 見立て：測る項目は時計のほうが多い。違いは「日本語の声で、何をどう直すかを言い、だんだん減らす」こと。いちばんの心配は Workout Buddy が日本語とフォームの声に広がること。時計では見えない腰の沈みなどを声にするのが強みになる
 
-## 見立て（2026-10-09）
+## 見立て（2027-01-01）
 
-1. カメラで見続けて、その場で声で直す席は空いている。これが売り。
-2. 一番近いのは StrideCoach（AirPods だけ、外でも使える）。手軽さは向こうが上。こちらの差は**全身の姿勢が見える**こと。
+1. カメラで見続けて、その場で声で直す席は、まだちゃんとした製品がいない。ただ、RunAlign（間をあけて10秒だけ見て声を1つ）が入ってきた。「見続けて、崩れたときだけ言う」「今日の自分と正しいフォームを基準にする」「日本語」が差になる。RunAlign が実際に動くか・評価が付くかを来月見る。
+2. 一番近いのは StrideCoach（AirPods だけ、外でも使える）。手軽さは向こうが上。こちらの差は**全身の姿勢が見える**こと。腰スマホの席には RunSense（端末のセンサーで、崩れたら声と振動）がうたい始めた。
 3. Lumo Run が販売終了していることから、個人に月額で払い続けてもらうのは難しい。
-4. 後から入ってくるなら Ochy。今は英語のみなので、日本では時間がある。
-5. ジム・コーチ向けでは強みがある。Visbody はトレッドミルごと買い替えさせるが、こちらは**今あるトレッドミルにスマホを置くだけ**。
+4. 後から入ってくるなら Ochy。今は英語のみで、靴店の売り場の道具に力を入れているので、日本では時間がある。
+5. ジム・コーチ向けでは強みがある。Visbody はトレッドミルごと買い替えさせるが、こちらは**今あるトレッドミルにスマホを置くだけ**。Peloton・Technogym も、走りながらの声のフォーム指導はまだ出していない。
+6. 時計は変わらない。Workout Buddy は英語とスペイン語のまま、watchOS 27.2 にフォームの新しい機能は見つからなかった。Garmin も声でフォームを直す機能は見つからなかった。
+7. 名前：Garmin の時計に入れるよその人のアプリに「[RunFormCoach](https://apps.garmin.com/en-US/apps/26271b4b-660c-44c3-be6e-cb736013f9db)」（心拍あたりの距離など、走りの効率を出す。無料、★4.7、1,000以上。検索の要約）がある。英語の名前（RUN FORM COACH）で出すときは、かぶることを覚えておく。
 
 ## 調べた記録
+
+### 2027-01-01
+
+- **この調べの環境から、App Store・Google Play・iTunes の検索 API・公式サイト（ochy.io・runmetrix.casio.com など）を開けなかった**（通信の設定で止められた）。そのため、今回は Web 検索の結果の要約で調べた。ストアの版・評価数・料金は、どれもページで確かめていない。GitHub だけは開けた。
+- **同じ席の新顔：[RunAlign: Knees and Spine](https://apps.apple.com/app/id6829002871)**。トレッドミルの横か前の iPhone で、1〜5分ごとに10秒だけフォームを見て、短い声を1つ言う、とうたう。見続ける形ではない。開発元・料金・評価は未確認。
+- GitHub の試作 [runningcoach](https://github.com/aileene9-personal/runningcoach)：ブラウザ＋MediaPipe、トレッドミル、約25秒ごとに声を1つ、崩れが約6秒続いたら言う、減らす。このアプリの考え方に近い。星0で、製品ではない。
+- 腰スマホに近い新顔：[RunSense](https://apps.apple.com/app/id6763195853)。端末の動きのセンサーで、崩れたら振動と声で知らせる、とうたう（声は有料版）。付ける場所は未確認。
+- 撮ってから解析の新顔：[Twinrun](https://apps.apple.com/app/id6841560862)（トップ選手の走りと重ねる。解析ごとに払う）、[GaitLab Coach](https://apps.apple.com/us/app/gaitlab-coach-run-pain-free/id6755685826)（60秒の動画で点と4週間の計画）、[KneeDrive](https://apps.apple.com/us/app/kneedrive/id6761278359)（撮ってすぐ見る「ライブ」）、[Run Fun Voice Coach](https://apps.apple.com/app/id6752311992)（声は Apple Watch のデータ、カメラは撮った後）。
+- Ochy：その場で見るモードは見つからなかった。Google Play は 2026-12-19 に更新。足の3D計測の Volumental とつなぎ、イギリスの靴店で使われ始めた（[2026-11 の記事](https://product.ferryman.app/en/articles/2026-11-03-ochy/)）。
+- StrideCoach：米国で約28件・平均約4.7、日本は16件のまま（要約の値）。上体や腰、トレッドミル対応は見つからなかった。
+- RunForm AI - Running Coach：評価は0件のまま（よそのアプリの集計サイトの値）。無料で月5回、あとは定期払いの形に変わったらしい（要約）。
+- RUN!（TNQ Tech）：2026年の更新は見つからなかった。Runmetrix：ストアの説明に「トレッドミル計測に対応」。リアルタイムコーチングがトレッドミルで使えるかは未確認。
+- Peloton の Run Analysis は走った後だけのまま。Technogym は Google Cloud と組んだ AI を発表したが、カメラのランの指導は見つからなかった。
+- 時計：Workout Buddy は英語とスペイン語のまま（[Apple のユーザガイド](https://support.apple.com/en-ae/guide/watch/apd65c7938e6/watchos)）。watchOS 27.2・Garmin に、姿勢を見る・言葉で直し方を言う機能は見つからなかった。
+- 料金：解析ごと・買い切り（Twinrun・GaitLab）と、無料の回数つきの定期払い（RunForm AI）が増えた。月額の相場は確かめていない。
+- どのアプリも実際には使っていない。
 
 ### 2026-10-20（海外と競合を足した）
 
@@ -162,4 +190,7 @@
 5. **RUN!**・国内の個人開発：その場で見る機能が足されていないか
 6. **ジム向け**：トレッドミルのメーカー（Technogym・Life Fitness・国内のジムチェーン）がカメラでのフォーム指導を入れていないか
 7. 料金の変化（月額の相場）
-8. **時計（Apple Watch・Garmin）**：姿勢（猫背・上体の前傾）を測り始めていないか、走っている最中に言葉で直し方を言うようになっていないか。watchOS と Garmin の新機能の発表。上の比較表も書き換える
+8. **前回見つけた新顔**：RunAlign（id6829002871。いちばん大事。開発元・料金・評価数・出た日・本当に見続けないのか）、RunSense（id6763195853。付ける場所・評価数）、runningcoach（GitHub。製品になるか）、KneeDrive・Twinrun・GaitLab Coach・Run Fun Voice Coach
+   - 検索例：`treadmill form monitor voice cue iPhone camera`、`running form real time motion sensors voice alerts`
+   - **調べる環境の通信の設定で、apps.apple.com・itunes.apple.com・play.google.com と主な公式サイトを開けるようにしておく。** 2027-01-01 は止められて、検索の要約でしか確かめられなかった
+9. **時計（Apple Watch・Garmin）**：姿勢（猫背・上体の前傾）を測り始めていないか、走っている最中に言葉で直し方を言うようになっていないか。watchOS と Garmin の新機能の発表。上の比較表も書き換える
