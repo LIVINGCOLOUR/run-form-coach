@@ -31,6 +31,7 @@ import { POSE, SPEED_FIT } from '../../sensor/params'
 import { fitSpeedA, saveSpeedFit } from '../../sensor/speedFit'
 import { loadBeltText, parseKmh, runSpeedOf, saveBeltText } from '../belt'
 import { YAW_PHRASE, faceOf, yawArrowDir, yawHint, yawInside, yawOffDeg, yawSideOf, type ArrowDir, type YawLevel } from '../yawGuide'
+import { Status } from '../../../ui/parts'
 
 type Phase = 'loading' | 'setup' | 'baseline' | 'run' | 'error'
 
@@ -890,15 +891,16 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
             {hud.phase === 'baseline' && hud.framing === 'ok' && (
               <div className="num" style={{ fontSize: 44, lineHeight: 1, color: 'var(--accent)' }}>{Math.max(1, Math.min(3, hud.countdown ?? 3))}</div>
             )}
-            <div className="live-status" role="status" style={{ color: status.ok ? 'var(--accent)' : 'var(--warn)' }}>
+            <div className="live-status" role="status" style={{ color: !status.ok ? 'var(--warn)' : hud.phase === 'baseline' ? 'var(--text)' : 'var(--accent)' }}>
               {status.text}
             </div>
           </div>
           {hud.phase === 'setup' && hud.framing === 'ok' && hud.yawDeg !== null && <YawMeter deg={hud.yawDeg} ok={hud.yawOk} />}
           {hud.phase === 'setup' && !file && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15 }}>
               <span style={{ flexGrow: 1 }}>ベルトの速さ</span>
               <input
+                className="field"
                 type="number"
                 inputMode="decimal"
                 step={0.1}
@@ -911,25 +913,26 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
                   setBeltText(e.target.value)
                   saveBeltText(e.target.value)
                 }}
-                style={{ width: 110, padding: '6px 8px', borderRadius: 10, border: `1px solid ${beltInvalid ? 'var(--warn)' : 'var(--line)'}`, background: 'rgba(255,255,255,0.06)', color: 'var(--text)', fontSize: 16, fontFamily: 'var(--num)' }}
+                aria-invalid={beltInvalid}
+                style={{ width: 96 }}
               />
-              <span className="muted">km/h</span>
+              <span className="s">km/h</span>
             </label>
           )}
           {hud.phase === 'setup' && beltInvalid && (
-            <div style={{ fontSize: 12, color: 'var(--warn)' }}>
+            <div style={{ fontSize: 13, color: 'var(--warn)' }}>
               時速{SPEED_FIT.kmhMin}〜{SPEED_FIT.kmhMax}kmの数字を入れてください（このままだと使いません）
             </div>
           )}
-          <details>
+          <details className="more">
             <summary>くわしく</summary>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8, fontSize: 12, lineHeight: 1.5 }} className="muted">
+            <div className="more-body s" style={{ gap: 8, paddingBottom: 4 }}>
               {hud.phase === 'setup' && (
                 <>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <Chip ok={hud.framing === 'ok'} label="全身" />
-                    <Chip ok={hud.checks.side} label={hud.checks.side ? '真横' : `真横（ずれ ${hud.checks.sideDeg}°）`} />
-                    <Chip ok={hud.checks.light} label="明るさ" />
+                  <div style={{ display: 'flex', gap: '2px 14px', flexWrap: 'wrap' }}>
+                    <Status ok={hud.framing === 'ok'} label="全身" />
+                    <Status ok={hud.checks.side} label={hud.checks.side ? '真横' : `真横（ずれ ${hud.checks.sideDeg}°）`} />
+                    <Status ok={hud.checks.light} label="明るさ" />
                   </div>
                   {hud.problem && <div style={{ color: 'var(--text)', fontSize: 14 }}>{hud.problem}</div>}
                   <div>そろうと、触らなくても次へ進みます{cameraLens === 'ultra' ? '（超広角）' : ''}。点線の間に頭から足まで入れてください</div>
@@ -948,10 +951,9 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
 
       {dark && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18 }}>
-          <div style={{ width: 14, height: 14, borderRadius: 7, background: 'var(--accent)' }} />
-          <div style={{ fontSize: 13, color: 'var(--faint)' }}>{darkText}</div>
+          <div className="s">{darkText}</div>
           {full && <FullBadge />}
-          {hud.phase === 'run' && <div className="num" style={{ position: 'absolute', right: 24, top: 20, fontSize: 28, color: '#4A525B' }}>{mmss(hud.elapsed)}</div>}
+          {hud.phase === 'run' && <div className="num" style={{ position: 'absolute', right: 24, top: 20, fontSize: 28, color: 'var(--muted)' }}>{mmss(hud.elapsed)}</div>}
         </div>
       )}
 
@@ -960,7 +962,7 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
           {hud.phase === 'run' && (
             <div style={{ position: 'absolute', right: 16, top: 'max(16px, env(safe-area-inset-top))', textAlign: 'right' }}>
               <div className="num" style={{ fontSize: 56 }}>{mmss(hud.elapsed)}</div>
-              <div style={{ fontSize: 13 }} className="muted">
+              <div className="s">
                 {hud.state === 'paused' ? '一時停止中' : hud.quiet ? '声なしで確認中' : ''}
               </div>
             </div>
@@ -975,8 +977,8 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
                   ['体全体の前傾', last.body, overCue('body', judged(last, 'body')) || overCue('bodyBack', judged(last, 'bodyBack'))],
                 ] as [string, number, boolean][]
               ).map(([label, v, bad]) => (
-                <div key={label} style={{ background: 'rgba(10,12,14,0.78)', border: `1px solid ${bad ? 'var(--warn)' : 'var(--line)'}`, borderRadius: 12, padding: '8px 12px' }}>
-                  <div style={{ fontSize: 11, color: '#C9CFD5' }}>{label}</div>
+                <div key={label} style={{ background: 'rgba(10,12,14,0.78)', borderRadius: 12, padding: '8px 12px' }}>
+                  <div className="s">{label}</div>
                   <div className="num" style={{ fontSize: 26, color: bad ? 'var(--warn)' : 'var(--text)' }}>
                     {label === '頭と背中' ? '+' : ''}
                     {v.toFixed(1)}°
@@ -989,7 +991,7 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
           {hud.caption && (
             <div style={{ position: 'absolute', left: '50%', bottom: 90, transform: 'translateX(-50%)', maxWidth: '90%' }}>
               <div className="pill">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>
                 <div style={{ fontSize: 20, fontWeight: 900 }}>{hud.caption}</div>
               </div>
             </div>
@@ -997,13 +999,13 @@ export function Live({ video: file, sessions = [], onDone }: { video?: File; ses
 
           {hud.phase === 'run' && (
             <div style={{ position: 'absolute', left: 16, right: 16, bottom: 'max(16px, env(safe-area-inset-bottom))', display: 'flex', alignItems: 'flex-end', gap: 16 }}>
-              <div style={{ flexGrow: 1, display: 'flex', alignItems: 'flex-end', gap: 14, padding: '10px 14px', borderRadius: 14, background: 'rgba(10,12,14,0.78)', border: '1px solid var(--line)' }}>
+              <div style={{ flexGrow: 1, display: 'flex', alignItems: 'flex-end', gap: 14, padding: '10px 14px', borderRadius: 14, background: 'rgba(10,12,14,0.78)' }}>
                 <div>
-                  <div style={{ fontSize: 11, color: '#C9CFD5' }}>姿勢スコア</div>
+                  <div className="s" style={{ whiteSpace: 'nowrap' }}>姿勢スコア</div>
                   <div className="num" style={{ fontSize: 30, color: (last?.score ?? 100) < 80 ? 'var(--warn)' : 'var(--accent)' }}>{last ? last.score : '—'}</div>
                 </div>
                 <Spark values={hud.scores} />
-                <div style={{ fontSize: 11 }} className="muted">直近10分</div>
+                <div className="s" style={{ whiteSpace: 'nowrap' }}>直近10分</div>
               </div>
             </div>
           )}
@@ -1031,9 +1033,9 @@ function framePhaseOf(phase: Phase, state?: CoachState): FramePhase {
   return 'setup'
 }
 
-// 全コマ記録のときの小さな印（画面が暗いときも見える色で）
+// 全コマ記録のときの小さな印
 function FullBadge() {
-  return <div style={{ padding: '2px 8px', borderRadius: 10, border: '1px solid #4A525B', fontSize: 11, color: '#8A939C' }}>全コマ記録</div>
+  return <div className="s">全コマ記録</div>
 }
 
 // 置く間の、真横からのずれのメーター（yawGuide.ts）。真ん中が真横、右へ行くほど前側から、左へ行くほど後ろ側から撮っている。
@@ -1049,12 +1051,12 @@ function YawMeter({ deg, ok }: { deg: number; ok: boolean }) {
       <div style={{ color, fontWeight: 700, fontSize: 13 }}>
         {text}
       </div>
-      <div style={{ position: 'relative', height: 14, borderRadius: 7, background: 'rgba(255,255,255,0.08)', border: '1px solid var(--line)' }}>
+      <div style={{ position: 'relative', height: 14, borderRadius: 7, background: 'var(--line)' }}>
         <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pos(-SETUP.yawIn)}%`, width: `${pos(SETUP.yawIn) - pos(-SETUP.yawIn)}%`, background: 'rgba(200,240,60,0.22)' }} />
         <div style={{ position: 'absolute', top: -2, bottom: -2, left: '50%', width: 1, background: 'var(--accent)' }} />
         <div style={{ position: 'absolute', top: 1, width: 10, height: 10, marginLeft: -5, borderRadius: 5, left: `${pos(deg)}%`, background: color, transition: 'left 0.25s' }} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }} className="muted">
+      <div style={{ display: 'flex', justifyContent: 'space-between' }} className="s">
         <span>スマホが後ろ</span>
         <span>真横</span>
         <span>スマホが前</span>
@@ -1104,23 +1106,15 @@ function YawDone() {
   )
 }
 
-function Chip({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 16, background: ok ? 'rgba(200,240,60,0.16)' : 'rgba(255,138,61,0.16)', border: `1px solid ${ok ? 'var(--accent)' : 'var(--warn)'}`, fontSize: 13, fontWeight: 700, color: ok ? 'var(--accent)' : 'var(--warn)' }}>
-      {ok ? '✓' : '・'} {label}
-    </div>
-  )
-}
-
 function Spark({ values }: { values: number[] }) {
   const w = 220
   const h = 34
   if (values.length < 2) return <svg width={w} height={h} />
   const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - (v / 100) * (h - 4)).toFixed(1)}`).join(' ')
   return (
-    <svg width={w} height={h} aria-hidden="true">
-      <polyline fill="none" stroke="#F2F4F5" strokeWidth="1.6" points={pts} />
-      <path d={`M0 ${h - 1}H${w}`} stroke="#262C33" />
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ flex: '1 1 0', minWidth: 0, height: h }} aria-hidden="true">
+      <polyline fill="none" stroke="var(--text)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" points={pts} />
+      <path d={`M0 ${h - 1}H${w}`} stroke="var(--line)" />
     </svg>
   )
 }

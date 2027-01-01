@@ -1,7 +1,7 @@
 import type { CoachEvent } from '../../../core/engine'
 import { LOG_CHUNK, restoreChunk, takeChunk, type LogChunk } from '../../../core/logChunks'
 import { METRONOME } from '../../../core/params'
-import { phraseId } from '../../../core/phrases'
+import { PHRASES, phraseId } from '../../../core/phrases'
 import { PHONE_LOG_PATHS, type PhoneLog, type PhoneWear } from '../log'
 import { currentPhoneLog } from '../axes'
 import { PhoneLoop, type Hud } from '../loop'
@@ -89,6 +89,7 @@ export class NativeRun {
   private readonly sensorLogId: string | null
   private marks: NativeMark[] = []
   private readonly copyMarks: () => void
+  private sayLocation: boolean // 位置情報の許可がなければ、これから声で言う
   finished = false
 
   constructor(o: NativeStart, replay?: PhoneMeasure[]) {
@@ -98,6 +99,7 @@ export class NativeRun {
     this.run.heightCm = o.heightCm ?? null
     this.run.log.wear = o.wear === 'back' ? 'back' : 'front'
     this.loop = new PhoneLoop(this.run, this.t0)
+    this.sayLocation = !this.sim && o.where === 'outdoor' && !o.kind
     this.run.rec.event(this.t0, replay ? 'host:ios-app:replay' : 'host:ios-app')
     // いっしょに記録するセンサー（ウェブの走る画面と同じ書き方・同じ時刻）
     this.sensorLogId = o.sensorLogId ?? null
@@ -160,6 +162,13 @@ export class NativeRun {
     this.run.rec.baro(t, relAltM, kPa)
   }
 
+  // 位置情報の許可がないことを、走り出す前に1回だけ声で言う（出すアプリも）。速さが分からないと何も判定しないので、黙ったままだと、こわれているように見える
+  private warnLocation(t: number, host: NativeHost) {
+    if (!this.sayLocation || this.run.coach.state !== 'waiting' || host.gpsError !== 1) return
+    this.sayLocation = false
+    this.say(PHRASES.phoneNoLocation, t, true)
+  }
+
   // 1/4秒ごと（ウェブの走る画面のタイマーと同じ）。模擬データを流し込み、見回り、出す声・音・画面の値を返す
   step(up: number, host: NativeHost): NativeStep {
     const t = this.now(up)
@@ -171,6 +180,7 @@ export class NativeRun {
         }
       }
       if (!this.out.finish) {
+        this.warnLocation(t, host)
         const s = this.loop.step(t)
         this.copyMarks()
         this.handle(s.events, t)

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { More } from '../ui/parts'
 import { LEVEL_LABEL, STEPS } from '../core/level'
 import { ABSENCE, BREAKDOWN, CUE, HIP_REF, LEVEL, POWER, PRAISE, QUIET, RUNNING, SCORE, TONE } from '../core/params'
 import { BASE_SETTLE, BASELINE, CAM_YAW, CORRECT, FORM, FORM_SPEED, GAIT, GAIT_DRIFT, GOOD, GOOD_SPEED, goodAt, HEAD_OPEN, HIP_ABS, HIP_MID, HUNCH, LANDING, LIMITS, REL_LIMITS, SETUP, STRICT, STRIDE } from '../modes/camera/params'
@@ -69,10 +70,23 @@ export function Logic() {
     <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <h2 style={{ margin: 0, fontSize: 21, fontWeight: 900 }}>判定のロジック</h2>
       <p style={P}>
-        アプリが「いつ・何を見て・どう決めているか」を、全部書き出しています。数字はアプリが実際に使っている値をそのまま表示しているので、ロジックを調整すると、このページも同じ値に変わります。
-        <Mark>検証中</Mark>の付いた値は、試しやすさのために一時的にそうしているものです。
+        アプリが「いつ・何を見て・どう決めているか」を、実際に使っている数字のまま、全部書き出しています。
       </p>
+      <div className="s">
+        <Mark>検証中</Mark>の付いた値は、試しやすさのために一時的にそうしているものです。
+      </div>
 
+      <div className="rows">
+        <Steps />
+      </div>
+    </section>
+  )
+}
+
+// 14 の段。走り出す前から走ったあとまで、順に並べる
+function Steps() {
+  return (
+    <>
       <Step no="1" title="置き方（スマホを置いて、全身が入るまで）">
         <Row>開いてから{SETUP.talkAfter}秒は話さない（スマホを置いて離れる間）。</Row>
         <Row>スマホが{SETUP.phoneStill}秒静止してから判定を始める（手に持っている間の映像を、人と見間違えないため）。</Row>
@@ -146,7 +160,7 @@ export function Logic() {
         </Row>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ color: 'var(--faint)', textAlign: 'left' }}>
+            <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
               <th style={TH}>項目（直す順）</th>
               <th style={TH}>外れている</th>
             </tr>
@@ -156,7 +170,7 @@ export function Logic() {
               <tr key={g}>
                 <td style={TD}>
                   {GROUP_NAME[g]}
-                  <div style={{ fontSize: 11, color: 'var(--faint)' }}>{GROUP_WHAT[g]}</div>
+                  <div className="s">{GROUP_WHAT[g]}</div>
                 </td>
                 <td style={{ ...TD, color: 'var(--warn)' }}>{GROUP_LINE[g]}</td>
               </tr>
@@ -223,7 +237,7 @@ export function Logic() {
         </Row>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ color: 'var(--faint)', textAlign: 'left' }}>
+            <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
               <th style={TH}>項目</th>
               <th style={TH}>声をかける崩れ</th>
             </tr>
@@ -366,11 +380,11 @@ export function Logic() {
           走りの数字：ピッチ・上下動・腰の高さ・腕振り（測り方は 14）。走り全体の値を出す（ピッチの、今日の基準からの下がりの声は 14）。上下動と腰の高さは研究データのふつうの走り（よい例ではない）の範囲と並べ、ピッチと腕振りは値だけ（比べる範囲を確かめていない）。接地時間は、カメラでは測れないので出さない。
         </Row>
         <Row>
-          よい例との差：項目ごとに、走っていた秒の平均と、よい例の範囲と、その差を並べる（例：体全体の前傾「よい例より 0.8° 起きています」あなた {d1(GOOD.body.min - 0.8)}°／よい例 {d1(GOOD.body.min)}〜{d1(GOOD.body.max)}°）。差は範囲の外にいた量で、内側なら「よい例の範囲です」。その下に、声をかける線（4 の正しいフォームの線）の内側だったか、整える間に直ったかを小さく添える。
+          よい例との差：項目ごとに、走っていた秒の平均と、よい例の範囲と、その差を並べる（例：体全体の前傾「よい例より 0.8° 起きています」あなた {d1(GOOD.body.min - 0.8)}°／よい例 {d1(GOOD.body.min)}〜{d1(GOOD.body.max)}°）。差は範囲の外にいた量で、内側なら「よい例の範囲です」。声をかける線（4 の正しいフォームの線）の外だった項目は、それを先に大きく出す。内側だった項目の線との比べと、整える間に直ったかは「くわしく」に置く。
         </Row>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ color: 'var(--faint)', textAlign: 'left' }}>
+            <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
               <th style={TH}>項目</th>
               <th style={TH}>よい例の範囲（真ん中）</th>
               <th style={TH}>声をかける線</th>
@@ -379,7 +393,7 @@ export function Logic() {
           <tbody>
             <tr>
               <td style={TD}>体全体</td>
-              <td style={{ ...TD, color: 'var(--accent)' }}>
+              <td style={TD}>
                 {d1(GOOD.body.min)}〜{d1(GOOD.body.max)}°（{d1(GOOD.body.mid)}°）
               </td>
               <td style={TD}>
@@ -388,7 +402,7 @@ export function Logic() {
             </tr>
             <tr>
               <td style={TD}>上体</td>
-              <td style={{ ...TD, color: 'var(--accent)' }}>
+              <td style={TD}>
                 {d1(GOOD.trunk.min)}〜{d1(GOOD.trunk.max)}°（{d1(GOOD.trunk.mid)}°）
               </td>
               <td style={TD}>
@@ -397,7 +411,7 @@ export function Logic() {
             </tr>
             <tr>
               <td style={TD}>頭</td>
-              <td style={{ ...TD, color: 'var(--accent)' }}>
+              <td style={TD}>
                 首 {d1(GOOD.head.neck.min)}〜{d1(GOOD.head.neck.max)}°（{d1(GOOD.head.neck.mid)}°）・頭の位置 {d1(GOOD.head.headLean.min)}〜{d1(GOOD.head.headLean.max)}°（{d1(GOOD.head.headLean.mid)}°）。前に出た側だけ見る
               </td>
               <td style={TD}>
@@ -406,7 +420,7 @@ export function Logic() {
             </tr>
             <tr>
               <td style={TD}>着地</td>
-              <td style={{ ...TD, color: 'var(--accent)' }}>
+              <td style={TD}>
                 {sp0(GOOD.landing.min)}〜{sp0(GOOD.landing.max)}（{sp0(GOOD.landing.mid)}）。脚の長さに対する割合で、速さから見込む位置との差。前に着いた側だけ見る（試し）
               </td>
               <td style={TD}>
@@ -429,7 +443,7 @@ export function Logic() {
         </Row>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ color: 'var(--faint)', textAlign: 'left' }}>
+            <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
               <th style={TH}>時速</th>
               <th style={TH}>体全体</th>
               <th style={TH}>上体</th>
@@ -444,10 +458,10 @@ export function Logic() {
                   <td style={TD}>
                     {kmh}km{g.provisional ? '（仮）' : ''}
                   </td>
-                  <td style={{ ...TD, color: 'var(--accent)' }}>
+                  <td style={TD}>
                     {d1(g.body.min)}〜{d1(g.body.max)}°
                   </td>
-                  <td style={{ ...TD, color: 'var(--accent)' }}>
+                  <td style={TD}>
                     {d1(g.trunk.min)}〜{d1(g.trunk.max)}°
                   </td>
                   <td style={TD}>
@@ -542,7 +556,7 @@ export function Logic() {
           接地時間は測らない。1コマの間（0.07〜0.14秒）が接地（0.2〜0.3秒）の半分ほどあり、足の一番低い点が床の高さにあるコマの割合から出すと、研究データで、同じ人が速さやピッチを変えたときの接地時間の変化を追えなかった（相関−0.42〜0.07）。トレッドミルの記録でも、足首のセンサーでは0.36秒から0.44〜0.48秒に延びた区間（ピッチを下げた）を、カメラは追えなかった。
         </Row>
       </Step>
-    </section>
+    </>
   )
 }
 
@@ -552,17 +566,22 @@ const P = { margin: 0, fontSize: 15, lineHeight: 1.85, color: '#C9CFD5' } as con
 const TH = { padding: '6px 4px', fontWeight: 500, borderBottom: '1px solid var(--line)' } as const
 const TD = { padding: '8px 4px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' } as const
 
+// 1つずつ、見出しだけの行にたたむ（並べると目次になる）
 function Step({ no, title, children }: { no: string; title: string; children: ReactNode }) {
   return (
-    <article className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-        <span className="num" style={{ fontSize: 20, color: 'var(--accent)' }}>
-          {no}
-        </span>
-        <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>{title}</h3>
-      </div>
+    <More
+      title={
+        <h3 style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.5 }}>
+          <span className="num" style={{ flex: 'none', width: 20, fontSize: 20 }}>
+            {no}
+          </span>
+          {title}
+        </h3>
+      }
+      plain
+    >
       {children}
-    </article>
+    </More>
   )
 }
 
@@ -571,5 +590,5 @@ function Row({ children }: { children: ReactNode }) {
 }
 
 function Mark({ children }: { children: ReactNode }) {
-  return <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 8, border: '1px solid #E0B341', color: '#E0B341', marginRight: 6, marginLeft: 2 }}>{children}</span>
+  return <b>【{children}】</b>
 }

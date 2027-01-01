@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { Screen } from '../App'
-import type { ItemKey, Session } from '../core/types'
+import type { Category, ItemKey, Session } from '../core/types'
 import { goodFor, mainStride, pct0, todayFocus } from '../modes/camera/nextStep'
 import { FORM, kmh1 } from '../modes/camera/params'
 import { loadProgress, loadSettings, saveSettings, setLevel, type Settings } from '../core/storage'
@@ -13,6 +13,7 @@ import { startGravity } from '../modes/camera/gravity'
 import { fullFrames } from '../modes/camera/fullFrames'
 import { correctFrames, demoStride, normalizeStride } from '../modes/camera/ui/figure'
 import { ShareBar } from '../ui/ShareBar'
+import { AppTitle, Delta } from '../ui/parts'
 import type { PhoneSession } from '../modes/phone/session'
 import { requestMotionPermission } from '../modes/phone/sensor'
 import { startPhone } from '../modes/phone/screens/startPhone'
@@ -21,7 +22,7 @@ import { CueSetting } from '../modes/phone/screens/CueSetting'
 import { WearSetting } from '../modes/phone/screens/WearSetting'
 import { nativeHost } from '../modes/phone/native/bridge'
 import { appShape } from '../core/appShape'
-import { homeParts, NATIVE_WAIST_NOTE, STORE_WAIST_NOTE, WAIST_NOTE, type RunMode } from './homeParts'
+import { homeParts, MODE_NOTE, sensorUse, type RunMode } from './homeParts'
 import { flushUploads } from '../core/upload/uploads'
 import { UploadPanel } from '../ui/Upload'
 import { ContactLink } from '../ui/Contact'
@@ -42,16 +43,12 @@ const show = (item: ItemKey, x: number) => (item === 'landing' ? pct0(x) : `${fm
 // テストの機能（答えつきの記録・崩しの撮影・動画で試す・スロー動画・腰スマホの練習とテスト・記録の書き出しなど）は、
 // テスト用のページ /lab/（LabHome.tsx）に分けた（本人の決め 2026-11-17）
 
-// 走り方（入り口）。ホームのいちばん上で選び、画面の下の「はじめる」1つで始める。選んだものは端末に覚えておく
+// 走り方（入り口）。ホームのいちばん上で選び、画面の下の「はじめる」1つで始める。選んだものは端末に覚えておく。説明の文は homeParts.ts の MODE_NOTE
 const MODE_KEY = 'rfc.runMode'
-const MODES: { key: RunMode; label: string; note: string }[] = [
-  { key: 'waist', label: '腰スマホ', note: WAIST_NOTE },
-  { key: 'treadmill', label: 'トレッドミル', note: '横に置いたカメラで全身を見て、声で知らせます。センサーをつなげば、いっしょに使います' },
-  {
-    key: 'sensor',
-    label: SENSOR_RUN_NAME,
-    note: 'センサーだけで外を走ります（マラソンにも）。スマホはポケットかアームバンドに入れ、画面は消さずに見ません。崩れたら、その場所が震えます。始めたら、声の案内に従って2つの立ち方で3秒ずつ止まってください',
-  },
+const MODES: { key: RunMode; label: string }[] = [
+  { key: 'waist', label: '腰スマホ' },
+  { key: 'treadmill', label: 'トレッドミル' },
+  { key: 'sensor', label: SENSOR_RUN_NAME },
 ]
 // 最初に選ばれているのは腰スマホ（本人の決め 2026-11-19：普及はスマホ1台から。並びも左から 腰スマホ・トレッドミル・センサーラン）
 const loadMode = (): RunMode => {
@@ -68,13 +65,6 @@ const saveMode = (m: RunMode) => {
   } catch {
     /* 保存できない環境では何もしない */
   }
-}
-
-// iPhone アプリ（ios/RunFormCoach。docs/ios-app.md）の中では、画面を消しても測り続ける走り方の説明を差し替える（ほかはウェブと同じ）
-const NATIVE_NOTE: Partial<Record<RunMode, string>> = {
-  sensor:
-    'センサーだけで外を走ります（マラソンにも）。スマホは腰のポーチに入れ、画面は消してかまいません。崩れたら、その場所が震えます。始めたら、声の案内に従って2つの立ち方で3秒ずつ止まってください',
-  waist: NATIVE_WAIST_NOTE,
 }
 
 export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]; phoneSessions?: PhoneSession[]; go: (s: Screen) => void }) {
@@ -106,7 +96,8 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
   const next = focus.next
 
   // 走り姿：後ろの灰色の人形が正しいフォーム（その走りの速さのよい例の真ん中に、上体と頭を直した形。figure.ts の correctFrames）、
-  // 上の緑の点線が前回の走り（いちばん多かった姿勢の1周。nextStep.ts の mainStride）。同じ1周から作るので、同じタイミングで動く。
+  // 上の白い点線が前回の走り（いちばん多かった姿勢の1周。nextStep.ts の mainStride）。同じ1周から作るので、同じタイミングで動く。
+  // 点線を黄緑にしないのは、ほかの画面（あなたの走り姿・なぜ、この2つ？）では黄緑の点線が「正しいフォーム」だから。
   // 過去でいちばん良い走りは出さない（良い姿勢の割合は、その日の自分の基準との比べなので、正しいフォームに近いとは限らない。2026-11-07 本人の決め）。
   // まだ走っていなければ、見本（研究データの脚に、上体 7° を足したもの）だけ
   const run = sessions.find((s) => mainStride(s))
@@ -123,7 +114,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
   // 前回の走りが今日なら「今日のフォーム」、前の日なら「前回のフォーム」
   const todayRun = !!run && new Date(run.startedAt).toDateString() === new Date().toDateString()
   const runLabel = todayRun ? '今日のフォーム' : '前回のフォーム'
-  // 次の一歩の項目が、前回の走り（緑の点線）の項目のときだけ右に出す（前回の走りに比べがなく、もっと前の走りから選んだときは出さない）
+  // 次の一歩の項目が、前回の走り（白い点線）の項目のときだけ右に出す（前回の走りに比べがなく、もっと前の走りから選んだときは出さない）
   const nextShown = !!today && !!next && run === sessions[0]
 
   const chooseLevel = (level: Level) => {
@@ -167,16 +158,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
   //   「はじめる」は画面の下に固定して、スクロールしなくても押せるようにする（iPhone の小さい画面で、下に隠れていた）
   return (
     <main className="page">
-      <div className="row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="var(--accent)" strokeWidth="2" aria-hidden="true">
-            <circle cx="14" cy="14" r="12" />
-            <circle cx="14" cy="14" r="4.5" />
-            <path d="M14 2v4M14 22v4" />
-          </svg>
-          <div style={{ fontFamily: 'var(--num)', fontWeight: 700, fontSize: 20, letterSpacing: 3 }}>RUN FORM COACH</div>
-        </div>
-      </div>
+      <AppTitle />
 
       {parts.picker ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -187,15 +169,13 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
               </button>
             ))}
           </div>
-          <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-            {(native && NATIVE_NOTE[mode]) || MODES.find((m) => m.key === mode)!.note}
-          </div>
+          <div className="s">{MODE_NOTE[mode]}</div>
           {why}
         </div>
       ) : (
-        // 走り方が1つ（出すアプリ）：名前は出さず、何をするアプリかを1文で、ふつうの大きさの字で言う
+        // 走り方が1つ（出すアプリ）：名前は出さず、何をするアプリかを、ふつうの大きさの字で言う
         <div style={{ fontSize: 15, lineHeight: 1.7 }}>
-          {parts.storeNote ? STORE_WAIST_NOTE : modes[0].label}
+          {MODE_NOTE[mode]}
           {why}
         </div>
       )}
@@ -207,43 +187,41 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
             <Mannequin
               frames={mode === 'waist' ? demo : correct}
               ghost={shownToday}
+              ghostColor="var(--text)"
               upperColor="#6B7480"
               width={358}
               height={236}
               viewBox="0 0 358 236"
               transform="translate(52,-22) scale(0.56)"
             />
-            <div style={{ position: 'absolute', left: 14, top: 12, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#C9CFD5' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ width: 16, height: 8, borderRadius: 4, background: '#6B7480' }} />
-                {shownToday ? '正しいフォーム' : '見本'}
+            {shownToday ? (
+              <div className="s" style={{ position: 'absolute', left: 0, top: 8, maxWidth: 128 }}>
+                <Key line={{ width: 16, height: 8, borderRadius: 4, background: '#6B7480' }}>正しいフォーム</Key>
+                <Key line={{ width: 16, borderTop: '2px dashed var(--text)' }}>{runLabel}</Key>
+                {good && <div>{good.kmh !== undefined ? `時速${kmh1(good.kmh)}kmのよい例` : '時速12kmのよい例（速さが分からないとき）'}</div>}
               </div>
-              {shownToday && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 16, borderTop: '2px dashed var(--accent)' }} />
-                  {runLabel}
-                </div>
-              )}
-              {shownToday && good && <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>{good.kmh !== undefined ? `時速${kmh1(good.kmh)}kmのよい例` : '時速12kmのよい例（速さが分からないとき）'}</div>}
-              {!shownToday && <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>研究にもとづく目安</div>}
-            </div>
+            ) : (
+              <div style={{ position: 'absolute', left: 0, top: 8 }}>
+                <div className="h">見本</div>
+                <div className="s">研究にもとづく目安</div>
+              </div>
+            )}
             {mode === 'treadmill' && nextShown && next && (
-              <div style={{ position: 'absolute', right: 14, top: 64, textAlign: 'right' }}>
-                <div style={{ fontSize: 11 }} className="muted">{next.kind === 'good' ? `${next.group === 'head' ? '首の角度' : ITEM_LABEL[next.group]}（よい例へ）` : ITEM_LABEL[next.item]}</div>
-                <div className="num" style={{ fontSize: 30 }}>
-                  <span style={{ color: 'var(--accent)' }}>{show(next.item, next.from)}</span> <span style={{ fontSize: 20, color: 'var(--faint)' }}>→</span>{' '}
-                  <span style={{ color: '#C9CFD5' }}>{show(next.item, next.to)}</span>
+              <div className="s" style={{ position: 'absolute', right: 0, top: 60, textAlign: 'right' }}>
+                <div>{next.kind === 'good' ? `${next.group === 'head' ? '首の角度' : ITEM_LABEL[next.group]}（よい例へ）` : ITEM_LABEL[next.item]}</div>
+                <div className="num" style={{ fontSize: 30, color: 'var(--text)' }}>
+                  {show(next.item, next.from)} <span style={{ fontSize: 20, color: 'var(--muted)' }}>→</span> {show(next.item, next.to)}
                 </div>
-                <div style={{ fontSize: 11, paddingTop: 4 }} className="muted">{next.kind === 'line' ? (next.group === 'landing' && !FORM.landing.say ? '試しの線まで' : '声をかける線まで') : 'よい例の範囲まで'}</div>
+                <div>{next.kind === 'line' ? (next.group === 'landing' && !FORM.landing.say ? '試しの線まで' : '声をかける線まで') : 'よい例の範囲まで'}</div>
               </div>
             )}
           </div>
 
           {mode === 'treadmill' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 4px' }}>
-              <div style={{ fontSize: 12 }} className="muted">今日の意識</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="s">今日の意識</div>
               <div style={{ fontSize: 22, fontWeight: 900 }}>{focus.title}</div>
-              <div style={{ fontSize: 12 }} className="muted">{focus.reason}</div>
+              <div className="s">{focus.reason}</div>
             </div>
           )}
         </>
@@ -251,7 +229,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
 
       {mode !== 'waist' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 13 }} className="muted">あなたのレベル</div>
+          <div className="h">あなたのレベル</div>
           <div className="seg" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             {(['beginner', 'intermediate', 'advanced'] as Level[]).map((lv) => (
               <button key={lv} aria-pressed={progress.level === lv} onClick={() => chooseLevel(lv)}>
@@ -259,60 +237,15 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
               </button>
             ))}
           </div>
-          <div style={{ fontSize: 12 }} className="muted">
+          <div className="s">
             {LEVEL_NOTE[progress.level]}
             {mode === 'treadmill' && progress.level !== 'advanced' && (progress.step >= ALL ? '（すべての項目を見ています）' : `（${progress.step + 1}/${ALL}段階目）`)}
           </div>
         </div>
       )}
 
-      {mode === 'treadmill' && last && goodPct !== null && (
-        <button className="card" onClick={() => go({ name: 'result', id: last.id })} style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="row" style={{ fontSize: 13 }}>
-            <span className="muted">前回の良い姿勢</span>
-            <span className="muted">{fmtDate(last.startedAt)} · {Math.round(last.durationSec / 60)}分　›</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-            <div className="num" style={{ fontSize: 72, lineHeight: 0.85, color: 'var(--accent)' }}>
-              {goodPct}
-              <span style={{ fontSize: 36 }}>%</span>
-            </div>
-            {delta !== null && (
-              <div style={{ fontSize: 14, paddingBottom: 6, color: delta >= 0 ? 'var(--accent)' : 'var(--warn)' }}>
-                {delta >= 0 ? '▲' : '▼'} {Math.abs(delta)}%　前回より
-              </div>
-            )}
-          </div>
-          <ShareBar share={last.share} />
-        </button>
-      )}
-
-      {mode === 'waist' && lastPhone && (
-        <button className="card" onClick={() => go({ name: 'phoneResult', id: lastPhone.id })} style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="row" style={{ fontSize: 13 }}>
-            <span className="muted">前回の良い走り</span>
-            <span className="muted">{fmtDate(lastPhone.startedAt)} · {Math.round(lastPhone.durationSec / 60)}分　›</span>
-          </div>
-          {phonePct !== null ? (
-            <>
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-                <div className="num" style={{ fontSize: 72, lineHeight: 0.85, color: 'var(--accent)' }}>
-                  {phonePct}
-                  <span style={{ fontSize: 36 }}>%</span>
-                </div>
-                {phoneDelta !== null && (
-                  <div style={{ fontSize: 14, paddingBottom: 6, color: phoneDelta >= 0 ? 'var(--accent)' : 'var(--warn)' }}>
-                    {phoneDelta >= 0 ? '▲' : '▼'} {Math.abs(phoneDelta)}%　前回より
-                  </div>
-                )}
-              </div>
-              <ShareBar share={lastPhone.share} />
-            </>
-          ) : (
-            <div style={{ fontSize: 13 }} className="muted">判定した時間がありませんでした（走り始めの基準は3分で作ります）</div>
-          )}
-        </button>
-      )}
+      {mode === 'treadmill' && last && <LastRun title="前回の良い姿勢" run={last} pct={goodPct} delta={delta} onOpen={() => go({ name: 'result', id: last.id })} />}
+      {mode === 'waist' && lastPhone && <LastRun title="前回の良い走り" run={lastPhone} pct={phonePct} delta={phoneDelta} onOpen={() => go({ name: 'phoneResult', id: lastPhone.id })} />}
 
       {/* 腰スマホの設定：ピッチと腰の沈みの声を、どのくらい崩れたらかけるか、スマホの位置（腰の前か後ろか。記録に残す）と、身長（任意。体格と速さの目安との比べ）。
           どれも初めの値のままで走れるので、ふだんは閉じておく（最初の画面は「はじめる」だけにする。2026-12-21 本人の指摘：説明が多い） */}
@@ -332,7 +265,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
 
       {VOICE_ORDER.length > 1 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 13 }} className="muted">声（押すと試しに話します）</div>
+          <div className="s">声（押すと試しに話します）</div>
           <div className="seg" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             {VOICE_ORDER.map((v) => (
               <button key={v} aria-pressed={settings.voice === v} onClick={() => setVoice(v)}>
@@ -382,21 +315,18 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         >
           はじめる
         </button>
-        {sensorBlocked && <div style={{ fontSize: 12, color: 'var(--warn)' }}>{SENSOR_RUN_NAME}は、センサーを1つ以上つないでから始めます</div>}
+        {sensorBlocked && <div style={{ fontSize: 13, color: 'var(--warn)' }}>{SENSOR_RUN_NAME}は、センサーを1つ以上つないでから始めます</div>}
         {mode === 'treadmill' && fullFrames() && (
-          <div style={{ fontSize: 12, color: 'var(--accent)' }}>全コマ記録（検証用）：走っている間も間引かず、毎コマ骨格を取って残します</div>
+          <div className="s">全コマ記録（検証用）：走っている間も間引かず、毎コマ骨格を取って残します</div>
         )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-        {parts.sensors && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} />}
-        <div style={{ fontSize: 12 }} className="muted">
-          {mode === 'treadmill' && <>走る前に、2つの立ち方で基準を取ります{' · '}</>}
+        {parts.sensors && <SensorPanel key={mode === 'sensor' ? 'open' : 'closed'} defaultOpen={sensorBlocked} use={sensorUse(mode, native)} />}
+        <div className="s">
           {parts.theoryLink && (
             <>
-              <a href="/theory/" style={{ color: 'var(--muted)', fontSize: 12 }}>
-                フォームの見方
-              </a>
+              <a href="/theory/">フォームの見方</a>
               {' · '}
             </>
           )}
@@ -404,9 +334,7 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
               App Store に出すアプリには出さない（テストの機能をふつうのアプリに出さない決まり。WebHost.swift の RFCShowLab。homeParts.ts） */}
           {parts.labLink && (
             <>
-              <a href="/lab/" style={{ color: 'var(--muted)', fontSize: 12 }}>
-                テスト用のページ
-              </a>
+              <a href="/lab/">テスト用のページ</a>
               {' · '}
             </>
           )}
@@ -416,6 +344,44 @@ export function Home({ sessions, phoneSessions = [], go }: { sessions: Session[]
         <ContactLink />
       </div>
     </main>
+  )
+}
+
+// 絵の線の見分け方の1行
+function Key({ line, children }: { line: CSSProperties; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ flex: 'none', ...line }} />
+      {children}
+    </div>
+  )
+}
+
+// 前回の走り（カメラ版・腰スマホで同じ形）。押すと、その走りの結果
+function LastRun({ title, run, pct, delta, onOpen }: { title: string; run: { startedAt: number; durationSec: number; share: Record<Category, number> }; pct: number | null; delta: number | null; onOpen: () => void }) {
+  return (
+    <button className="card" onClick={onOpen} style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="row">
+        <span className="h">{title}</span>
+        <span className="s">
+          {fmtDate(run.startedAt)}・{Math.round(run.durationSec / 60)}分　›
+        </span>
+      </div>
+      {pct !== null ? (
+        <>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+            <div className="num" style={{ fontSize: 72, lineHeight: 0.85 }}>
+              {pct}
+              <span style={{ fontSize: 36 }}>%</span>
+            </div>
+            <Delta value={delta} unit={(x) => `${x}%`} />
+          </div>
+          <ShareBar share={run.share} />
+        </>
+      ) : (
+        <div className="s">判定した時間がありませんでした（走り始めの基準は3分で作ります）</div>
+      )}
+    </button>
   )
 }
 

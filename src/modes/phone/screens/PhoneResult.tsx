@@ -3,6 +3,7 @@ import { SlipNote } from '../../sensor/SlipNote'
 import { SENSOR_LOGS } from '../../../core/storage'
 import { fmtMinSec, quietDelta, splitMinSec } from '../../../core/quiet'
 import { HIP_REF, QUIET } from '../../../core/params'
+import { Delta, More, RecentCues, Stat } from '../../../ui/parts'
 import { ShareBar } from '../../../ui/ShareBar'
 import type { FatigueBlock, FatigueResult } from '../fatigue'
 import type { MountIssue } from '../mount'
@@ -31,7 +32,13 @@ const TEXT = {
   heldNone: `まだありません。声かけなしで良い走りが${QUIET.enterWindow / 60}分続くと、数え始めます（早くて${(HIP_REF.to + QUIET.enterWindow) / 60}分から）。`,
   sideLabel: '左右差',
   side: { L: '左の接地が長め', R: '右の接地が長め', none: 'ほぼなし' },
-  sideNote: '左右差は、腰のスマホで見た傾きです。大きさは正しく測れず、ポーチの位置やベルトのゆるみでも変わります。',
+  sideNote: '左右差は目安です。ポーチの位置やベルトのゆるみでも変わります。',
+  note: '上下動とブレーキは、まだ確かめている途中の目安です。走り始めとの差だけを見てください。',
+  // いつもと違う度合い：見えたことを先に言い、何の値かは下に小さく（2026-12-25 本人の頼み：「画面上での説明とかも見やすくして」）
+  onset: (min: number) => `${min}分ごろから、いつもと違う走りが続きました。`,
+  noOnset: 'いつもと違う走りは、続きませんでした。',
+  fatigue: ['リズム・揺れ方・接地の長さを、走り始めの自分と比べた値です。', `点線（${FATIGUE.line}）は、まだ確かめていない仮の目安です。`],
+  change: '0 の線が走り始めの自分です。増えた・減ったの良し悪しは決めていません。接地の長さは、本当の接地時間より短く出ます。',
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
@@ -67,8 +74,8 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
         <button className="icon-btn" aria-label="ホームへ" onClick={onHome}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-        <div style={{ fontSize: 14 }} className="muted">
-          {fmtDate(s.startedAt)} · {Math.round(s.durationSec / 60)}分 · スマホ（腰）
+        <div style={{ fontSize: 15 }}>
+          {fmtDate(s.startedAt)}・{Math.round(s.durationSec / 60)}分
         </div>
         <div style={{ width: 44 }} />
       </div>
@@ -76,7 +83,7 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
       {/* きつさの1問はテスト用のページ（/lab/）だけ（effort.ts） */}
       {IN_LAB && <EffortCard key={s.id} session={s} onSaved={onSaved} />}
 
-      {s.mount && <div style={{ padding: '10px 14px', borderRadius: 14, border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: 13, lineHeight: 1.6 }}>{MOUNT_TEXT[s.mount]}</div>}
+      {s.mount && <div className="alert">{MOUNT_TEXT[s.mount]}</div>}
 
       {/* いっしょに使ったセンサーがずれたとき（テスト期間） */}
       <SlipNote logId={s.sensorLogId} store={SENSOR_LOGS} />
@@ -88,7 +95,7 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
       {!s.kind && (
         <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 14 }} className="muted">声なしで保てた時間</div>
+        <div className="h">声なしで保てた時間</div>
         {heldAny ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '6px 12px' }}>
             <div className="num" style={{ fontSize: 88, lineHeight: 0.82, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
@@ -105,31 +112,30 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
                 </>
               )}
             </div>
-            {heldDelta !== null && heldDelta !== 0 && (
-              <div style={{ fontSize: 13, paddingBottom: 8, color: heldDelta > 0 ? 'var(--accent)' : 'var(--warn)' }}>
-                {heldDelta > 0 ? '▲' : '▼'} {fmtMinSec(Math.abs(heldDelta))}　前回より
-              </div>
-            )}
+            <Delta value={heldDelta} unit={fmtMinSec} />
           </div>
         ) : (
-          <div style={{ fontSize: 13, lineHeight: 1.6 }} className="muted">{TEXT.heldNone}</div>
+          <div className="s">{TEXT.heldNone}</div>
         )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 14 }} className="muted">良い走りの割合（走り始めの自分と比べて）</div>
-        {judgedAny ? <ShareBar share={s.share} height={12} /> : <div style={{ fontSize: 13 }} className="muted">判定した時間がありません（走り始めの基準は3分で作ります）</div>}
+        <div className="row">
+          <div className="h">良い走りの割合</div>
+          <div className="s">走り始めの自分と比べて</div>
+        </div>
+        {judgedAny ? <ShareBar share={s.share} height={12} /> : <div className="s">判定した時間がありません（走り始めの基準は3分で作ります）</div>}
       </div>
         </>
       )}
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="part">
         <div className="row">
-          <div style={{ fontSize: 15, fontWeight: 700 }}>ピッチの推移</div>
-          <div style={{ fontSize: 12 }} className="muted">歩/分</div>
+          <div className="h">ピッチの推移</div>
+          <div className="s">歩/分</div>
         </div>
         <CadenceChart s={s} />
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', fontSize: 12 }} className="muted">
+        <div className="s" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ width: 14, borderTop: '1.5px dashed var(--faint)' }} />
             走り始めの基準
@@ -142,17 +148,14 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
       </div>
 
       {/* はじめから見せるのは、声で知らせているピッチと、知らせた回数だけ */}
-      <div style={{ borderTop: '1px solid var(--line)' }}>
+      <div className="rows">
         <Stat label="ピッチ" value={cad !== null ? `${Math.round(cad)}` : '—'} note={s.ref ? `走り始め ${Math.round(s.ref.cadence)} 歩/分` : '歩/分'} />
-        <Stat label="知らせた回数" value={`${cues.length}`} note={`声 ${cues.filter((c) => !c.tone).length} · メトロノーム ${cues.filter((c) => c.tone).length}`} />
-      </div>
+        <Stat label="知らせた回数" value={`${cues.length}`} note={`声 ${cues.filter((c) => !c.tone).length}・メトロノーム ${cues.filter((c) => c.tone).length}`} />
 
-      {/* 正しさを確かめている途中の値（上下動・ブレーキ・左右差・崩れ始め）と、その断り書き、いつもと違う度合い・走り始めからの変化はたたむ
-          （本人：崩れた時刻より「疲れたら崩れる」で足りる。2026-11-19 結果を短くする。2026-12-21 本人の指摘：説明が多い） */}
-      <details>
-        <summary style={{ fontSize: 13, padding: '10px 0' }} className="muted">くわしく（上下動・着地のブレーキなど）</summary>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 6 }}>
-          <div style={{ borderTop: '1px solid var(--line)' }}>
+        {/* 正しさを確かめている途中の値（上下動・ブレーキ・左右差・崩れ始め）と、その断り書き、いつもと違う度合い・走り始めからの変化はたたむ
+            （本人：崩れた時刻より「疲れたら崩れる」で足りる。2026-11-19 結果を短くする。2026-12-21 本人の指摘：説明が多い） */}
+        <More hint="上下動・着地のブレーキなど" plain>
+          <div className="rows">
             <Stat label="上下動" value={bounce !== null ? bounce.toFixed(1) : '—'} note={s.ref ? `走り始め ${s.ref.bounceCm.toFixed(1)} cm` : 'cm'} />
             <Stat label="着地のブレーキ" value={braking !== null ? braking.toFixed(2) : '—'} note={s.ref ? `走り始め ${s.ref.brakingMs.toFixed(2)} m/s` : 'm/s'} />
             {/* 測れた時間が短い・ジャイロがない端末・入れる前の記録では出さない */}
@@ -163,57 +166,33 @@ export function PhoneResult({ session: s, sessions, onHome, onSaved }: { session
             <Stat
               label="崩れ始め"
               value={s.fatigue ? (s.fatigue.onsetSec !== null ? `${Math.round(s.fatigue.onsetSec / 60)}分` : 'なし') : '—'}
+              words={s.fatigue?.onsetSec === null}
               note={s.fatigue ? 'リズムと揺れ方から' : s.fatigue === null ? '走り始めの基準を作れませんでした' : undefined}
             />
           </div>
-          <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-            上下動とブレーキは、腰のスマホで測った目安です。正しさを確かめている途中なので、走り始めとの差だけを見てください。
+          <div className="s">
+            <div>{TEXT.note}</div>
             {s.side && <div>{TEXT.sideNote}</div>}
           </div>
           {s.fatigue && <FatigueCard f={s.fatigue} total={s.durationSec} />}
           {s.fatigue && <ChangeCard f={s.fatigue} total={s.durationSec} />}
-        </div>
-      </details>
+        </More>
+      </div>
 
-      {s.cues.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 13 }} className="muted">最近の知らせ</div>
-          {s.cues.slice(-4).map((c, i) => (
-            <div key={i} style={{ display: 'flex', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
-              <span className="num muted" style={{ width: 44, flexShrink: 0, fontSize: 15, fontWeight: 500 }}>
-                {String(Math.floor(c.t / 60)).padStart(2, '0')}:{String(c.t % 60).padStart(2, '0')}
-              </span>
-              <span style={{ color: CUE_ITEMS.includes(c.item) ? 'var(--warn)' : 'var(--accent)' }}>{c.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      <RecentCues title="最近の知らせ" cues={s.cues} />
 
       <div style={{ flexGrow: 1 }} />
       {s.logId && <UploadState kind="phone" logId={s.logId} startedAt={s.startedAt} />}
       {/* 調整用の書き出しはテスト用のページ（/lab/）だけ */}
       {IN_LAB && s.logId && (
-        <button onClick={() => exportPhoneLog(s.logId).then((ok) => ok || alert('記録が見つかりません'))} style={{ background: 'none', border: 0, padding: 0, color: 'var(--muted)', textDecoration: 'underline', fontSize: 12 }}>
+        <button onClick={() => exportPhoneLog(s.logId).then((ok) => ok || alert('記録が見つかりません'))} className="link" style={{ textAlign: 'center' }}>
           調整用の記録を書き出す（加速度・ジャイロと1秒ごとの判定）
         </button>
       )}
-      <button className="primary" onClick={onHome}>
+      <button className="primary quiet" onClick={onHome}>
         ホームへ
       </button>
     </main>
-  )
-}
-
-// words：値が数字ではなく言葉のとき（数字の字体・大きさにしない）
-function Stat({ label, value, note, words }: { label: string; value: string; note?: string; words?: boolean }) {
-  return (
-    <div className="row" style={{ padding: '14px 0', borderBottom: '1px solid var(--line)', gap: 12 }}>
-      <div style={{ fontSize: 14, flexShrink: 0 }}>{label}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        {words ? <span style={{ fontSize: 15, fontWeight: 600, textAlign: 'right' }}>{value}</span> : <span className="num" style={{ fontSize: 22, fontWeight: 600 }}>{value}</span>}
-        {note && <span style={{ fontSize: 12 }} className="muted">{note}</span>}
-      </div>
-    </div>
   )
 }
 
@@ -228,7 +207,7 @@ function CadenceChart({ s }: { s: PhoneSession }) {
     const v = mean(s.samples.filter((p) => p.t >= a && p.t < a + 30 && p.cadence !== null).map((p) => p.cadence as number))
     if (v !== null) pts.push({ t: a + 15, v })
   }
-  if (pts.length < 2) return <div style={{ fontSize: 13 }} className="muted">ピッチを測れた時間が短く、グラフにできません</div>
+  if (pts.length < 2) return <div className="s">ピッチを測れた時間が短く、グラフにできません</div>
   const vs = pts.map((p) => p.v).concat(s.ref ? [s.ref.cadence] : [])
   const lo = Math.floor(Math.min(...vs) - 5)
   const hi = Math.ceil(Math.max(...vs) + 5)
@@ -237,16 +216,16 @@ function CadenceChart({ s }: { s: PhoneSession }) {
   const cueTimes = s.cues.filter((c) => CUE_ITEMS.includes(c.item)).map((c) => c.t)
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H + 36}`} aria-label="ピッチの推移">
-      <path d={`M${X0} ${H}H${W}`} stroke="#262C33" />
-      <text x="0" y={y(hi) + 12} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">{hi}</text>
-      <text x="0" y={H - 2} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">{lo}</text>
-      {s.ref && <path d={`M${X0} ${y(s.ref.cadence)}H${W}`} stroke="#6B7480" strokeDasharray="4 4" />}
+      <path d={`M${X0} ${H}H${W}`} stroke="var(--rule)" />
+      <text x="0" y={y(hi) + 12} className="axis">{hi}</text>
+      <text x="0" y={H - 2} className="axis">{lo}</text>
+      {s.ref && <path d={`M${X0} ${y(s.ref.cadence)}H${W}`} stroke="var(--faint)" strokeDasharray="4 4" />}
       <polyline fill="none" stroke="#F2F4F5" strokeWidth="2" strokeLinejoin="round" points={pts.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} />
       {cueTimes.map((t, i) => (
         <rect key={i} x={x(t) - 1} y={H + 6} width={2} height={8} fill="#FF8A3D" />
       ))}
-      <text x={X0} y={H + 30} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">0分</text>
-      <text x={W - 30} y={H + 30} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">{Math.round(s.durationSec / 60)}分</text>
+      <text x={X0} y={H + 30} className="axis">0分</text>
+      <text x={W} y={H + 30} textAnchor="end" className="axis">{Math.round(s.durationSec / 60)}分</text>
     </svg>
   )
 }
@@ -257,16 +236,17 @@ const baseText = (f: FatigueResult) => (f.base === 'later' ? '5〜12分' : '30�
 function FatigueCard({ f, total }: { f: FatigueResult; total: number }) {
   const pts = f.blocks.filter((b): b is FatigueBlock & { score: number } => b.score !== null).map((b) => ({ t: b.t + FATIGUE.block / 2, v: b.score }))
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="part">
       <div className="row">
-        <div style={{ fontSize: 15, fontWeight: 700 }}>いつもと違う度合い</div>
-        <div style={{ fontSize: 12 }} className="muted">基準 {baseText(f)}</div>
+        <div className="h">いつもと違う度合い</div>
+        <div className="s">基準 {baseText(f)}</div>
       </div>
       <LineChart pts={pts} total={total} zero={0} mark={FATIGUE.line} onset={f.onsetSec} fmt={(v) => v.toFixed(0)} label="いつもと違う度合いの推移" />
-      <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-        リズムのそろい方・上下前後左右の揺れの割合・接地の長さを、走り始めの自分と比べてまとめた値です（走っている間は声にしません）。
-        {f.onsetSec !== null ? `${Math.round(f.onsetSec / 60)}分ごろから、いつもと違う走りが続きました。` : 'いつもと違う走りが続いたところはありませんでした。'}
-        点線（{FATIGUE.line}）は仮の目安で、まだ確かめていません。
+      <div style={{ fontSize: 14, lineHeight: 1.6 }}>{f.onsetSec !== null ? TEXT.onset(Math.round(f.onsetSec / 60)) : TEXT.noOnset}</div>
+      <div className="s">
+        {TEXT.fatigue.map((x) => (
+          <div key={x}>{x}</div>
+        ))}
       </div>
     </div>
   )
@@ -281,10 +261,10 @@ function ChangeCard({ f, total }: { f: FatigueResult; total: number }) {
   ]
   const late = f.blocks.filter((b) => b.t >= f.baseTo)
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="part" style={{ gap: 14 }}>
       <div className="row">
-        <div style={{ fontSize: 15, fontWeight: 700 }}>走り始めからの変化</div>
-        <div style={{ fontSize: 12 }} className="muted">基準 {baseText(f)}</div>
+        <div className="h">走り始めからの変化</div>
+        <div className="s">基準 {baseText(f)}</div>
       </div>
       {rows.map((r) => {
         const pts = f.blocks.flatMap((b) => (b[r.key] === null ? [] : [{ t: b.t + FATIGUE.block / 2, v: b[r.key] as number }]))
@@ -292,17 +272,15 @@ function ChangeCard({ f, total }: { f: FatigueResult; total: number }) {
         const end = after.length ? after[after.length - 1] : null
         return (
           <div key={r.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="row" style={{ fontSize: 13 }}>
+            <div className="row" style={{ fontSize: 14 }}>
               <span>{r.label}</span>
-              <span className="muted">{end !== null ? `最後の1分 ${end > 0 ? '+' : ''}${r.fmt(end)} ${r.unit}` : '—'}</span>
+              <span className="s">{end !== null ? `最後の1分 ${end > 0 ? '+' : ''}${r.fmt(end)} ${r.unit}` : '—'}</span>
             </div>
             <LineChart pts={pts} total={total} zero={0} onset={f.onsetSec} fmt={r.fmt} height={56} label={`${r.label}の変化`} />
           </div>
         )
       })}
-      <div style={{ fontSize: 12, lineHeight: 1.6 }} className="muted">
-        0 の線が走り始めの自分です。増えた・減ったの良し悪しは決めていません（決まった線を言える研究がないため）。接地の長さは本当の接地時間より短く出る目安です。
-      </div>
+      <div className="s">{TEXT.change}</div>
     </div>
   )
 }
@@ -313,7 +291,7 @@ function LineChart({ pts, total, zero, mark, onset, fmt, height = 90, label }: {
   const H = height
   const X0 = 28
   const T = Math.max(60, total)
-  if (pts.length < 2) return <div style={{ fontSize: 13 }} className="muted">測れた時間が短く、グラフにできません</div>
+  if (pts.length < 2) return <div className="s">測れた時間が短く、グラフにできません</div>
   const vs = pts.map((p) => p.v).concat([zero], mark !== undefined ? [mark] : [])
   let lo = Math.min(...vs)
   let hi = Math.max(...vs)
@@ -325,14 +303,14 @@ function LineChart({ pts, total, zero, mark, onset, fmt, height = 90, label }: {
   const y = (v: number) => H - ((v - lo) / (hi - lo)) * (H - 8) - 2
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H + 18}`} aria-label={label}>
-      <text x="0" y={y(hi - pad) + 10} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">{fmt(hi - pad)}</text>
-      <text x="0" y={y(lo + pad)} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">{fmt(lo + pad)}</text>
-      <path d={`M${X0} ${y(zero)}H${W}`} stroke="#6B7480" />
-      {mark !== undefined && <path d={`M${X0} ${y(mark)}H${W}`} stroke="#6B7480" strokeDasharray="4 4" />}
+      <text x="0" y={y(hi - pad) + 10} className="axis">{fmt(hi - pad)}</text>
+      <text x="0" y={y(lo + pad)} className="axis">{fmt(lo + pad)}</text>
+      <path d={`M${X0} ${y(zero)}H${W}`} stroke="var(--faint)" />
+      {mark !== undefined && <path d={`M${X0} ${y(mark)}H${W}`} stroke="var(--faint)" strokeDasharray="4 4" />}
       {onset !== null && <path d={`M${x(onset)} 0V${H}`} stroke="#FF8A3D" strokeWidth="1.2" strokeDasharray="4 4" />}
       <polyline fill="none" stroke="#F2F4F5" strokeWidth="2" strokeLinejoin="round" points={pts.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} />
-      <text x={X0} y={H + 15} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">0分</text>
-      <text x={W - 30} y={H + 15} fontSize="11" fill="#9AA3AD" fontFamily="Barlow Condensed">{Math.round(total / 60)}分</text>
+      <text x={X0} y={H + 15} className="axis">0分</text>
+      <text x={W} y={H + 15} textAnchor="end" className="axis">{Math.round(total / 60)}分</text>
     </svg>
   )
 }

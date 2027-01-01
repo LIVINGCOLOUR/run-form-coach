@@ -16,6 +16,7 @@ import { MountBadge } from '../MountPicker'
 import { fitSpeedA, saveSpeedFit } from '../speedFit'
 import { nativeSensorRun, setNativeBelt, startNativeSensorRun } from '../native/bridge'
 import type { SensorHud } from '../native/core'
+import { More, Status } from '../../../ui/parts'
 
 // センサーラン：カメラなし・腰にスマホなしで、体に付けたセンサーだけで走る（スマホは腰のポーチ。画面は見ない）。
 // 知らせは振動だけ（胸の猫背・頭が前に出る・接地が長い・左右差。ずれは短く3回、頭と接地は直ったら短く2回）。声は、立つ・待つの案内、センサーの途切れ（notice.ts）と、終わりの言葉だけ。
@@ -26,7 +27,7 @@ import type { SensorHud } from '../native/core'
 //   ベルト時速9kmで、足首の見積もりは 7.7 のまま）。胸に使うのは走る前傾を覚える時刻（走って40秒）までに入れた値、速さの合わせは終えるときの値。
 //   外で走ることが多いので、カメラ版と違い前回の値は入れておかない（外の走りに前のベルトの速さを使わないため）
 
-// label：時間の横の短い印（立ち方の何番目か）。ほかの段階は、下の文で分かるので出さない
+// label：右上の短い印（立ち方の何番目か）。ほかの段階は、下の文で分かるので出さない
 const PHASE_TEXT: Record<SensorRunPhase | 'connecting', { label: string; text: string }> = {
   connecting: { label: '', text: 'つないであるセンサーを引き継いでいます' }, // アプリの中で、走りを始める前（native/core.ts）
   stand: { label: '立ち方 1/2', text: 'いつもの楽な立ち方で、3秒止まってください' },
@@ -144,14 +145,14 @@ function SensorLiveWeb({ onDone }: { onDone: (logId?: string) => void }) {
       holding={holding}
       startHold={startHold}
       endHold={endHold}
-      screenChip={<Chip ok={wake} label={wake ? '画面は消えません' : '画面が消えるかも'} />}
+      screen={<Status ok={wake} label={wake ? '画面は消えません' : '画面が消えるかも'} />}
       screenNote={
         <>
-          画面を消さないでください（消えると、センサーの値の受け取りや振動が止まるおそれがあります）。
-          {wake ? '画面の明るさを下げておくと、電池が長くもちます。' : '設定の「画面表示と明るさ」→「自動ロック」を「なし」にし、明るさを下げてください。'}
+          画面が消えると、記録と振動が止まるおそれがあります。
+          {wake ? '消さずに、明るさを下げてください。' : '設定の「画面表示と明るさ」→「自動ロック」を「なし」にし、明るさを下げてください。'}
         </>
       }
-      waistNote="腰のポーチに入れると、このスマホの向きも記録します（画面が消えている間は途切れます）。ポケットに入れるときは、画面を体の側に向けてください。"
+      waistNote="スマホは、腰のポーチ・ポケット・アームバンドのどれかに入れます。腰のポーチなら、このスマホの向きも記録します（画面が消えている間は途切れます）。ポケットに入れるときは、画面を体の側に向けてください。"
     />
   )
 }
@@ -199,8 +200,8 @@ function SensorLiveApp({ onDone }: { onDone: (logId?: string) => void }) {
       holding={holding}
       startHold={startHold}
       endHold={endHold}
-      screenChip={<Chip ok label="画面を消しても測ります" />}
-      screenNote={<>始めたら画面を消して、スマホを腰のポーチに入れてかまいません。センサーの値の受け取り・振動・声・記録は続きます。</>}
+      screen="画面を消しても測ります"
+      screenNote={<>画面を消して、スマホを腰のポーチに入れてかまいません。</>}
       waistNote="腰のポーチに入れると、このスマホの向きも記録します（画面を消している間も続きます）。ポケットに入れるときは、画面を体の側に向けてください。"
     />
   )
@@ -220,7 +221,7 @@ function SensorLiveView(p: {
   holding: boolean
   startHold: () => void
   endHold: () => void
-  screenChip: ReactNode
+  screen: ReactNode
   screenNote: ReactNode
   waistNote: string
 }) {
@@ -233,22 +234,25 @@ function SensorLiveView(p: {
 
   return (
     <main className="page" style={{ gap: 14 }}>
-      <div className="row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 10, height: 10, borderRadius: 5, background: phase === 'run' ? 'var(--accent)' : 'var(--faint)' }} />
-          {shown.label && <div style={{ fontSize: 15, fontWeight: 700 }} className="muted">{shown.label}</div>}
+      <div className="row" style={{ gap: 12 }}>
+        <div>
+          <div className="num" style={{ fontSize: 44 }}>{mmss(runSec)}</div>
+          <div className="s">走っていた時間</div>
         </div>
-        <div className="num" style={{ fontSize: 44 }}>{mmss(runSec)}</div>
+        <div style={{ textAlign: 'right' }}>
+          <div className="h">{shown.label || SENSOR_RUN_NAME}</div>
+          <div className="s">{p.screen}</div>
+        </div>
       </div>
-      <div style={{ fontSize: 13 }} className="muted">{SENSOR_RUN_NAME}（走っていた時間）</div>
 
       <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.5 }}>{shown.text}</div>
       {phase === 'stand' && <MountBadge mount={mount} head={on.some((n) => n.place === HEAD_PLACE)} chest={on.some((n) => n.place === CHEST)} />}
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 700 }}>
+      <div className="part" style={{ gap: 6 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15 }}>
           <span style={{ flexGrow: 1 }}>トレッドミルのベルトの速さ</span>
           <input
+            className="field"
             type="number"
             inputMode="decimal"
             step={0.1}
@@ -258,45 +262,41 @@ function SensorLiveView(p: {
             aria-label="ベルトの速さ（時速 km）"
             value={beltText}
             onChange={(e) => setBeltText(e.target.value)}
-            style={{ width: 110, padding: '8px 10px', borderRadius: 10, border: `1px solid ${beltInvalid ? 'var(--warn)' : 'var(--line)'}`, background: 'rgba(255,255,255,0.06)', color: 'var(--text)', fontSize: 16, fontFamily: 'var(--num)' }}
+            aria-invalid={beltInvalid}
+            style={{ width: 96 }}
           />
-          <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>km/h</span>
+          <span className="s">km/h</span>
         </label>
-        <div style={{ fontSize: 12, lineHeight: 1.5, color: beltInvalid ? 'var(--warn)' : undefined }} className={beltInvalid ? undefined : 'muted'}>
+        <div className="s" style={{ color: beltInvalid ? 'var(--warn)' : undefined }}>
           {beltInvalid
             ? `時速${SPEED_FIT.kmhMin}〜${SPEED_FIT.kmhMax}kmの数字を入れてください（このままだと使いません）`
             : phase === 'stand' || phase === 'ready'
-              ? '外を走るときは空欄。入れると、胸の基準と、足首で見積もる速さの合わせに使います。'
-              : '終える前に入れれば、足首で見積もる速さの合わせに使います。'}
+              ? '外を走るときは、空欄のままにします'
+              : '終える前に入れても使えます'}
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Chip ok={on.length > 0} label={`センサー ${on.length}個`} />
-        {missing.length > 0 && <Chip ok={false} label={`つながっていない：${missing.map((n) => n.place).join('・')}`} />}
-        {lost.length > 0 && <Chip ok={false} label={`切れた：${lost.map((n) => n.place).join('・')}（つなぎ直しています）`} />}
-        {p.screenChip}
-        <Chip ok={gps === 'on'} label={gps === 'on' ? 'GPS：記録しています' : gps === 'none' ? 'GPS：このブラウザでは使えません' : gps === 'denied' ? 'GPS：許可されていません' : 'GPS：待っています'} />
-      </div>
-      <div className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>
-        {p.screenNote}
-      </div>
-      <details>
-        <summary className="muted" style={{ fontSize: 12 }}>くわしく</summary>
-        <div className="muted" style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6, fontSize: 12, lineHeight: 1.7 }}>
-          <div>
-            始めると、2つの立ち方を3秒ずつ測ります（案内の声が終わってから）。1つ目はいつもの楽な立ち方、2つ目は胸を開いた立ち方です。
-            センサーは付けるたびに角度が変わるので、決まった線ではなく、この2つの違いを今日の猫背の物差しにします（違いが小さいと、もう一度お願いします）。
-          </div>
-          <div>ベルトの速さは、走り出して40秒までに入れたものを胸の基準に使います。足首で見積もる速さは、入れた走りのあと、次の走りから合います。</div>
-          <div>{p.waistNote}</div>
+      <div className="part" style={{ gap: 4 }}>
+        <div className="s" style={{ display: 'flex', gap: '2px 14px', flexWrap: 'wrap' }}>
+          <Status ok={on.length > 0} label={`センサー ${on.length}個`} />
+          {missing.length > 0 && <Status ok={false} label={`つながっていない：${missing.map((n) => n.place).join('・')}`} />}
+          {lost.length > 0 && <Status ok={false} label={`切れた：${lost.map((n) => n.place).join('・')}（つなぎ直しています）`} />}
+          <Status ok={gps === 'on'} label={gps === 'on' ? 'GPS：記録しています' : gps === 'none' ? 'GPS：このブラウザでは使えません' : gps === 'denied' ? 'GPS：許可されていません' : 'GPS：待っています'} />
         </div>
-      </details>
+        <div className="s">{p.screenNote}</div>
+      </div>
+      <More hint="立ち方・ベルト・スマホ">
+        <div>
+          始めると、2つの立ち方を3秒ずつ測ります（案内の声が終わってから）。1つ目はいつもの楽な立ち方、2つ目は胸を開いた立ち方です。センサーは付けるたびに角度が変わるので、決まった線ではなく、この2つの違いを今日の猫背の物差しにします（違いが小さいと、もう一度お願いします）。
+        </div>
+        <div>ベルトの速さは、胸の基準と、足首で見積もる速さの合わせに使います。胸の基準に使うのは、走り出して40秒までに入れたものです。足首で見積もる速さは、入れた走りのあと、次の走りから合います。</div>
+        <div>{p.waistNote}</div>
+      </More>
 
       <div style={{ flexGrow: 1 }} />
 
       <button
-        className="primary"
+        className="primary quiet"
         onPointerDown={startHold}
         onPointerUp={endHold}
         onPointerLeave={endHold}
@@ -307,13 +307,5 @@ function SensorLiveView(p: {
         {holding ? 'そのまま押し続けると終わります' : '長押しで終える'}
       </button>
     </main>
-  )
-}
-
-function Chip({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 16, background: ok ? 'rgba(200,240,60,0.16)' : 'rgba(255,138,61,0.16)', border: `1px solid ${ok ? 'var(--accent)' : 'var(--warn)'}`, fontSize: 13, fontWeight: 700, color: ok ? 'var(--accent)' : 'var(--warn)' }}>
-      {ok ? '✓' : '・'} {label}
-    </div>
   )
 }

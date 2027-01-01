@@ -6,9 +6,9 @@ export const CONTACT_URL: string | null = null
 export function ContactLink() {
   if (!CONTACT_URL) return null
   return (
-    <div style={{ fontSize: 12, lineHeight: 1.6, textAlign: 'center' }} className="muted">
+    <div style={{ textAlign: 'center' }} className="s">
       ジム・トレッドミルでの導入や、共同開発のご相談は{' '}
-      <a href={CONTACT_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--muted)' }}>
+      <a href={CONTACT_URL} target="_blank" rel="noreferrer">
         こちらのフォーム
       </a>
     </div>

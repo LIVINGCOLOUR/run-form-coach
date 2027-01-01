@@ -9,7 +9,7 @@ import { loadPhoneWear, savePhoneWear } from '../storage'
 const TEXT = {
   label: 'スマホの位置',
   wear: { front: '前（おへその下）', back: '後ろ（腰の後ろ）' } satisfies Record<PhoneWear, string>,
-  note: 'ポーチを腰のどこに付けるか。記録に残します（声のかけ方は前も後ろも同じです）。',
+  note: '記録に残すだけで、声のかけ方は同じです。',
 }
 
 export function WearSetting() {
@@ -20,9 +20,7 @@ export function WearSetting() {
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 13 }} className="muted">
-        {TEXT.label}
-      </div>
+      <div style={{ fontSize: 15 }}>{TEXT.label}</div>
       <div className="seg" role="group" aria-label={TEXT.label} style={{ gridTemplateColumns: '1fr 1fr' }}>
         {(['front', 'back'] as PhoneWear[]).map((w) => (
           <button key={w} aria-pressed={wear === w} onClick={() => choose(w)}>
@@ -30,9 +28,7 @@ export function WearSetting() {
           </button>
         ))}
       </div>
-      <div style={{ fontSize: 12, lineHeight: 1.5 }} className="muted">
-        {TEXT.note}
-      </div>
+      <div className="s">{TEXT.note}</div>
     </div>
   )
 }

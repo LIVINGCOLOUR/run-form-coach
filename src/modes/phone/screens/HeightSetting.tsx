@@ -12,7 +12,8 @@ const TEXT = {
   aria: '身長（cm）',
   placeholder: '空欄可',
   unit: 'cm',
-  note: '入れると、外の走り始めに1回だけ、足の回転を体格と速さの目安と比べます。身長はこのスマホの中だけに残し、送りません。',
+  note: '入れると、走り始めの足の回転を、体格と速さの目安と1回だけ比べます。',
+  keep: '身長は送らず、このスマホの中だけに残します。',
   invalid: `${CADENCE_BODY.minCm}〜${CADENCE_BODY.maxCm}cmの数字を入れてください（このままだと使いません）`,
 }
 
@@ -30,11 +31,10 @@ export function HeightSetting() {
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
-        <span className="muted" style={{ flexGrow: 1 }}>
-          {TEXT.label}
-        </span>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15 }}>
+        <span style={{ flexGrow: 1 }}>{TEXT.label}</span>
         <input
+          className="field"
           type="number"
           inputMode="numeric"
           step={1}
@@ -44,12 +44,14 @@ export function HeightSetting() {
           aria-label={TEXT.aria}
           value={text}
           onChange={(e) => change(e.target.value)}
-          style={{ width: 96, padding: '6px 8px', borderRadius: 10, border: `1px solid ${invalid ? 'var(--warn)' : 'var(--line)'}`, background: 'rgba(255,255,255,0.06)', color: 'var(--text)', fontSize: 16, fontFamily: 'var(--num)' }}
+          aria-invalid={invalid}
+          style={{ width: 96 }}
         />
-        <span className="muted">{TEXT.unit}</span>
+        <span className="s">{TEXT.unit}</span>
       </label>
-      <div style={{ fontSize: 12, lineHeight: 1.5, color: invalid ? 'var(--warn)' : undefined }} className={invalid ? undefined : 'muted'}>
-        {invalid ? TEXT.invalid : TEXT.note}
+      <div className="s" style={{ color: invalid ? 'var(--warn)' : undefined }}>
+        <div>{invalid ? TEXT.invalid : TEXT.note}</div>
+        {!invalid && <div>{TEXT.keep}</div>}
       </div>
     </div>
   )

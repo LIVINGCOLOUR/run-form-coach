@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
@@ -17,4 +18,6 @@ export default defineConfig({
       },
     },
   },
+  // テストでは CSS は空として読まれる。見た目の決まりの確かめ（src/ui/look.test.ts）が ?raw で読むものだけ、中身を渡す
+  test: { css: { include: [/\?raw$/] } },
 })

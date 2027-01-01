@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NOTE_MAX, notes } from '../ui/firstView'
 import { Home } from './Home'
 
-// ホームの「なぜ、この2つ？」の入り口：腰スマホのときだけ、どの形（ウェブ・開発用・App Store）にも出す
+// ホーム：腰スマホのときだけ、どの形（ウェブ・開発用・App Store）にも「なぜ、この2つ？」の入り口を出す。どの走り方でも、読ませる説明を並べない
 // ブラウザなしで描くので、センサーの状態は今の値をそのまま読む（React は、サーバーで描くときの値がないと止まる）
 vi.mock('react', async (load) => {
   const react = await load<typeof import('react')>()
@@ -31,5 +32,21 @@ describe('ホームの「なぜ、この2つ？」', () => {
 
   it('トレッドミル・センサーランのときは出さない', () => {
     for (const mode of ['treadmill', 'sensor']) expect(home(undefined, mode)).not.toContain(LABEL)
+  })
+})
+
+// 2026-12-25 本人の頼み「アプリの画面上での説明とかも見やすくして」
+describe('ホームの先に見せる説明', () => {
+  it.each([
+    ['ウェブ', undefined, ['waist', 'treadmill', 'sensor']],
+    ['開発用のアプリ', { lab: true }, ['waist', 'treadmill']],
+    ['App Store に出すアプリ', { lab: false }, ['waist']],
+  ])('%s：どの走り方でも、1つ80字まで・全部で150字まで', (_, app, modes) => {
+    for (const mode of modes) {
+      const xs = notes(home(app, mode))
+      expect(xs.length, mode).toBeGreaterThan(0)
+      for (const s of xs) expect(s.length, s).toBeLessThanOrEqual(NOTE_MAX)
+      expect(xs.join('').length, xs.join('／')).toBeLessThanOrEqual(150)
+    }
   })
 })

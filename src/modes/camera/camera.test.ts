@@ -1157,6 +1157,9 @@ describe('今日の意識（ホームと、走り出す前の声は同じ1つ）
     expect(f.item).toBeUndefined()
     expect(todayFocus([s], startProgress('advanced'))).toMatchObject({ title: 'すべての項目を見ます', say: PHRASES.focusAll })
     expect(todayFocus([], p)).toMatchObject({ title: STEPS[0].title, say: PHRASES.focusUpright }) // まだ走っていない
+    // 次の段階まで、あと何回か（まだ0回と、声がかからない走りを1回したあと）
+    expect(todayFocus([], p).reason).toBe('10分以上の走りで、あと2回続けてこの声がなければ次へ')
+    expect(todayFocus([], { ...p, clean: 1 }).reason).toBe('10分以上の走りで、あと1回この声がなければ次へ')
   })
 
   it('段階が上がった次の走りは、新しく見る段階のことを伝える（前回の差より先に、1回だけ）', () => {
